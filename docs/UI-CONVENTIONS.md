@@ -81,22 +81,22 @@ rules are for presentation changes only.
   in `summary.json` and in the PR comment rather than applying it silently, and no
   other control may borrow it — a component that wants a smaller target needs its own
   entry here, a scoped attribute, and a reason stated in the pull request.
-- **A 44px target does not have to look 44px.** Where a control's visual is deliberately
-  smaller than its hit box — the month-grid day cell (34px circle), the pulse audience chip
-  (32px pill), the students row-select (20px square) — the interactive element carries the
-  height and the *inner* `span` paints the visual. Shrinking the primitive at the call site
-  (`className="size-9"` on an `IconButton`, `min-h-8` on a `Chip`) is the opposite move and is
-  what the audit measures as 882 defects on one screen. Negative margins may cancel the growth
-  in the layout (`-my-1.5`, `-m-3.5`), but the box a thumb has to land on stays 44.
-## Assets and content
+- A 44 px target does not have to *look* 44 px. Where a control's visual is
+  deliberately smaller than its hit box — the month-grid day cell (34 px circle), the pulse
+  audience chip (32 px pill), the students row-select (20 px square) — the interactive element
+  carries the height and an inner `span` paints the visual. Shrinking the primitive at the call
+  site (`className="size-9"` on an `IconButton`, `min-h-8` on a `Chip`) is the opposite move and
+  is how one screen ended up with 882 defects. Negative margins may cancel the growth in the
+  layout (`-my-1.5`, `-m-3.5`), but the box a thumb has to land on stays 44 px.
 - Never encode meaning with colour alone. Pair status colour with text or an
   icon.
 - Motion must respect `prefers-reduced-motion`; blur is never animated.
 - Dark mode is a first-class theme: check every new token and illustration in
   both themes.
 
+## Assets and content
 
- Prefer CSS, inline SVG and the clay-avatar/illustration components over
+- Prefer CSS, inline SVG and the clay-avatar/illustration components over
   bitmap assets.
 - Seed imagery lives under `public/seed/`. Design review screenshots live under
   `design/review/` and are not runtime assets.
