@@ -41,6 +41,8 @@
     "audit:prod": "node scripts/audit-production.mjs",
     "perf:build": "node scripts/build-budget.mjs",
     "perf:baseline": "node scripts/build-budget.mjs --update",
+    "perf:journeys": "node --env-file=.env scripts/perf-journeys.mjs",
+    "perf:latency": "node scripts/perf-latency-journeys.mjs",
     "check:no-mock-db": "node scripts/check-no-mock-db.mjs",
     "test:security": "node scripts/security-invariants.mjs",
     "check:branding": "node scripts/check-university-branding.mjs",

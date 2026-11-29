@@ -27,7 +27,8 @@ const timed = base.$extends({
         try {
           return await query(args);
         } finally {
-          recordDbQuery(Number(process.hrtime.bigint() - start) / 1_000_000);
+          const end = process.hrtime.bigint();
+          recordDbQuery(Number(end - start) / 1_000_000, Number(start) / 1_000_000);
         }
       },
     },

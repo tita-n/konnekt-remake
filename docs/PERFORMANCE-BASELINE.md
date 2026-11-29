@@ -77,10 +77,39 @@ waterfall, not by Postgres CPU.
 
 ## Region findings (staging)
 
-Pending: `Staging diagnostics` workflow must run once with `PERF_TRACE_SECRET`
-in the staging environment. It reports only the function region, database/Redis
-region segments and cold/warm round trips. Until it runs, no region change is
-justified; the local build gives no evidence about Vercel/Neon distance.
+`Staging diagnostics` ran successfully on 28 November 2026 (GitHub Actions run
+`46142902923`) with `PERF_TRACE_SECRET` present:
+
+```json
+{"functionRegion":"iad1","databaseRegion":"eu-central-1","redisRegion":null,
+ "database":{"coldMs":938.97,"warmMs":91.63,"samples":5},
+ "redis":{"coldMs":136.45,"warmMs":97.62,"samples":5}}
+```
+
+The function ran in Vercel's default `iad1` (US East) while Neon and Upstash are
+in `eu-central-1` (Frankfurt). A warm `SELECT 1` took **91.6 ms** and a warm
+Redis ping **97.6 ms**; those are Atlantic round trips, not compute time. The
+Redis region is reported as null because the diagnostic only prints the region
+segment of the configured REST host, and the staging host does not carry one.
+
+Vendor checks (documentation, 28 November 2026):
+
+- Vercel supports `fra1` (Frankfurt), `lhr1` (London), `cdg1` (Paris) and
+  `cpt1` (Cape Town / `af-south-1`). Hobby allows one function region.
+- Neon supports US/EU/Asia/São Paulo, including `aws-eu-central-1` (Frankfurt)
+  and `aws-eu-west-2` (London). It has **no African region**.
+- Upstash can be created with `af-south-1` as its primary region; its global
+  read replicas are documented in EU Frankfurt/London/Ireland, not Africa.
+
+Decision: put functions in **`fra1`**, in the same datacentre as the existing
+Neon project. Cape Town would shorten the last mile to Nigerian users but add a
+transcontinental function-to-database hop on every query, which is the larger
+cost today. `vercel.json` now declares `"regions": ["fra1"]`. No Neon data
+migration is needed because the database is already in `eu-central-1`.
+
+The Redis instance must also be created in `eu-central-1`; rate-limit keys are
+ephemeral, so recreating an instance in the matching region loses no durable
+data. See DECISIONS.md for the exact environment steps.
 
 ## Cold-start plan
 
@@ -88,6 +117,49 @@ Do not add a keep-warm cron. Neon free compute would be consumed. The app shell
 and skeletons render from the static service-worker precache, and the client
 sends one lightweight warm-up request on open so the database wakes while the
 shell paints. Measure the >5-minute idle case on staging after PR4.
+
+## Injected latency harness
+
+`scripts/perf-latency-proxy.mjs` is a local fixed-latency TCP proxy (and an HTTP
+proxy for the Upstash REST endpoint). `scripts/perf-latency-journeys.mjs` runs
+the same journeys four times against a fresh production server, with Postgres
+and Redis each behind a proxy adding **0, 60, 120 and 200 ms** in both
+directions. It also records the maximum number of instrumented database calls
+that were in flight at once (depth), not just the call count.
+
+```bash
+npm run build
+npm run perf:latency   # writes perf/latency.json and perf/latency-<n>ms.json
+```
+
+The measured table is filled in below after the local run. `db depth` comes
+from the same Prisma extension that feeds `Server-Timing`; a depth of 1 means
+the request is serialized, while a higher value identifies parallel queries
+that a single round trip can hide.
+
+### Injected-latency results (local, 29 November 2026)
+
+Median of five warm requests per latency. TTFB is the client wall time; server
+numbers are from `Server-Timing`. Query counts include every instrumented
+Prisma call on the request path.
+
+| Journey | 0 ms: TTFB / server / q / depth | 60 ms: TTFB / server / q / depth | 120 ms: TTFB / server / q / depth | 200 ms: TTFB / server / q / depth |
+| --- | --- | --- | --- | --- |
+| Pulse feed, first page | 65.9 / 57.8 / 15 / 6 | 3609.2 / 3598.3 / 15 / 6 | 6868.9 / 6856.2 / 15 / 6 | 13741.4 / 13731.9 / 15 / 6 |
+| Pulse feed, next page | 55.9 / 49.8 / 16 / 7 | 3396.0 / 3388.2 / 16 / 7 | 7851.6 / 7844.0 / 16 / 7 | 10117.4 / 10106.6 / 16 / 7 |
+| Communities hub | 54.5 / 46.0 / 24 / 7 | 2437.5 / 2429.0 / 24 / 7 | 5193.8 / 5171.4 / 24 / 6 | 8512.9 / 8503.9 / 24 / 6 |
+| Events hub | 71.9 / 61.4 / 14 / 5 | 3313.0 / 3294.6 / 14 / 5 | 6136.8 / 6125.9 / 14 / 5 | 10526.8 / 10510.4 / 14 / 5 |
+| Pulse page (HTML) | 121.3 ms | 3480.1 ms | 6663.3 ms | 9824.2 ms |
+
+Read at 60 ms of added latency, a single Pulse feed request spends 3.6 s on the
+server and 15 queries of it are never more than six deep. The 3-round-trip
+target is therefore missed by about 5×, and the depth numbers show it is not just
+parallelism waiting to be unlocked: even collapsing every concurrent group into
+one round trip leaves three sequential ones. This is the input for PR B.
+
+Welcome and login are static/server-rendered pages and stay flat (22–44 ms)
+regardless of database latency, which confirms the cost is data access, not
+rendering.
 
 ## Re-measurement
 
