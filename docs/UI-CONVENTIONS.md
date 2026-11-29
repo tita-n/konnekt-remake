@@ -81,13 +81,6 @@ rules are for presentation changes only.
   in `summary.json` and in the PR comment rather than applying it silently, and no
   other control may borrow it — a component that wants a smaller target needs its own
   entry here, a scoped attribute, and a reason stated in the pull request.
-- Never encode meaning with colour alone. Pair status colour with text or an
-  icon.
-- Motion must respect `prefers-reduced-motion`; blur is never animated.
-- Dark mode is a first-class theme: check every new token and illustration in
-  both themes.
-
-
 - **A 44px target does not have to look 44px.** Where a control's visual is deliberately
   smaller than its hit box — the month-grid day cell (34px circle), the pulse audience chip
   (32px pill), the students row-select (20px square) — the interactive element carries the
@@ -96,6 +89,12 @@ rules are for presentation changes only.
   what the audit measures as 882 defects on one screen. Negative margins may cancel the growth
   in the layout (`-my-1.5`, `-m-3.5`), but the box a thumb has to land on stays 44.
 ## Assets and content
+- Never encode meaning with colour alone. Pair status colour with text or an
+  icon.
+- Motion must respect `prefers-reduced-motion`; blur is never animated.
+- Dark mode is a first-class theme: check every new token and illustration in
+  both themes.
+
 
  Prefer CSS, inline SVG and the clay-avatar/illustration components over
   bitmap assets.
