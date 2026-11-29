@@ -48,7 +48,7 @@ export function RestrictedPeople({
             aria-selected={tab === value}
             onClick={() => setTab(value)}
             className={cn(
-              "h-9 flex-1 rounded-full text-small font-semibold capitalize transition-colors",
+              "min-h-11 flex-1 rounded-full text-small font-semibold capitalize transition-colors",
               tab === value ? "bg-accent text-accent-fg" : "text-fg-muted hover:bg-surface-2",
             )}
           >

@@ -388,7 +388,7 @@ export function CommunitySettings({
                   </p>
                 ) : null}
                 <div className="mt-2.5 flex gap-2">
-                  <Button size="sm" className="h-9 flex-1" onClick={() => void decideRequest(request, "APPROVE")} leftIcon={<Check className="size-4" />}>
+                  <Button size="sm" className="flex-1" onClick={() => void decideRequest(request, "APPROVE")} leftIcon={<Check className="size-4" />}>
                     Approve
                   </Button>
                   <Button size="sm" variant="secondary" className="h-9 flex-1" onClick={() => void decideRequest(request, "DECLINE")}>

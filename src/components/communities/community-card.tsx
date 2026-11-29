@@ -150,7 +150,7 @@ export function CommunityJoinButton({
   }
 
   // Every state stays reachable; only the presentation changes.
-  const control = size === "sm" ? "h-9 min-h-9" : undefined;
+  const control = size === "sm" ? "min-h-11" : undefined;
 
   if (joinState === "JOINED") {
     return (
@@ -274,7 +274,7 @@ export function CommunityCard({
         <div className="flex items-start gap-1.5">
           <Link
             href={`/c/${community.slug}`}
-            className="line-clamp-1 font-display text-[0.9375rem] font-semibold leading-[1.3] text-fg"
+            className="-my-2 min-h-11 py-2 line-clamp-1 font-display text-[0.9375rem] font-semibold leading-[1.3] text-fg"
           >
             {community.name}
           </Link>

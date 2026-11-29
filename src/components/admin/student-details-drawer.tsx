@@ -198,7 +198,7 @@ export function StudentDetailsDrawer({
                 {statusMeta.label}
               </span>
               {!previewOnly ? (
-                <Link href={`/admin/students/${history.user.id}`} className="text-tiny font-semibold text-accent-ink hover:underline">
+                <Link href={`/admin/students/${history.user.id}`} className="inline-flex min-h-11 items-center px-1 text-tiny font-semibold text-accent-ink hover:underline">
                   Full record
                 </Link>
               ) : null}

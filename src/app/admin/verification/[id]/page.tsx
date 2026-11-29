@@ -26,7 +26,7 @@ export default async function VerificationDetailPage({ params }: { params: Promi
 
   return (
     <div className="space-y-5">
-      <Link href="/admin/verification" className="inline-flex min-h-10 items-center gap-1.5 text-small font-semibold text-fg-muted hover:text-fg">
+      <Link href="/admin/verification" className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-fg-muted hover:text-fg min-w-11">
         <ArrowLeft aria-hidden="true" className="size-4" /> Queue
       </Link>
 

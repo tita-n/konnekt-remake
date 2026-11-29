@@ -55,7 +55,7 @@ export function CriticalBanner({ announcement }: { announcement: SerializedAnnou
               type="button"
               onClick={() => void ack()}
               disabled={busy}
-              className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-button bg-danger-btn px-3.5 text-small font-bold text-danger-fg transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-button bg-danger-btn px-3.5 text-small font-bold text-danger-fg transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 min-w-11"
             >
               <Check aria-hidden="true" className="size-4" />
               I understand
@@ -109,7 +109,7 @@ export function OfficialBanner({ announcement }: { announcement: SerializedAnnou
         <p className="text-[0.6875rem] font-bold uppercase tracking-wide text-fg-subtle">
           Official · {announcement.officialAccount.name}
         </p>
-        <Link href={`/official/a/${announcement.id}`} className="mt-0.5 line-clamp-2 text-small font-semibold leading-snug text-fg underline-offset-4 hover:underline">
+        <Link href={`/official/a/${announcement.id}`} className="mt-0.5 min-h-11 line-clamp-2 text-small font-semibold leading-snug text-fg underline-offset-4 hover:underline">
           {announcement.title}
         </Link>
       </div>

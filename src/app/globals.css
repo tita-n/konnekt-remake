@@ -184,6 +184,15 @@ dialog.modal {
   max-width: 28rem;
   border-radius: 20px;
 }
+/* The UA gives <fieldset> `min-inline-size: min-content`, so a fieldset holding a
+   labelled select or a long single-line control becomes wider than the phone that
+   contains it (the audit measured 418px at a 320px viewport on the announcement
+   editor) and the whole page scrolls sideways. Zeroing it lets a fieldset follow its
+   container like any other block; the controls inside already carry min-w-0. */
+fieldset {
+  min-inline-size: 0;
+}
+
 dialog.modal::backdrop {
   background: rgba(6, 12, 9, 0.40);
   animation: fade-in 160ms ease-out;

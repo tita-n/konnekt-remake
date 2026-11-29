@@ -343,7 +343,7 @@ export function Chip({ selected = false, children, className, icon, ...props }: 
       type="button"
       aria-pressed={selected}
       className={cn(
-        "inline-flex min-h-11 items-center gap-1.5 rounded-chip border px-3 text-small font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        "inline-flex min-h-11 items-center gap-1.5 rounded-chip border px-3 text-small font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus min-w-11",
         className,
         selected
           ? "border-accent bg-accent text-accent-fg"

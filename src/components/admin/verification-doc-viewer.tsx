@@ -34,7 +34,7 @@ export function VerificationDocViewer({
         <button
           type="button"
           onClick={() => setZoomed((prev) => !prev)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-button border border-border bg-surface px-3 text-small font-semibold text-fg hover:bg-surface-3"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-button border border-border bg-surface px-3 text-small font-semibold text-fg hover:bg-surface-3 min-w-11"
         >
           {zoomed ? <ZoomOut aria-hidden="true" className="size-4" /> : <ZoomIn aria-hidden="true" className="size-4" />}
           {zoomed ? "Fit to card" : "Zoom in"}

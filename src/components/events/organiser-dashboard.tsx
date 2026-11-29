@@ -174,7 +174,7 @@ export function OrganiserDashboard({
           {canExport ? (
             <a
               href={`/api/events/${event.id}/attendees/export`}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-button border border-border px-3 text-tiny font-semibold text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-button border border-border px-3 text-tiny font-semibold text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus min-w-11"
             >
               <Download aria-hidden="true" className="size-4" />
               Export CSV

@@ -170,7 +170,7 @@ export function CommentSection({
               aria-pressed={sort === value}
               onClick={() => void switchSort(value)}
               className={cn(
-                "h-7 rounded-full px-3.5 text-tiny font-semibold capitalize transition",
+                "-my-1.5 min-h-11 rounded-full px-3.5 text-tiny font-semibold capitalize transition",
                 sort === value ? "bg-accent text-accent-fg" : "text-fg-muted hover:text-fg",
               )}
             >
@@ -455,7 +455,7 @@ function CommentRow({
                 onClick={() => void onHelpful(comment.id, comment)}
                 aria-pressed={comment.viewer.helpful}
                 className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-full px-2 text-tiny font-medium",
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-tiny font-medium",
                   accepted || comment.viewer.helpful ? "text-success" : "text-fg-muted hover:bg-surface-2",
                 )}
               >

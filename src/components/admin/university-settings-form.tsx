@@ -226,7 +226,7 @@ export function UniversitySettingsForm({ settings }: { settings: UniversitySetti
                   value={matricProbe}
                   onChange={(event) => setMatricProbe(event.target.value)}
                   placeholder="Test a matric number"
-                  className="h-9 min-w-0 flex-1 rounded-input border border-border bg-surface px-3 font-mono text-[0.75rem]"
+                  className="h-11 min-w-0 flex-1 rounded-input border border-border bg-surface px-3 font-mono text-[0.75rem]"
                 />
                 <span className={`text-[0.75rem] font-semibold ${!patternValid ? "text-danger" : probeMatches ? "text-success" : "text-fg-subtle"}`}>
                   {!patternValid ? "Invalid regex" : !matricProbe ? "Try a real one" : probeMatches ? "Matches" : "No match"}

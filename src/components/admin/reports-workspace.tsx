@@ -221,7 +221,7 @@ export function ReportsWorkspace({
               href={`/admin/reports?status=PENDING&type=${type}`}
               aria-current={status === "PENDING" ? "page" : undefined}
               className={cn(
-                "inline-flex h-10 items-center rounded-chip px-4 text-small font-semibold transition",
+                "inline-flex h-11 items-center rounded-chip px-4 text-small font-semibold transition",
                 status === "PENDING"
                   ? "bg-accent text-accent-fg"
                   : "border border-border bg-surface text-fg-muted hover:text-fg",
@@ -233,7 +233,7 @@ export function ReportsWorkspace({
               href={`/admin/reports?status=RESOLVED&type=${type}`}
               aria-current={status === "RESOLVED" ? "page" : undefined}
               className={cn(
-                "inline-flex h-10 items-center rounded-chip px-4 text-small font-semibold transition",
+                "inline-flex h-11 items-center rounded-chip px-4 text-small font-semibold transition",
                 status === "RESOLVED"
                   ? "bg-accent text-accent-fg"
                   : "border border-border bg-surface text-fg-muted hover:text-fg",

@@ -376,7 +376,7 @@ export function PulseFeed({
                     <li key={tag.tag} className="shrink-0">
                       <Link
                         href={`/hashtag/${tag.tag}`}
-                        className="inline-flex -my-1.5 min-h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-small font-medium text-accent-ink transition hover:border-accent"
+                        className="inline-flex -my-1.5 min-h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-small font-medium text-accent-ink transition hover:border-accent min-w-11"
                       >
                         <span>#{tag.tag}</span>
                         {tag.postCount > 0 ? <span className="text-tiny tabular-nums text-fg-subtle">{formatCompactCount(tag.postCount)}</span> : null}
