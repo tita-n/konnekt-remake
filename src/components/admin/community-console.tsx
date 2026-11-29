@@ -210,7 +210,7 @@ export function CommunityConsole({ initial, isAdmin }: { initial: CommunityAdmin
             <li key={row.id} className="px-4 py-3">
               <div className="flex items-start gap-3 md:grid md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,0.7fr))_auto] md:items-center">
                 <div className="min-w-0 flex-1 pr-2">
-                  <Link href={`/c/${row.slug}`} className="truncate text-small font-bold text-fg hover:text-accent-ink">
+                  <Link href={`/c/${row.slug}`} className="block truncate text-small font-bold text-fg hover:text-accent-ink">
                     {row.name}
                   </Link>
                   <p className="line-clamp-2 text-tiny text-fg-muted">
