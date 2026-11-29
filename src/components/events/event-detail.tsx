@@ -280,7 +280,7 @@ export function EventDetail({
 
         {event.lastMaterialChangeAt ? (
           <details className="mt-4 rounded-card border border-border bg-surface-2 p-3">
-            <summary className="min-h-8 cursor-pointer list-none text-small font-bold text-fg marker:hidden">Updated by the organiser</summary>
+            <summary className="min-h-11 cursor-pointer list-none text-small font-bold text-fg marker:hidden">Updated by the organiser</summary>
             <ul className="mt-2 space-y-1 text-small text-fg-muted">
               {event.materialChanges.map((change, index) => (
                 <li key={`${change.at}-${index}`}>

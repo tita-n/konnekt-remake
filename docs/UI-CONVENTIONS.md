@@ -70,6 +70,17 @@ rules are for presentation changes only.
   audit (`design/responsive-audit/run.mjs`) reports any interactive box below
   44×44 and any side-by-side pair closer than 8 px, so this is enforced, not
   advisory.
+- The 44 px floor has exactly one documented exception: the **events month grid**.
+  A seven-column calendar cannot fit 44 px columns in a 320–359 px viewport, so day
+  cells there are measured against **40 px wide × 44 px tall**, and only for elements
+  inside `[data-ui-audit="calendar-days"]` at widths under 360 px (WCAG 2.2 AA's
+  minimum target is 24×24, so this still passes). The restructured cell is what makes
+  it small instead of untappable: the `<button>` fills its whole grid column and is
+  44 px tall, while a 34 px inner span paints the date circle, and the card/grid
+  bleeds reclaim the gutter. `design/responsive-audit/run.mjs` reports the exception
+  in `summary.json` and in the PR comment rather than applying it silently, and no
+  other control may borrow it — a component that wants a smaller target needs its own
+  entry here, a scoped attribute, and a reason stated in the pull request.
 - Never encode meaning with colour alone. Pair status colour with text or an
   icon.
 - Motion must respect `prefers-reduced-motion`; blur is never animated.

@@ -300,6 +300,8 @@ const AUDIT = function auditPage(options) {
   const seen = new Map();
   const used = new Map();
   const capped = new Set();
+  const exceptionHits = new Set();
+  const routeLabel = options.routeLabel ?? "route";
 
   const cssEscape = (value) => (window.CSS?.escape ? window.CSS.escape(value) : String(value).replace(/[^a-zA-Z0-9_-]/g, "\\$&"));
 
@@ -640,6 +642,14 @@ const AUDIT = function auditPage(options) {
   }
 
   // ---------- touch targets, then spacing between them ----------
+  // ONE documented exception, scoped by an explicit attribute rather than by
+  // inference: `data-ui-audit="calendar-days"` marks the events month grid, whose seven
+  // columns cannot fit 44px on a 320-359px phone even after the card and grid bleeds.
+  // Those cells must be at least 40px wide and 44px tall (WCAG 2.2 AA needs 24×24, so
+  // this is still a pass); every other control keeps the full 44×44 floor, and the run
+  // reports the exception in summary.json/md instead of hiding it.
+  const calendarFloor = viewportWidth < 360;
+  const isCalendarDay = (element) => calendarFloor && Boolean(element.closest?.('[data-ui-audit="calendar-days"]'));
   for (const element of interactives) {
     const rect = element.getBoundingClientRect();
     const tag = element.tagName.toLowerCase();
@@ -678,11 +688,13 @@ const AUDIT = function auditPage(options) {
     if (style.clipPath && style.clipPath !== "none" && style.clipPath.includes("inset(50%")) continue;
     if (style.position === "absolute" && (rect.width < 4 || rect.height < 4)) continue;
     if (style.display === "inline" && rect.height < minTouch && tag !== "a" && tag !== "button") continue;
-    if (rect.width + 0.5 < minTouch || rect.height + 0.5 < minTouch) {
+    const floor = isCalendarDay(element) ? { width: 40, height: minTouch, label: "40×44 (documented calendar-day exception)" } : { width: minTouch, height: minTouch, label: `${minTouch}×${minTouch}` };
+    if (rect.width + 0.5 < floor.width || rect.height + 0.5 < floor.height) {
+      if (isCalendarDay(element)) exceptionHits.add(`${routeLabel}`);
       push(
         "touch-target",
         element,
-        `${Math.round(rect.width)}×${Math.round(rect.height)} px, needs at least ${minTouch}×${minTouch}`,
+        `${Math.round(rect.width)}×${Math.round(rect.height)} px, needs at least ${floor.label}`,
         "high",
         { measured: Math.round(Math.min(rect.width, rect.height)) },
       );
@@ -968,6 +980,7 @@ const AUDIT = function auditPage(options) {
   return {
     defects,
     capped: [...capped],
+    exceptions: [...exceptionHits],
     metrics: {
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: viewportWidth,
@@ -1014,6 +1027,7 @@ async function run() {
   let overviewShotCount = 0;
   let routeStates = 0;
   const overviewDone = new Set();
+  const routesForExceptions = [];
   const shotKeys = new Set();
   const shotsByGroup = new Map();
 
@@ -1084,7 +1098,7 @@ async function run() {
               routeErrors.push({ route: route.id, path: route.path, width, theme: task.theme, message: `HTTP ${status}` });
             }
 
-            const found = await page.evaluate(AUDIT, { caps: CAPS, minTouch: MIN_TOUCH, minSpacing: MIN_SPACING, clsLimit: CLS_LIMIT });
+            const found = await page.evaluate(AUDIT, { caps: CAPS, minTouch: MIN_TOUCH, minSpacing: MIN_SPACING, clsLimit: CLS_LIMIT, routeLabel: route.id });
             const rows = found.defects ?? [];
             for (const item of rows) {
               defects.push({
@@ -1098,6 +1112,7 @@ async function run() {
                 ...item,
               });
             }
+            if (found.exceptions?.length) routesForExceptions.push(route.id);
             if (found.capped?.length) {
               for (const rule of found.capped) {
                 const noteKey = `${route.id}|${rule}`;
@@ -1229,6 +1244,16 @@ async function run() {
     defects,
     distinct,
     screenshots,
+    exceptions: {
+      calendarDays: {
+        rule: "touch-target",
+        scope: 'elements inside [data-ui-audit="calendar-days"] at widths under 360px',
+        floor: "40px wide × 44px tall instead of 44×44",
+        reason: "a seven-column month grid cannot fit 44px columns in a 320-359px viewport even with the card and grid bleeds; WCAG 2.2 AA minimum target is 24×24",
+        documentedIn: "docs/UI-CONVENTIONS.md",
+        routes: [...new Set(routesForExceptions)],
+      },
+    },
     totals: {
       routeStates,
       defects: defects.length,
@@ -1256,6 +1281,7 @@ async function run() {
       .map(([rule, count]) => `| ${rule} | ${count} | ${defects.filter((defect) => defect.rule === rule).length} |`),
     "",
     `Routes skipped because their seeded id could not be resolved: ${skipped.length}${resolverError ? ` (${resolverError.slice(0, 120)})` : ""}.`,
+    `Documented exception in force: calendar day cells at widths under 360px are measured against 40×44 instead of 44×44 (see docs/UI-CONVENTIONS.md); routes that still failed even with it: ${summary.exceptions.calendarDays.routes.length ? summary.exceptions.calendarDays.routes.join(", ") : "none"}.`,
     `Route errors (navigation, missing actions, status codes): ${routeErrors.length}.`,
     summary.reportingCaps.length > 0
       ? `Per-page reporting caps reached (${summary.reportingCaps.length} route/rule pairs): ${summary.reportingCaps

@@ -552,7 +552,7 @@ function CommentRow({
               <button
                 type="button"
                 onClick={() => setShowReplies((value) => !value)}
-                className="mt-1.5 inline-flex min-h-8 items-center gap-1 text-tiny font-semibold text-accent-ink hover:underline"
+                className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-tiny font-semibold text-accent-ink hover:underline"
               >
                 <ChevronDown aria-hidden="true" className={cn("size-3.5 transition", showReplies && "rotate-180")} />
                 {showReplies ? "Hide replies" : `View ${comment.replies.length} ${comment.replies.length === 1 ? "reply" : "replies"}`}

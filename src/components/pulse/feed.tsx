@@ -8,7 +8,6 @@ import { formatCompactCount } from "@/lib/domain/card-presentation";
 import { apiGet } from "@/lib/posts/client";
 import { cacheFeed, flushOutbox, listOutbox, readCachedFeed, type OutboxItem } from "@/lib/offline/store";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Chip } from "@/components/ui/form-controls";
 import { Skeleton, SkeletonText } from "@/components/ui/display";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { useToast } from "@/components/providers/toast-provider";
@@ -240,15 +239,30 @@ export function PulseFeed({
             {filters.map((option) => {
               const selected = filter === option.value;
               return (
-                <Chip
+                // The rail is dense, so the tap target and the pill are separate boxes:
+                // the button is a 44px hit area, the span inside it paints the 32px chip.
+                // A `min-h-8` override on the `Chip` primitive used to knock its 44px floor
+                // away (tailwind-merge drops the earlier utility), which is what the audit
+                // measured as 93×32 on every pulse screen.
+                <button
                   key={option.value}
-                  selected={selected}
+                  type="button"
                   onClick={() => void changeFilter(option.value)}
-                  icon={selected ? <Check aria-hidden="true" className="size-3.5" strokeWidth={2.5} /> : undefined}
-                  className="min-h-8 shrink-0 rounded-full px-3.5 text-small"
+                  aria-pressed={selected}
+                  className="-my-1.5 inline-flex min-h-11 shrink-0 items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
-                  {option.label}
-                </Chip>
+                  <span
+                    className={cn(
+                      "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors duration-150",
+                      selected
+                        ? "border-accent bg-accent text-accent-fg"
+                        : "border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-2",
+                    )}
+                  >
+                    {selected ? <Check aria-hidden="true" className="size-3.5" strokeWidth={2.5} /> : null}
+                    {option.label}
+                  </span>
+                </button>
               );
             })}
           </div>
