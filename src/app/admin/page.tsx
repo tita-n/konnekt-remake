@@ -68,7 +68,7 @@ export default async function AdminOverviewPage() {
               <h2 className="text-h3 text-fg">Next in the queue</h2>
               <p className="text-small text-fg-muted">Requests are shown oldest first.</p>
             </div>
-            <Link href="/admin/verification" className="text-small font-semibold text-accent-ink hover:underline">
+            <Link href="/admin/verification" className="inline-flex min-h-11 items-center px-1 text-small font-semibold text-accent-ink hover:underline">
               See all
             </Link>
           </div>

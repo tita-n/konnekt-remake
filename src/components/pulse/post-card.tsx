@@ -783,7 +783,7 @@ export function PostCard({
         >
           <div className="relative mx-auto flex h-16 w-full max-w-2xl items-center px-4 pt-3">
             <div className="flex h-11 w-full items-center gap-2 rounded-full border border-white/25 bg-white/10 px-2 backdrop-blur-md">
-              <button type="button" onClick={() => setViewerOpen(false)} aria-label="Close image viewer" className="flex size-10 items-center justify-center rounded-full text-white hover:bg-white/15">
+              <button type="button" onClick={() => setViewerOpen(false)} aria-label="Close image viewer" className="flex size-11 items-center justify-center rounded-full text-white hover:bg-white/15">
                 <X aria-hidden="true" className="size-5" />
               </button>
               <p className="flex-1 text-center text-small font-semibold tabular-nums text-white">
@@ -794,7 +794,7 @@ export function PostCard({
                 onClick={() => setViewerMenu((value) => !value)}
                 aria-label="Image options"
                 aria-expanded={viewerMenu}
-                className="flex size-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                className="flex size-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
               >
                 <MoreHorizontal aria-hidden="true" className="size-5" />
               </button>

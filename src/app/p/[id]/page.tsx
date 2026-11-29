@@ -91,7 +91,7 @@ function PublicPreview({
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-bg px-5 pb-10 pt-5 text-fg">
       <header className="border-b border-border pb-4">
-        <Link href="/" className="inline-flex items-center gap-2.5" aria-label="Konnekt home">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2.5" aria-label="Konnekt home">
           <LogoMark className="size-9 text-accent" />
           <span className="font-display text-h1 font-extrabold tracking-tight text-fg">Konnekt</span>
         </Link>

@@ -326,7 +326,7 @@ export function CommunityTile({ community }: { community: CommunityCardView }) {
         <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-[1.33] text-fg">{community.name}</span>
         <span className="mt-auto flex items-center gap-1 pt-1">
           {community.isOfficial ? <OfficialShield className="shrink-0" /> : null}
-          <span className="truncate text-[0.8125rem] leading-[1.375rem] nums text-fg-muted">
+          <span className="truncate text-[0.8125rem] leading-[1.375rem] nums text-fg-muted" title={`${community.memberCount.toLocaleString()} members`}>
             {community.memberCount.toLocaleString()} members
           </span>
         </span>

@@ -99,7 +99,7 @@ export default async function ChooseVerificationPage({ params }: { params: Promi
         {university.studentEmailDomains.length > 0 && university.idCardEnabled ? (
           <p className="mt-5 rounded-card bg-surface-2 px-3.5 py-3 text-small text-fg-muted">
             Can&apos;t get into your school email?{" "}
-            <Link href={`/signup/${university.slug}/id`} className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+            <Link href={`/signup/${university.slug}/id`} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
               Use your ID card instead
             </Link>
             .

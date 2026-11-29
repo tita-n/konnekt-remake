@@ -72,7 +72,7 @@ export function ReportDetailPane({
             <Link
               href={`/admin/students/${report.target.authorId}/moderation`}
               aria-label={`View ${report.target.authorName} moderation history`}
-              className="flex size-11 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2"
             >
               <MoreHorizontal aria-hidden="true" className="size-4" />
             </Link>
@@ -243,7 +243,7 @@ export function ReportsWorkspace({
             </Link>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Report type">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2" role="group" aria-label="Report type">
             <span className="mr-1 text-tiny font-semibold text-fg-muted">Type:</span>
             {(
               [
@@ -257,7 +257,7 @@ export function ReportsWorkspace({
                 href={`/admin/reports?status=${status}&type=${item.value}`}
                 aria-current={type === item.value ? "page" : undefined}
                 className={cn(
-                  "inline-flex -my-1.5 min-h-11 items-center rounded-chip px-3 text-tiny font-semibold transition",
+                  "inline-flex -my-1.5 min-h-11 min-w-11 items-center rounded-chip px-3 text-tiny font-semibold transition",
                   type === item.value
                     ? "bg-accent text-accent-fg"
                     : "border border-border bg-surface text-fg-muted hover:text-fg",

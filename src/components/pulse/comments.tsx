@@ -225,7 +225,7 @@ export function CommentSection({
             onChange={(event) => setBody(event.target.value.slice(0, 1000))}
             rows={1}
             placeholder={post.type === "QUESTION" ? "Write an answer…" : "Add a comment…"}
-            className="max-h-24 min-h-10 flex-1 resize-none border-0 bg-transparent py-2.5 text-small text-fg placeholder:text-fg-subtle focus:outline-none"
+            className="max-h-24 min-h-11 flex-1 resize-none border-0 bg-transparent py-2.5 text-small text-fg placeholder:text-fg-subtle focus:outline-none"
           />
         </div>
         <button
@@ -428,8 +428,8 @@ function CommentRow({
                 className="w-full resize-y rounded-input border border-border bg-surface px-3 py-2 text-small text-fg focus:border-accent"
               />
               <div className="mt-1.5 flex justify-end gap-2">
-                <button type="button" onClick={() => { setEditing(false); setEditBody(comment.body); }} className="text-small text-fg-muted">Cancel</button>
-                <button type="button" onClick={() => { void onEdit(comment.id, editBody); setEditing(false); }} className="text-small font-semibold text-accent-ink">Save</button>
+                <button type="button" onClick={() => { setEditing(false); setEditBody(comment.body); }} className="inline-flex min-h-11 items-center px-1 text-small text-fg-muted">Cancel</button>
+                <button type="button" onClick={() => { void onEdit(comment.id, editBody); setEditing(false); }} className="inline-flex min-h-11 items-center px-1 text-small font-semibold text-accent-ink">Save</button>
               </div>
             </div>
           ) : (

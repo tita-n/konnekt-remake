@@ -69,7 +69,7 @@ function TreeRows({
             <div className={cn("group flex items-center gap-2 rounded-button px-2 py-1.5 hover:bg-surface-2", !node.isActive && "opacity-60")}>
               <ChevronRight aria-hidden="true" className={cn("size-3.5 text-fg-subtle", node.type === "DEPARTMENT" && "invisible")} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-small font-semibold text-fg">
+                <span className="block truncate text-small font-semibold text-fg" title={node.name}>
                   {node.name}
                   {!node.isActive ? <span className="ml-2 text-[0.6875rem] font-normal text-fg-subtle">(inactive)</span> : null}
                 </span>

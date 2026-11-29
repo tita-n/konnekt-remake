@@ -151,7 +151,7 @@ export function EventCard({
           ) : (
             <Ticket aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />
           )}
-          <span className="truncate text-[0.8125rem] leading-[1.375rem] nums text-fg-muted">
+          <span className="truncate text-[0.8125rem] leading-[1.375rem] nums text-fg-muted" title={`${event.goingCount > 0 ? `${event.goingCount} going` : "Be the first to go"}${event.waitlistCount > 0 ? ` · ${event.waitlistCount} waitlisted` : ""}`}>
             {event.goingCount > 0 ? `${event.goingCount} going` : "Be the first to go"}
             {event.waitlistCount > 0 ? ` · ${event.waitlistCount} waitlisted` : ""}
           </span>

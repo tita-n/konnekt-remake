@@ -186,7 +186,7 @@ export default async function StatusPage() {
 
         <p className="mt-8 text-center text-tiny leading-relaxed text-fg-subtle">
           Something wrong?{" "}
-          <Link href={`mailto:${supportEmail}`} className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+          <Link href={`mailto:${supportEmail}`} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
             Contact support
           </Link>
           . Signed in as {user.email}.

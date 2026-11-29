@@ -90,7 +90,7 @@ export function RestrictedPeople({
                     type="button"
                     disabled={busy === student.id}
                     onClick={() => void release(student)}
-                    className="min-h-10 shrink-0 rounded-full border border-accent px-4 text-small font-semibold text-accent-ink transition hover:bg-accent-soft disabled:opacity-50"
+                    className="min-h-11 shrink-0 rounded-full border border-accent px-4 text-small font-semibold text-accent-ink transition hover:bg-accent-soft disabled:opacity-50"
                   >
                     {tab === "blocked" ? "Unblock" : "Unmute"}
                   </button>

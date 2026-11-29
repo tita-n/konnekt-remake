@@ -59,7 +59,7 @@ export default async function PlatformOverviewPage() {
         <Card>
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5">
             <h2 className="text-h3 text-fg">Campus spaces</h2>
-            <Link href="/platform/universities" className="text-small font-semibold text-accent-ink hover:underline">Open list</Link>
+            <Link href="/platform/universities" className="inline-flex min-h-11 items-center px-1 text-small font-semibold text-accent-ink hover:underline">Open list</Link>
           </div>
           <ul className="divide-y divide-border">
             {overview.byUniversity.slice(0, 8).map((university) => (

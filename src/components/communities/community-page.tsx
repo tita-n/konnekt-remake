@@ -597,7 +597,7 @@ function ResourcesTab({
                       type="button"
                       aria-label={`Remove ${resource.title}`}
                       onClick={() => void remove(resource)}
-                      className="flex size-11 items-center justify-center rounded-full text-fg-subtle transition-colors duration-150 hover:bg-danger-soft hover:text-danger"
+                      className="flex size-11 shrink-0 items-center justify-center rounded-full text-fg-subtle transition-colors duration-150 hover:bg-danger-soft hover:text-danger"
                     >
                       <Trash2 aria-hidden="true" className="size-[18px]" />
                     </button>

@@ -74,7 +74,7 @@ export function ContinueDraftCard({ draft }: { draft: DraftView }) {
               <button
                 type="button"
                 onClick={undo}
-                className="inline-flex items-center gap-1 text-small font-semibold text-accent-ink underline underline-offset-2"
+                className="inline-flex min-h-11 items-center gap-1 text-small font-semibold text-accent-ink underline underline-offset-2"
               >
                 <Undo2 aria-hidden="true" className="size-3.5" /> Undo discard
               </button>

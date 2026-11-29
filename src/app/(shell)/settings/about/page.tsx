@@ -55,7 +55,7 @@ export default async function AboutPage() {
           <h2 className="text-h3 text-fg">Support</h2>
           <p className="mt-1 text-small text-fg-muted">
             Email{" "}
-            <a href="mailto:support@konnekt.ng" className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+            <a href="mailto:support@konnekt.ng" className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
               support@konnekt.ng
             </a>{" "}
             or speak to an admin at {user.university.name}.

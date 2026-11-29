@@ -81,7 +81,7 @@ function CalendarGrid({
   // card’s own padding below 430px so the day cells stay at least 40px wide. The audit's
   // documented exception (`data-ui-audit="calendar-days"`) is what keeps that honest, not silent.
   return (
-    <div className="-mx-1 rounded-card border border-border bg-surface p-3 min-[360px]:mx-0">
+    <div className="-mx-1 rounded-card border border-border bg-surface p-1.5 min-[430px]:mx-0 min-[430px]:p-3">
       <div className="flex items-center justify-between">
         <button
           type="button"
@@ -105,10 +105,10 @@ function CalendarGrid({
       </div>
       <div
         data-ui-audit="calendar-days"
-        className="mt-2 -mx-3 grid grid-cols-7 gap-0.5 px-3 text-center min-[430px]:mx-0 min-[430px]:gap-1 min-[430px]:px-0"
+        className="mt-2 -mx-2 grid grid-cols-7 gap-0 px-2 text-center min-[430px]:mx-0 min-[430px]:gap-1 min-[430px]:px-0"
       >
         {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => (
-          <span key={`${day}-${index}`} className="py-1 text-[0.625rem] font-bold uppercase text-fg-subtle" aria-hidden="true">
+          <span key={`${day}-${index}`} className="py-1 pb-2 text-[0.625rem] font-bold uppercase text-fg-subtle" aria-hidden="true">
             {day}
           </span>
         ))}

@@ -642,7 +642,7 @@ export function Composer({
                     onChange={(event) => setTopicTag(event.target.value.replace(/^#/, "").slice(0, 50))}
                     placeholder={topicTag && !editingTopic ? "Change topic…" : "e.g. CSC 204"}
                     className={cn(
-                      "h-10 rounded-[12px] border border-border bg-surface px-3.5 text-small text-fg placeholder:text-fg-subtle focus:border-accent",
+                      "min-h-11 rounded-[12px] border border-border bg-surface px-3.5 text-small text-fg placeholder:text-fg-subtle focus:border-accent",
                       topicTag && !editingTopic ? "sr-only" : "w-full",
                     )}
                   />
@@ -755,7 +755,7 @@ export function Composer({
                     id="poll-duration"
                     value={pollDays}
                     onChange={(event) => setPollDays(Number(event.target.value) as 1 | 3 | 7)}
-                    className="h-8 rounded-full bg-accent-soft px-3 text-small font-semibold text-accent-soft-fg focus:outline-none"
+                    className="-my-1.5 min-h-11 rounded-full bg-accent-soft px-3 text-small font-semibold text-accent-soft-fg focus:outline-none"
                   >
                     <option value={1}>1 day</option>
                     <option value={3}>3 days</option>

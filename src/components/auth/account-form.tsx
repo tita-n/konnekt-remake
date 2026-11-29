@@ -161,11 +161,11 @@ export function AccountForm({
         label={
           <>
             I agree to the{" "}
-            <Link href="/legal/terms" target="_blank" className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+            <Link href="/legal/terms" target="_blank" className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
               Terms
             </Link>{" "}
             and{" "}
-            <Link href="/legal/privacy" target="_blank" className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+            <Link href="/legal/privacy" target="_blank" className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
               Privacy Policy
             </Link>
             .

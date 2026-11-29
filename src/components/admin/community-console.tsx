@@ -238,11 +238,11 @@ export function CommunityConsole({ initial, isAdmin }: { initial: CommunityAdmin
                 <span className="hidden text-tiny text-fg-muted md:block">
                   {row.owner ? `@${row.owner.username}` : "No owner"}
                 </span>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-2">
                   <Link
                     href={`/c/${row.slug}`}
                     aria-label={`Open ${row.name}`}
-                    className="flex size-11 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                    className="flex size-11 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
                   >
                     <ArrowUpRight aria-hidden="true" className="size-4" />
                   </Link>

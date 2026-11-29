@@ -145,7 +145,7 @@ export function OnboardingWizard({
                   };
                   input.click();
                 }}
-                className="inline-flex items-center gap-1.5 text-small font-semibold text-accent-ink underline-offset-2 hover:underline"
+                className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-accent-ink underline-offset-2 hover:underline"
               >
                 <Camera aria-hidden="true" className="size-4" />
                 {photoUrl ? "Change photo" : "Add a photo"}
@@ -245,7 +245,7 @@ export function OnboardingWizard({
             <span className="text-fg-muted">
               {selected.length} selected · minimum 3
             </span>
-            <button type="button" onClick={() => setStep(0)} className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+            <button type="button" onClick={() => setStep(0)} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
               Back to profile
             </button>
           </div>
@@ -294,7 +294,7 @@ export function OnboardingWizard({
               >
                 Back
               </button>
-              <button type="submit" className="py-2 text-small font-semibold text-accent-ink hover:underline">
+              <button type="submit" className="min-h-11 text-small font-semibold text-accent-ink hover:underline">
                 Skip for now
               </button>
             </div>
