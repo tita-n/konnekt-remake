@@ -87,7 +87,6 @@ rules are for presentation changes only.
 - Dark mode is a first-class theme: check every new token and illustration in
   both themes.
 
-## Assets and content
 
 - **A 44px target does not have to look 44px.** Where a control's visual is deliberately
   smaller than its hit box — the month-grid day cell (34px circle), the pulse audience chip
@@ -96,7 +95,9 @@ rules are for presentation changes only.
   (`className="size-9"` on an `IconButton`, `min-h-8` on a `Chip`) is the opposite move and is
   what the audit measures as 882 defects on one screen. Negative margins may cancel the growth
   in the layout (`-my-1.5`, `-m-3.5`), but the box a thumb has to land on stays 44.
-- Prefer CSS, inline SVG and the clay-avatar/illustration components over
+## Assets and content
+
+ Prefer CSS, inline SVG and the clay-avatar/illustration components over
   bitmap assets.
 - Seed imagery lives under `public/seed/`. Design review screenshots live under
   `design/review/` and are not runtime assets.
