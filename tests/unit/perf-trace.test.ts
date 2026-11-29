@@ -5,6 +5,7 @@ import {
   isPerfTraceRequested,
   maxOverlap,
   recordDbQuery,
+  sequentialRounds,
   recordRedisCommand,
   withPerfTrace,
 } from "@/lib/perf/trace";
@@ -61,8 +62,8 @@ describe("opt-in performance trace", () => {
       },
     );
     const timing = response.headers.get("Server-Timing") ?? "";
-    expect(timing).toContain("db;dur=10.0;desc=\"2 queries, depth 2\"");
-    expect(timing).toContain("redis;dur=1.5;desc=\"1 commands, depth 1\"");
+    expect(timing).toContain("db;dur=10.0;desc=\"2 queries, depth 2, rounds 1\"");
+    expect(timing).toContain("redis;dur=1.5;desc=\"1 commands, depth 1, rounds 1\"");
     expect(timing).toContain("total;dur=");
     expect(timing).toContain("auth;dur=");
     expect(timing).toContain("render;dur=");
@@ -78,8 +79,10 @@ describe("opt-in performance trace", () => {
       status: 201,
       dbQueries: 2,
       dbDepth: 2,
+      dbRounds: 1,
       redisCommands: 1,
       redisDepth: 1,
+      redisRounds: 1,
     });
     expect(Object.keys(parsed).sort()).toEqual(
       [
@@ -87,10 +90,12 @@ describe("opt-in performance trace", () => {
         "dbDepth",
         "dbMs",
         "dbQueries",
+        "dbRounds",
         "method",
         "redisCommands",
         "redisDepth",
         "redisMs",
+        "redisRounds",
         "renderMs",
         "route",
         "status",
@@ -104,6 +109,19 @@ describe("opt-in performance trace", () => {
     expect(maxOverlap([])).toBe(0);
     expect(maxOverlap([{ start: 0, end: 10 }, { start: 10, end: 20 }])).toBe(1);
     expect(maxOverlap([{ start: 0, end: 10 }, { start: 5, end: 15 }, { start: 6, end: 7 }])).toBe(3);
+  });
+
+  it("counts sequential waves separately from concurrency", () => {
+    expect(sequentialRounds([])).toBe(0);
+    expect(sequentialRounds([{ start: 0, end: 10 }, { start: 5, end: 15 }])).toBe(1);
+    expect(
+      sequentialRounds([
+        { start: 0, end: 10 },
+        { start: 5, end: 15 },
+        { start: 20, end: 30 },
+        { start: 40, end: 50 },
+      ]),
+    ).toBe(3);
   });
 
   it("counts nothing outside a traced request", () => {

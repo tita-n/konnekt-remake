@@ -496,3 +496,28 @@ and 200 ms of injected Postgres latency (and Redis REST latency when configured)
 and records median TTFB, query count and maximum in-flight query depth. Depth is
 computed from the instrumentation intervals; sequential awaits do not inflate
 it. The test prints a table and writes the raw runs to `perf/`.
+
+### Reads are grouped by dependency, not by service
+
+`getFeed` now loads relationships and joined communities, then the page, then
+membership/reaction/bookmark/repost/poll state in one parallel wave. Serializing
+the rows is pure and no longer re-queries the access map. `listEvents` loads the
+page and the happening-now carousel together, then membership, RSVP/ticket state
+and attendee previews in one wave. `listDiscoverCommunities` starts trending and
+suggested alongside its viewer lookups. The query budget test measures
+`sequentialRounds` from the same instrumentation as the trace, so a parallel
+`Promise.all` does not count as several round trips.
+
+The feed still issues 11 queries (down from 15) and communities 22 (down from
+24). Collapsing those to three queries needs a joined read model or raw SQL;
+that is not claimed here.
+
+### Session resolution is one indexed read
+
+`getSession` used to read the session row and then the user row, adding a
+database wave to every request. It now selects the session, user, roles,
+university and department node in one Prisma read. The hourly `lastSeenAt` touch
+is fired without awaiting, so it cannot delay the response. `loadSocialViewer`
+uses the department already attached to the session and only loads the academic
+tree (cached for 60 s) when the cache is cold. Middleware still performs no
+database work.

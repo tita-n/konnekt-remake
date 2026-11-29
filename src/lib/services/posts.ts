@@ -222,29 +222,40 @@ function serializePost(
   };
 }
 
+type ViewerPostState = Awaited<ReturnType<typeof viewerPostState>>;
+type PollVoteRow = { pollId: string; optionId: string };
+type PreloadedSerialization = {
+  state?: ViewerPostState;
+  pollVotes?: PollVoteRow[];
+  access?: Map<string, CommunityAccess>;
+};
+
 async function serializeRows(
   db: TenantClient,
   viewer: SocialViewer,
   rows: PostRow[],
   relationshipsInput?: RelationshipSets,
+  preloaded?: PreloadedSerialization,
 ): Promise<PostView[]> {
   const communityIds = rows.flatMap((row) => [
     ...(row.communityId ? [row.communityId] : []),
     ...(row.repostOf?.communityId ? [row.repostOf.communityId] : []),
   ]);
   const [state, pollVotes, access, relationships] = await Promise.all([
-    viewerPostState(
-      db,
-      viewer.userId,
-      rows.map((row) => row.id),
-    ),
-    rows.some((row) => row.poll)
-      ? db.pollVote.findMany({
-          where: { userId: viewer.userId, pollId: { in: rows.flatMap((row) => (row.poll ? [row.poll.id] : [])) } },
-          select: { pollId: true, optionId: true },
-        })
-      : Promise.resolve([]),
-    loadCommunityAccessMap(db, viewer.userId, communityIds),
+    preloaded?.state ??
+      viewerPostState(
+        db,
+        viewer.userId,
+        rows.map((row) => row.id),
+      ),
+    preloaded?.pollVotes ??
+      (rows.some((row) => row.poll)
+        ? db.pollVote.findMany({
+            where: { userId: viewer.userId, pollId: { in: rows.flatMap((row) => (row.poll ? [row.poll.id] : [])) } },
+            select: { pollId: true, optionId: true },
+          })
+        : Promise.resolve([])),
+    preloaded?.access ?? loadCommunityAccessMap(db, viewer.userId, communityIds),
     relationshipsInput ? Promise.resolve(relationshipsInput) : loadRelationships(db, viewer.userId),
   ]);
   const votes = new Map(pollVotes.map((vote) => [vote.pollId, vote.optionId]));
@@ -477,14 +488,41 @@ export async function getFeed(
     select: postSelect,
   });
 
-  const access = await loadCommunityAccessMap(db, viewer.userId, rows.flatMap((row) => (row.communityId ? [row.communityId] : [])));
+  // Everything after the page read is independent of the visibility filter:
+  // membership, reactions/bookmarks/reposts and poll votes can all be loaded
+  // in one parallel wave, then serialization is pure. This keeps the service
+  // at three sequential database waves without widening visibility.
+  const [access, state, pollVotes] = await Promise.all([
+    loadCommunityAccessMap(
+      db,
+      viewer.userId,
+      rows.flatMap((row) => [
+        ...(row.communityId ? [row.communityId] : []),
+        ...(row.repostOf?.communityId ? [row.repostOf.communityId] : []),
+      ]),
+    ),
+    viewerPostState(
+      db,
+      viewer.userId,
+      rows.map((row) => row.id),
+    ),
+    rows.some((row) => row.poll)
+      ? db.pollVote.findMany({
+          where: {
+            userId: viewer.userId,
+            pollId: { in: rows.flatMap((row) => (row.poll ? [row.poll.id] : [])) },
+          },
+          select: { pollId: true, optionId: true },
+        })
+      : Promise.resolve([]),
+  ]);
   const visibleRows = rows
     .filter((row) => canSeePostInCommunity(viewer.studentPath, row, row.communityId ? access.get(row.communityId) : null))
     .slice(0, pageSize);
   const hasMore = rows.length > pageSize;
   const last = visibleRows[visibleRows.length - 1];
   return {
-    posts: await serializeRows(db, viewer, visibleRows),
+    posts: await serializeRows(db, viewer, visibleRows, relationships, { access, state, pollVotes }),
     nextCursor: hasMore && last ? encodeTimeCursor(last.createdAt, last.id) : null,
     hasMore,
   };

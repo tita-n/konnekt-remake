@@ -214,3 +214,29 @@ cold dev-compile outliers (791/794 ms): median **113 ms**, p95 **253 ms**, max
 253 ms. This includes the route, idempotency lookup, transaction, hashtag/mention
 sync and draft deletion, and is within the **< 300 ms** target. It is a dev-server
 measurement, not a staging p95; the staging diag numbers remain pending.
+
+### After PR B — collapsed waves (29 November 2026)
+
+Same harness, same local production build, after removing the session→user
+waterfall and merging independent reads in the feed, communities and events
+hubs.
+
+| Journey | 60 ms: TTFB / queries / depth / waves | 200 ms: TTFB / queries / depth / waves |
+| --- | --- | --- |
+| Pulse feed, first page | 3708.7 / 11 / 5 / 3 | 12556.0 / 11 / 5 / 3 |
+| Pulse feed, next page | 2111.7 / 11 / 5 / 3 | 8902.7 / 11 / 5 / 3 |
+| Communities hub | 1764.7 / 22 / 9 / 5 | 7712.1 / 22 / 8 / 4 |
+| Events hub | 2248.1 / 12 / 6 / 3 | 8080.2 / 12 / 6 / 3 |
+| Pulse page (HTML) | 2609.1 | 8552.9 |
+
+The feed and events hub now use three sequential waves, and the session is one
+indexed read. The raw query count only fell from 15 to 11 (feed) and 24 to 22
+(communities), so the **≤3 queries per journey** target is still not met; the
+wave target is. The injected proxy adds latency to every Postgres protocol
+message, which is why a three-wave request still takes seconds even though it
+has only three waves. That is the honest read: the remaining cost is query
+count and per-query protocol traffic, not just parallelisation.
+
+Communities remains at four to five waves because trending/suggested each load
+their own candidate rows. That needs a shared read model, not another
+`Promise.all`.

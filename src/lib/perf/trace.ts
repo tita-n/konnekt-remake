@@ -79,6 +79,28 @@ export function maxOverlap(intervals: readonly Interval[]): number {
   return maximum;
 }
 
+/**
+ * Number of sequential waves. Queries that overlap (including through a
+ * parallel `Promise.all`) belong to one wave; a query that starts only after
+ * the previous wave has drained adds another. This is the round-trip count the
+ * ≤3 budget refers to, not the raw query count.
+ */
+export function sequentialRounds(intervals: readonly Interval[]): number {
+  if (intervals.length === 0) return 0;
+  const sorted = [...intervals].sort((a, b) => a.start - b.start || a.end - b.end);
+  let rounds = 0;
+  let currentEnd = Number.NEGATIVE_INFINITY;
+  for (const interval of sorted) {
+    if (interval.start > currentEnd) {
+      rounds += 1;
+      currentEnd = interval.end;
+    } else if (interval.end > currentEnd) {
+      currentEnd = interval.end;
+    }
+  }
+  return rounds;
+}
+
 /** Mark the end of authorisation so the trace can separate auth from render. */
 export function markAuthComplete(): void {
   const state = storage.getStore();
@@ -107,8 +129,8 @@ function metrics(state: PerfState, totalMs: number): string[] {
   const renderMs = Math.max(0, totalMs - authMs);
   return [
     `auth;dur=${authMs.toFixed(1)}`,
-    `db;dur=${state.dbMs.toFixed(1)};desc="${state.dbQueries} queries, depth ${maxOverlap(state.dbIntervals)}"`,
-    `redis;dur=${state.redisMs.toFixed(1)};desc="${state.redisCommands} commands, depth ${maxOverlap(state.redisIntervals)}"`,
+    `db;dur=${state.dbMs.toFixed(1)};desc="${state.dbQueries} queries, depth ${maxOverlap(state.dbIntervals)}, rounds ${sequentialRounds(state.dbIntervals)}"`,
+    `redis;dur=${state.redisMs.toFixed(1)};desc="${state.redisCommands} commands, depth ${maxOverlap(state.redisIntervals)}, rounds ${sequentialRounds(state.redisIntervals)}"`,
     `render;dur=${renderMs.toFixed(1)}`,
     `total;dur=${totalMs.toFixed(1)}`,
   ];
@@ -151,9 +173,11 @@ export async function withPerfTrace(
       dbMs: Number(state.dbMs.toFixed(1)),
       dbQueries: state.dbQueries,
       dbDepth: maxOverlap(state.dbIntervals),
+      dbRounds: sequentialRounds(state.dbIntervals),
       redisMs: Number(state.redisMs.toFixed(1)),
       redisCommands: state.redisCommands,
       redisDepth: maxOverlap(state.redisIntervals),
+      redisRounds: sequentialRounds(state.redisIntervals),
       renderMs: Number(Math.max(0, totalMs - (state.authMs ?? 0)).toFixed(1)),
       totalMs: Number(totalMs.toFixed(1)),
     }),

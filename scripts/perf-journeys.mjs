@@ -142,9 +142,11 @@ async function main() {
         dbMs: Number(timing.db?.dur ?? 0),
         dbQueries: Number(String(timing.db?.desc ?? "0").split(" ")[0] ?? 0),
         dbDepth: Number(String(timing.db?.desc ?? "").match(/depth (\d+)/)?.[1] ?? 0),
+        dbRounds: Number(String(timing.db?.desc ?? "").match(/rounds (\d+)/)?.[1] ?? 0),
         redisMs: Number(timing.redis?.dur ?? 0),
         redisCommands: Number(String(timing.redis?.desc ?? "0").split(" ")[0] ?? 0),
         redisDepth: Number(String(timing.redis?.desc ?? "").match(/depth (\d+)/)?.[1] ?? 0),
+        redisRounds: Number(String(timing.redis?.desc ?? "").match(/rounds (\d+)/)?.[1] ?? 0),
       });
     }
     const ok = samples.filter((s) => s.status < 400);
@@ -157,12 +159,14 @@ async function main() {
       serverMs: pct(usable.map((s) => s.totalMs), 50),
       dbQueries: pct(usable.map((s) => s.dbQueries), 50),
       dbDepth: pct(usable.map((s) => s.dbDepth), 50),
+      dbRounds: pct(usable.map((s) => s.dbRounds), 50),
       redisCommands: pct(usable.map((s) => s.redisCommands), 50),
       redisDepth: pct(usable.map((s) => s.redisDepth), 50),
+      redisRounds: pct(usable.map((s) => s.redisRounds), 50),
       bytes: Math.max(...usable.map((s) => s.bytes)),
     });
     console.log(
-      `${journey.name.padEnd(26)} ${String(samples[0]?.status).padEnd(4)} wall ${pct(usable.map((s) => s.wallMs), 50)}ms  server ${pct(usable.map((s) => s.totalMs), 50)}ms  db ${pct(usable.map((s) => s.dbQueries), 50)}q depth ${pct(usable.map((s) => s.dbDepth), 50)}  redis ${pct(usable.map((s) => s.redisCommands), 50)}c depth ${pct(usable.map((s) => s.redisDepth), 50)}  ${Math.max(...usable.map((s) => s.bytes))}B`,
+      `${journey.name.padEnd(26)} ${String(samples[0]?.status).padEnd(4)} wall ${pct(usable.map((s) => s.wallMs), 50)}ms  server ${pct(usable.map((s) => s.totalMs), 50)}ms  db ${pct(usable.map((s) => s.dbQueries), 50)}q depth ${pct(usable.map((s) => s.dbDepth), 50)} rounds ${pct(usable.map((s) => s.dbRounds), 50)}  redis ${pct(usable.map((s) => s.redisCommands), 50)}c depth ${pct(usable.map((s) => s.redisDepth), 50)} rounds ${pct(usable.map((s) => s.redisRounds), 50)}  ${Math.max(...usable.map((s) => s.bytes))}B`,
     );
   }
 
