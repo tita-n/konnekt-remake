@@ -153,11 +153,11 @@ function PublicPreview({
       </div>
 
       <footer className="mt-auto flex items-center justify-center gap-4 border-t border-border pt-5 text-small text-fg-muted">
-        <Link href="/legal/terms" className="inline-flex min-h-11 items-center hover:text-fg hover:underline">
+        <Link href="/legal/terms" className="inline-flex min-h-11 items-center px-1.5 hover:text-fg hover:underline">
           Terms
         </Link>
         <span aria-hidden="true">·</span>
-        <Link href="/legal/privacy" className="inline-flex min-h-11 items-center hover:text-fg hover:underline">
+        <Link href="/legal/privacy" className="inline-flex min-h-11 items-center px-1.5 hover:text-fg hover:underline">
           Privacy
         </Link>
       </footer>

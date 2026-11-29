@@ -95,7 +95,7 @@ export default async function PlatformOverviewPage() {
                 <li key={check.key} className="flex items-center justify-between gap-3 rounded-input bg-surface-2 px-3 py-2 text-small">
                   <span className="min-w-0">
                     <span className="block font-semibold text-fg">{check.label}</span>
-                    <span className="block truncate text-[0.6875rem] text-fg-subtle">{check.detail}</span>
+                    <span className="block truncate text-[0.6875rem] text-fg-subtle" title={check.detail}>{check.detail}</span>
                   </span>
                   <span className={cn("shrink-0 rounded-chip px-2 py-0.5 text-[0.625rem] font-bold uppercase", STATUS_TONE[check.status])}>
                     {check.status}

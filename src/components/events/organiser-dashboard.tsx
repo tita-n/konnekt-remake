@@ -218,7 +218,7 @@ export function OrganiserDashboard({
                 <Avatar name={attendee.fullName} src={attendee.photoUrl} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-small font-semibold text-fg" title={attendee.fullName}>{attendee.fullName}</p>
-                  <p className="truncate text-tiny text-fg-muted">
+                  <p className="truncate text-tiny text-fg-muted" title={`@${attendee.username}`}>
                     @{attendee.username}
                     {attendee.department ? ` · ${attendee.department}` : ""}
                     {attendee.level ? ` · ${attendee.level} level` : ""}

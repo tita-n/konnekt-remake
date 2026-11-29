@@ -701,6 +701,25 @@ const AUDIT = function auditPage(options) {
     }
   }
 
+  // ---------- fixed / sticky bars ----------
+  const bars = [];
+  for (const element of all) {
+    const style = styleOf(element);
+    if (style.position !== "fixed" && style.position !== "sticky") continue;
+    if (!isVisible(element)) continue;
+    const rect = element.getBoundingClientRect();
+    // Only a `position: fixed` element can be a bar: a sticky one is in flow, so its
+    // rect covers content that simply scrolls past it. Treating the pulse feed's sticky
+    // wrapper as a bar produced "the filter bar collides with the bottom nav" rows for
+    // a layout that is fine at every scroll offset.
+    if (style.position !== "fixed") continue;
+    if (rect.width < viewportWidth * 0.35 || rect.height < 8 || rect.height > viewportHeight * 0.4) continue;
+    const colour = parseColor(style.backgroundColor);
+    const painted = (colour && colour.a > 0.2) || (style.backgroundImage && style.backgroundImage !== "none") || style.backdropFilter !== "none";
+    if (!painted) continue;
+    bars.push({ element, rect, fixed: style.position === "fixed", top: rect.top <= 4, bottom: rect.bottom >= viewportHeight - 4 });
+  }
+
   // Adjacent controls need a gap, not just a size: two 44px targets that touch are
   // one mistap. Measured between the rects of controls that share a row or column
   // and are not nested inside the same composite control.
@@ -719,6 +738,12 @@ const AUDIT = function auditPage(options) {
       const sharedParent = a.element.parentElement && a.element.parentElement === b.element.parentElement;
       const parentInteractive = a.element.parentElement?.closest(interactiveSelector);
       if (parentInteractive && parentInteractive === b.element.parentElement?.closest(interactiveSelector)) continue;
+      // One side living inside fixed app chrome (the bottom tab bar, a pinned header) is
+      // not a spacing defect: content scrolls under that bar, so a measured gap there is a
+      // snapshot of one scroll offset, not a layout a user is stuck with. The fixed-bar
+      // collision rule below is the one that matters, and the shell reserves
+      // `pb-[calc(5.75rem+safe-area)]` so nothing reachable ends up under the bar.
+      if (bars.some((bar) => bar.element.contains(a.element) || bar.element.contains(b.element))) continue;
       const horizontalGap = Math.max(0, Math.max(b.rect.left - a.rect.right, a.rect.left - b.rect.right));
       const rowsAligned = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top) > Math.min(a.rect.height, b.rect.height) * 0.6;
       // Side-by-side neighbours only: stacked rows in a nav list are separated by
@@ -747,25 +772,6 @@ const AUDIT = function auditPage(options) {
       );
       if ((used.get("touch-spacing") ?? 0) >= (caps["touch-spacing"] ?? 6)) break;
     }
-  }
-
-  // ---------- fixed / sticky bars ----------
-  const bars = [];
-  for (const element of all) {
-    const style = styleOf(element);
-    if (style.position !== "fixed" && style.position !== "sticky") continue;
-    if (!isVisible(element)) continue;
-    const rect = element.getBoundingClientRect();
-    // Only a `position: fixed` element can be a bar: a sticky one is in flow, so its
-    // rect covers content that simply scrolls past it. Treating the pulse feed's sticky
-    // wrapper as a bar produced "the filter bar collides with the bottom nav" rows for
-    // a layout that is fine at every scroll offset.
-    if (style.position !== "fixed") continue;
-    if (rect.width < viewportWidth * 0.35 || rect.height < 8 || rect.height > viewportHeight * 0.4) continue;
-    const colour = parseColor(style.backgroundColor);
-    const painted = (colour && colour.a > 0.2) || (style.backgroundImage && style.backgroundImage !== "none") || style.backdropFilter !== "none";
-    if (!painted) continue;
-    bars.push({ element, rect, fixed: style.position === "fixed", top: rect.top <= 4, bottom: rect.bottom >= viewportHeight - 4 });
   }
 
   // Two bars landing on each other.

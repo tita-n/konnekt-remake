@@ -170,12 +170,19 @@ export default async function StudentsPage({
                         <Link
                           href={buildHref({ nextSelected: isSelected ? null : student.id })}
                           aria-label={isSelected ? `Deselect ${student.fullName}` : `Select ${student.fullName}`}
-                          className={cn(
-                            "flex size-11 -m-3.5 items-center justify-center rounded border transition",
-                            isSelected ? "border-accent bg-accent" : "border-border bg-surface",
-                          )}
+                          className="flex size-11 -m-3.5 items-center justify-center rounded transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                         >
-                          {isSelected ? <span className="size-1.5 rounded-full bg-white" /> : null}
+                          {/* The 44px box is the tap target; the 20px square inside it is what
+                              you see. Growing the painted box was a density regression the audit
+                              screenshot caught at 320px. */}
+                          <span
+                            className={cn(
+                              "flex size-5 items-center justify-center rounded border transition",
+                              isSelected ? "border-accent bg-accent" : "border-border bg-surface",
+                            )}
+                          >
+                            {isSelected ? <span className="size-1.5 rounded-full bg-white" /> : null}
+                          </span>
                         </Link>
                       </td>
                       <td className="px-3 py-3.5">

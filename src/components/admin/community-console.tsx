@@ -209,7 +209,7 @@ export function CommunityConsole({ initial, isAdmin }: { initial: CommunityAdmin
           {payload.rows.map((row) => (
             <li key={row.id} className="px-4 py-3">
               <div className="flex items-start gap-3 md:grid md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,0.7fr))_auto] md:items-center">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 pr-2">
                   <Link href={`/c/${row.slug}`} className="truncate text-small font-bold text-fg hover:text-accent-ink">
                     {row.name}
                   </Link>
@@ -238,7 +238,7 @@ export function CommunityConsole({ initial, isAdmin }: { initial: CommunityAdmin
                 <span className="hidden text-tiny text-fg-muted md:block">
                   {row.owner ? `@${row.owner.username}` : "No owner"}
                 </span>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2 pl-1">
                   <Link
                     href={`/c/${row.slug}`}
                     aria-label={`Open ${row.name}`}

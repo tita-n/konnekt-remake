@@ -539,7 +539,7 @@ export function CheckinScanner({ event, initialCheckedIn }: { event: SerializedE
                 <Avatar name={candidate.fullName} src={candidate.photoUrl} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-small font-semibold text-fg">{candidate.fullName}</p>
-                  <p className="truncate text-tiny text-fg-muted">
+                  <p className="truncate text-tiny text-fg-muted" title={`@${candidate.username}`}>
                     @{candidate.username}
                     {candidate.department ? ` · ${candidate.department}` : ""}
                     {candidate.level ? ` · ${candidate.level} level` : ""}
