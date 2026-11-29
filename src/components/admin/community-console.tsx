@@ -210,8 +210,15 @@ export function CommunityConsole({ initial, isAdmin }: { initial: CommunityAdmin
             <li key={row.id} className="px-4 py-3">
               <div className="flex items-start gap-3 md:grid md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,0.7fr))_auto] md:items-center">
                 <div className="min-w-0 flex-1 pr-2">
-                  <Link href={`/c/${row.slug}`} className="block truncate text-small font-bold text-fg hover:text-accent-ink">
-                    {row.name}
+                  {/* A `truncate` link has to be a block to clip at all, and a 20px-tall
+                      block is a text line the audit rightly calls a 20px target. So the
+                      link is the 44px row it needs to be and the inner span does the
+                      clipping; `-my-2.5` gives the height back to the row. */}
+                  <Link
+                    href={`/c/${row.slug}`}
+                    className="-my-2.5 flex min-h-11 items-center text-fg hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    <span className="min-w-0 truncate text-small font-bold">{row.name}</span>
                   </Link>
                   <p className="line-clamp-2 text-tiny text-fg-muted">
                     {COMMUNITY_PRIVACY_LABELS[row.privacy]} · {CATEGORY_LABELS.get(row.category) ?? row.category}
