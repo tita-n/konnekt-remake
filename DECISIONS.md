@@ -521,3 +521,20 @@ is fired without awaiting, so it cannot delay the response. `loadSocialViewer`
 uses the department already attached to the session and only loads the academic
 tree (cached for 60 s) when the cache is cold. Middleware still performs no
 database work.
+
+### Rate limiting has a local burst layer and a Redis circuit breaker
+
+Every policy now checks a per-instance memory bucket before calling Upstash.
+The local bucket can only deny earlier than the global sliding window, never
+allow more, so a single instance cannot be used to bypass the shared limit.
+Abusive traffic stops reaching Redis once the local bucket is full. If Redis
+fails three times in a row, a five-second per-instance breaker opens and
+requests fail closed without hammering the store. In development the existing
+in-memory store remains the fallback; production without Redis still denies
+because env validation should have prevented that state.
+
+No shared read cache was added. The measured database cost is dominated by
+query count and protocol round trips, and a cache would have to solve
+per-viewer visibility, blocking, community membership and stale revocation at
+the same time. That is a larger correctness surface than this pass can verify,
+so the decision is to keep request-scoped loading.
