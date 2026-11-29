@@ -56,7 +56,17 @@ export function EventCard({
         </p>
       ) : null}
 
-      <Link href={`/events/${event.id}`} aria-label={event.title} className="group block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      {/* The cover is a second pointer for the same destination the title link already
+          carries, so it is not a second tab stop: `tabIndex={-1}` matches what the
+          community card does for its icon link. Naming it as well would give the card
+          two links with the same accessible name, which is what broke e2e run 103/104
+          (getByRole strict mode resolved both) — an unnamed duplicate tab stop is the
+          actual a11y problem, and axe never flags a non-focusable one. */}
+      <Link
+        href={`/events/${event.id}`}
+        tabIndex={-1}
+        className="group block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
         <div className="relative aspect-[16/9] w-full overflow-hidden bg-surface-3">
           {event.coverUrl ? (
             // Covers are re-encoded by the upload pipeline.
