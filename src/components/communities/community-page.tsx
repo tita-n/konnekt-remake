@@ -798,8 +798,8 @@ function MembersTab({ community, initial }: { community: CommunityPageView; init
                       : "Member"}
               </span>
               {community.viewer.canModerate && !member.isViewer && member.role !== "OWNER" && status === "ACTIVE" ? (
-                {/* No `size-9` override here: IconButton is already a 44px box, and shrinking it
-                   at the call site is what made every row’s manage control 36px wide. */}
+                // No `size-9` override here: IconButton is already a 44px box, and shrinking it
+                // at the call site is what made every row's manage control 36px wide.
                 <IconButton label={`Manage ${member.fullName}`} onClick={() => setSelected(member)}>
                   <MoreHorizontal aria-hidden="true" className="size-4" />
                 </IconButton>
