@@ -14,7 +14,13 @@ export function apiError(error: unknown): NextResponse {
     );
   }
   if (error instanceof SocialError) {
-    return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    return NextResponse.json(
+      { error: error.message, code: error.code, ...(error.retryAfter ? { retryAfter: error.retryAfter } : {}) },
+      {
+        status: error.status,
+        ...(error.retryAfter ? { headers: { "Retry-After": String(error.retryAfter) } } : {}),
+      },
+    );
   }
   console.error("[api] social error", error instanceof Error ? error.message : "unknown");
   return NextResponse.json({ error: "Something went wrong. Try again." }, { status: 500 });

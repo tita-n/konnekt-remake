@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth/session";
 import { landingPath } from "@/lib/auth/landing";
 import { tenantDb } from "@/lib/db/tenant";
 import { signOutAction } from "@/app/actions/auth";
+import { SuspensionAppeal } from "@/components/app/suspension-appeal";
 
 export const metadata: Metadata = { title: "Account suspended" };
 
@@ -19,10 +20,12 @@ export default async function SuspendedPage() {
     orderBy: { createdAt: "desc" },
     select: { metadata: true, createdAt: true },
   });
-  const reason =
-    lastSuspension?.metadata && typeof lastSuspension.metadata === "object" && "reason" in lastSuspension.metadata
-      ? String((lastSuspension.metadata as Record<string, unknown>).reason ?? "")
-      : "";
+  const metadata =
+    lastSuspension?.metadata && typeof lastSuspension.metadata === "object"
+      ? (lastSuspension.metadata as Record<string, unknown>)
+      : {};
+  const reason = String(metadata.reason ?? "");
+  const until = typeof metadata.until === "string" && metadata.until ? metadata.until : null;
 
   return (
     <main id="main" className="flex min-h-dvh flex-col items-center justify-center px-5 py-12">
@@ -41,10 +44,23 @@ export default async function SuspendedPage() {
             <p className="mt-1 text-small text-fg-muted">{reason}</p>
           </div>
         ) : null}
-        <p className="mt-5 text-small text-fg-muted">
-          Contact your university admin or our support team to ask for a review. Include your username, @{user.username}.
+        {until ? (
+          <p className="mt-2 text-small text-fg-muted">Suspension end date: {until}</p>
+        ) : null}
+        <div className="mt-5 rounded-card border border-border bg-surface p-4">
+          <SuspensionAppeal />
+        </div>
+        <p className="mt-4 text-small text-fg-muted">
+          You can still export your data or ask for account deletion. Include your username, @{user.username}, in any
+          message to support.
         </p>
         <div className="mt-6 flex flex-col gap-2">
+          <a
+            href="/api/account/export"
+            className="inline-flex h-11 items-center justify-center rounded-button border border-border text-small font-semibold text-fg"
+          >
+            Export my data
+          </a>
           <a
             href={`mailto:support@konnekt.ng?subject=Suspension%20review&body=Username%3A%20%40${encodeURIComponent(user.username)}`}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-button bg-accent text-[0.9375rem] font-semibold text-accent-fg"

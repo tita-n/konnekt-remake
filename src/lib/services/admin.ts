@@ -3,6 +3,7 @@ import type { AcademicNodeType, DecisionReason, Role, UserStatus, VerificationMe
 import { tenantDb, withTenantTransaction } from "@/lib/db/tenant";
 import { platformDb } from "@/lib/db/platform";
 import { assertUserTransition } from "@/lib/domain/status";
+import { canChangeAccount, canGrantRole, isLastPlatformAdmin } from "@/lib/domain/authority";
 import { revokeAllSessions } from "@/lib/auth/session";
 import { randomToken, sha256 } from "@/lib/crypto";
 import { sendUniversityInvite } from "@/lib/email";
@@ -237,12 +238,19 @@ export async function getStudentDetail(universityId: string, userId: string) {
   const department = student.departmentNodeId
     ? await db.academicNode.findFirst({ where: { id: student.departmentNodeId }, select: { name: true } })
     : null;
-  const lastAudit = await db.auditLog.findFirst({
-    where: { targetId: userId, action: { in: ["student.suspended", "student.reinstated", "student.marked_alumni"] } },
-    orderBy: { createdAt: "desc" },
-    select: { action: true, metadata: true, createdAt: true },
-  });
-  return { student, departmentName: department?.name ?? null, lastAudit };
+  const [lastAudit, lastAppeal] = await Promise.all([
+    db.auditLog.findFirst({
+      where: { targetId: userId, action: { in: ["student.suspended", "student.reinstated", "student.marked_alumni"] } },
+      orderBy: { createdAt: "desc" },
+      select: { action: true, metadata: true, createdAt: true },
+    }),
+    db.auditLog.findFirst({
+      where: { targetId: userId, action: "student.suspension_appealed" },
+      orderBy: { createdAt: "desc" },
+      select: { metadata: true, createdAt: true },
+    }),
+  ]);
+  return { student, departmentName: department?.name ?? null, lastAudit, lastAppeal };
 }
 
 export interface StudentStatusResult {
@@ -257,17 +265,49 @@ export async function setStudentStatus(input: {
   userId: string;
   target: "SUSPENDED" | "VERIFIED" | "ALUMNI";
   reason?: string;
+  until?: string | null;
 }): Promise<StudentStatusResult> {
   if ((input.target === "SUSPENDED" || input.target === "ALUMNI") && !input.reason?.trim()) {
     return { ok: false, error: "Add a short reason. The student sees it." };
   }
   const db = tenantDb(input.universityId);
-  const student = await db.user.findFirst({
-    where: { id: input.userId },
-    select: { id: true, status: true, fullName: true, email: true },
-  });
+  const [student, actorRoles, targetRoles] = await Promise.all([
+    db.user.findFirst({
+      where: { id: input.userId },
+      select: { id: true, status: true, fullName: true, email: true },
+    }),
+    platformDb.roleAssignment.findMany({
+      where: { userId: input.actorId },
+      select: { role: true, universityId: true },
+    }),
+    platformDb.roleAssignment.findMany({
+      where: { userId: input.userId },
+      select: { role: true, universityId: true },
+    }),
+  ]);
   if (!student) return { ok: false, error: "Student not found." };
-  if (student.id === input.actorId) return { ok: false, error: "You cannot change your own status." };
+  const authority = canChangeAccount({
+    actorId: input.actorId,
+    actorRoles,
+    actorUniversityId: input.universityId,
+    targetId: student.id,
+    targetRoles,
+    targetUniversityId: input.universityId,
+  });
+  if (!authority.allowed) return { ok: false, error: authority.reason };
+  if (input.target === "SUSPENDED" && targetRoles.some((role) => role.role === "PLATFORM_ADMIN")) {
+    const platformAdmins = await platformDb.roleAssignment.findMany({
+      where: { role: "PLATFORM_ADMIN" },
+      select: { userId: true, user: { select: { status: true } } },
+    });
+    const active = platformAdmins.map((row) => ({
+      userId: row.userId,
+      active: row.user.status === "VERIFIED" || row.user.status === "ALUMNI",
+    }));
+    if (isLastPlatformAdmin(active, student.id)) {
+      return { ok: false, error: "The last active platform admin cannot be suspended." };
+    }
+  }
 
   const from = student.status;
   if (input.target === "SUSPENDED" && !["VERIFIED", "ALUMNI"].includes(from)) {
@@ -309,7 +349,12 @@ export async function setStudentStatus(input: {
           : "student.reinstated",
     targetType: "User",
     targetId: student.id,
-    metadata: { from, to: input.target, reason: input.reason?.slice(0, 300) ?? null },
+    metadata: {
+      from,
+      to: input.target,
+      reason: input.reason?.slice(0, 300) ?? null,
+      until: input.until?.slice(0, 40) ?? null,
+    },
   });
 
   return { ok: true };
@@ -621,6 +666,17 @@ export async function inviteRole(input: {
   role: Role;
 }): Promise<{ ok: boolean; error?: string }> {
   if (!INVITABLE_ROLES.includes(input.role)) return { ok: false, error: "That role cannot be invited." };
+  const actorRoles = await platformDb.roleAssignment.findMany({
+    where: { userId: input.actorId },
+    select: { role: true, universityId: true },
+  });
+  const grant = canGrantRole({
+    actorRoles,
+    actorUniversityId: input.universityId,
+    role: input.role,
+    roleUniversityId: input.universityId,
+  });
+  if (!grant.allowed) return { ok: false, error: grant.reason };
   const email = input.email.trim().toLowerCase();
   const university = await platformDb.university.findUnique({
     where: { id: input.universityId },
@@ -713,8 +769,37 @@ export async function revokeRole(input: {
     select: { id: true, userId: true, role: true },
   });
   if (!assignment) return { ok: false, error: "Role not found." };
-  if (assignment.userId === input.actorId) {
-    return { ok: false, error: "Ask another admin to remove your own role." };
+  const [actorRoles, targetRoles] = await Promise.all([
+    platformDb.roleAssignment.findMany({
+      where: { userId: input.actorId },
+      select: { role: true, universityId: true },
+    }),
+    platformDb.roleAssignment.findMany({
+      where: { userId: assignment.userId },
+      select: { role: true, universityId: true },
+    }),
+  ]);
+  const authority = canChangeAccount({
+    actorId: input.actorId,
+    actorRoles,
+    actorUniversityId: input.universityId,
+    targetId: assignment.userId,
+    targetRoles,
+    targetUniversityId: input.universityId,
+  });
+  if (!authority.allowed) return { ok: false, error: authority.reason };
+  if (assignment.role === "PLATFORM_ADMIN") {
+    const platformAdmins = await platformDb.roleAssignment.findMany({
+      where: { role: "PLATFORM_ADMIN" },
+      select: { userId: true, user: { select: { status: true } } },
+    });
+    const active = platformAdmins.map((row) => ({
+      userId: row.userId,
+      active: row.user.status === "VERIFIED" || row.user.status === "ALUMNI",
+    }));
+    if (isLastPlatformAdmin(active, assignment.userId)) {
+      return { ok: false, error: "The last active platform admin cannot be demoted." };
+    }
   }
   if (assignment.role === "UNIVERSITY_ADMIN") {
     const admins = await platformDb.roleAssignment.count({

@@ -29,11 +29,13 @@ export const POLICIES = {
   waitlist: { limit: 5, windowSeconds: 60 * 60 },
   adminMutation: { limit: 120, windowSeconds: 60 },
   dataExport: { limit: 3, windowSeconds: 24 * 60 * 60 },
-  postCreate: { limit: 10, windowSeconds: 60 * 60 },
-  repost: { limit: 30, windowSeconds: 60 * 60 },
+  postCreate: { limit: 20, windowSeconds: 60 * 60 },
+  postCreateDaily: { limit: 100, windowSeconds: 24 * 60 * 60 },
+  repost: { limit: 60, windowSeconds: 60 * 60 },
   draftSave: { limit: 120, windowSeconds: 60 * 60 },
-  commentCreate: { limit: 5, windowSeconds: 60 },
-  commentCreateHourly: { limit: 60, windowSeconds: 60 * 60 },
+  commentCreate: { limit: 10, windowSeconds: 60 },
+  commentCreateHourly: { limit: 120, windowSeconds: 60 * 60 },
+  commentCreateDaily: { limit: 500, windowSeconds: 24 * 60 * 60 },
   reaction: { limit: 120, windowSeconds: 60 },
   report: { limit: 20, windowSeconds: 24 * 60 * 60 },
   pollVote: { limit: 60, windowSeconds: 60 * 60 },
@@ -48,8 +50,10 @@ export const POLICIES = {
   // Accounts younger than 24 hours get a reduced budget under a separate key,
   // so the stricter window can never inherit a cached looser limiter.
   postCreateYoung: { limit: 5, windowSeconds: 60 * 60 },
-  commentCreateYoung: { limit: 3, windowSeconds: 60 },
-  commentCreateHourlyYoung: { limit: 20, windowSeconds: 60 * 60 },
+  postCreateDailyYoung: { limit: 20, windowSeconds: 24 * 60 * 60 },
+  commentCreateYoung: { limit: 5, windowSeconds: 60 },
+  commentCreateHourlyYoung: { limit: 60, windowSeconds: 60 * 60 },
+  commentCreateDailyYoung: { limit: 200, windowSeconds: 24 * 60 * 60 },
   reactionYoung: { limit: 60, windowSeconds: 60 },
   reportYoung: { limit: 5, windowSeconds: 24 * 60 * 60 },
   pollVoteYoung: { limit: 30, windowSeconds: 60 * 60 },
@@ -74,6 +78,33 @@ export interface LimitResult {
   success: boolean;
   remaining: number;
   resetSeconds: number;
+}
+
+export interface LimitOptions {
+  /** Staff get a larger content budget. Authentication limits never use this. */
+  multiplier?: number;
+  /** Short bursts stay in the per-instance memory layer and skip Redis. */
+  memoryOnly?: boolean;
+}
+
+/**
+ * Content policies use the local bucket for minute windows so normal typing and
+ * reactions do not spend Redis commands. Hourly and daily windows still use the
+ * shared store, which is what stops a bot spread across instances.
+ */
+const MEMORY_ONLY_POLICIES = new Set<PolicyName>([
+  "commentCreate",
+  "commentCreateYoung",
+  "reaction",
+  "reactionYoung",
+  "communityNameCheck",
+  "mentionSearch",
+  "usernameCheck",
+  "adminMutation",
+]);
+
+function scaled(policy: Policy, multiplier: number): Policy {
+  return { ...policy, limit: Math.max(1, Math.floor(policy.limit * multiplier)) };
 }
 
 const memory = new Map<string, number[]>();
@@ -153,11 +184,27 @@ export async function rateLimitWithPolicy(
   return limitInternal(name, policy, identifier);
 }
 
-export async function rateLimit(name: PolicyName, identifier: string): Promise<LimitResult> {
-  return limitInternal(name, POLICIES[name], identifier);
+export async function rateLimit(
+  name: PolicyName,
+  identifier: string,
+  options: LimitOptions = {},
+): Promise<LimitResult> {
+  const multiplier = (options.multiplier ?? 1) * (env.RATE_LIMIT_MULTIPLIER ?? 1);
+  return limitInternal(
+    name,
+    scaled(POLICIES[name], multiplier),
+    identifier,
+    options.memoryOnly || MEMORY_ONLY_POLICIES.has(name),
+  );
 }
 
-async function limitInternal(name: PolicyName, policy: Policy, identifier: string): Promise<LimitResult> {
+async function limitInternal(
+  name: PolicyName,
+  policy: Policy,
+  identifier: string,
+  memoryOnly = false,
+): Promise<LimitResult> {
+  if (memoryOnly) return memoryLimit(`${name}:${identifier}`, policy);
   const limiter = limiterFor(name, policy);
   if (!limiter) {
     if (isProduction) {

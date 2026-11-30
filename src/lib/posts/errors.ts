@@ -4,6 +4,7 @@ export class SocialError extends Error {
     message: string,
     public readonly status: number = 400,
     public readonly code: string = "social_error",
+    public readonly retryAfter?: number,
   ) {
     super(message);
     this.name = "SocialError";
