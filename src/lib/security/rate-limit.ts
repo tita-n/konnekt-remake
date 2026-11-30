@@ -101,6 +101,31 @@ function memoryLimit(key: string, policy: Policy): LimitResult {
 let redis: Redis | null = null;
 const limiters = new Map<string, Ratelimit>();
 
+// If Redis is unhealthy, stop hammering it on every request. The breaker is
+// per instance and only changes how fast a failing store is retried; the
+// failure policy stays fail-closed in production.
+const BREAKER_FAILURES = 3;
+const BREAKER_MS = 5_000;
+let redisFailures = 0;
+let redisOpenUntil = 0;
+
+function breakerOpen(): boolean {
+  return Date.now() < redisOpenUntil;
+}
+
+function recordRedisFailure(): void {
+  redisFailures += 1;
+  if (redisFailures >= BREAKER_FAILURES) {
+    redisOpenUntil = Date.now() + BREAKER_MS;
+    redisFailures = 0;
+  }
+}
+
+function recordRedisSuccess(): void {
+  redisFailures = 0;
+  redisOpenUntil = 0;
+}
+
 function limiterFor(name: PolicyName, policy: Policy): Ratelimit | null {
   if (!hasRedis) return null;
   const cached = limiters.get(name);
@@ -142,10 +167,19 @@ async function limitInternal(name: PolicyName, policy: Policy, identifier: strin
     }
     return memoryLimit(`${name}:${identifier}`, policy);
   }
+  // Local burst layer: it can only deny earlier than Redis, never allow more.
+  // Abusive traffic stops reaching Redis once this instance's bucket is full.
+  const local = memoryLimit(`${name}:${identifier}`, policy);
+  if (!local.success) return local;
+  if (breakerOpen()) {
+    console.error("[security] rate limiter circuit open; denying request");
+    return { success: false, remaining: 0, resetSeconds: Math.ceil((redisOpenUntil - Date.now()) / 1000) || 1 };
+  }
   try {
     const start = process.hrtime.bigint();
     const result = await limiter.limit(identifier);
     const end = process.hrtime.bigint();
+    recordRedisSuccess();
     recordRedisCommand(Number(end - start) / 1_000_000, Number(start) / 1_000_000);
     return {
       success: result.success,
@@ -153,6 +187,7 @@ async function limitInternal(name: PolicyName, policy: Policy, identifier: strin
       resetSeconds: Math.max(1, Math.ceil((result.reset - Date.now()) / 1000)),
     };
   } catch (error) {
+    recordRedisFailure();
     console.error("[security] rate limiter error", error instanceof Error ? error.message : "unknown");
     return isProduction
       ? { success: false, remaining: 0, resetSeconds: 60 }
