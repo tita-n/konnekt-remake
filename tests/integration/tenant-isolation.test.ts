@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { platformDb } from "@/lib/db/platform";
 import { tenantDb } from "@/lib/db/tenant";
 import { decideVerification } from "@/lib/services/verification";
-import { acceptRoleInvite, inviteRole } from "@/lib/services/admin";
+import { acceptRoleInvite, inviteRole, setStudentStatus } from "@/lib/services/admin";
 import { lastOutboxMessage } from "@/lib/email";
 import { sha256 } from "@/lib/crypto";
 
@@ -290,11 +290,85 @@ describe("verification decisions", () => {
   });
 });
 
+describe("admin authority", () => {
+  it("refuses equal-rank changes and protects the last platform admin in the database", async () => {
+    const admin = await platformDb.user.create({
+      data: {
+        universityId: universityA.id,
+        email: `admin-${suffix}@a-${suffix}.edu.ng`,
+        username: `admin${suffix}`.slice(0, 20),
+        fullName: "Admin One",
+        passwordHash: "x",
+        emailVerified: true,
+        status: "VERIFIED",
+        consentPolicyVersion: "2026-01-01",
+        consentAcceptedAt: new Date(),
+      },
+      select: { id: true },
+    });
+    const peer = await platformDb.user.create({
+      data: {
+        universityId: universityA.id,
+        email: `peer-${suffix}@a-${suffix}.edu.ng`,
+        username: `peer${suffix}`.slice(0, 20),
+        fullName: "Admin Two",
+        passwordHash: "x",
+        emailVerified: true,
+        status: "VERIFIED",
+        consentPolicyVersion: "2026-01-01",
+        consentAcceptedAt: new Date(),
+      },
+      select: { id: true },
+    });
+    await platformDb.roleAssignment.createMany({
+      data: [
+        { userId: admin.id, universityId: universityA.id, role: "UNIVERSITY_ADMIN" },
+        { userId: peer.id, universityId: universityA.id, role: "UNIVERSITY_ADMIN" },
+      ],
+    });
+    const equal = await setStudentStatus({
+      actorId: admin.id,
+      universityId: universityA.id,
+      userId: peer.id,
+      target: "SUSPENDED",
+      reason: "test",
+    });
+    expect(equal.ok).toBe(false);
+
+    // Run inside a transaction so the other platform admins can be restored
+    // after proving the last-admin guard. No test data is left behind.
+    await expect(
+      platformDb.$transaction(async (tx) => {
+        await tx.roleAssignment.create({ data: { userId: admin.id, role: "PLATFORM_ADMIN" } });
+        await tx.roleAssignment.deleteMany({
+          where: { role: "PLATFORM_ADMIN", userId: { not: admin.id } },
+        });
+        await tx.roleAssignment.deleteMany({ where: { userId: admin.id, role: "PLATFORM_ADMIN" } });
+      }),
+    ).rejects.toThrow(/last active platform admin/i);
+  });
+});
+
 describe("role invitations", () => {
   it("binds acceptance to the invited email and is single use", async () => {
+    const actor = await platformDb.user.create({
+      data: {
+        universityId: universityA.id,
+        email: `inviter-${suffix}@a-${suffix}.edu.ng`,
+        username: `inviter${suffix}`.slice(0, 20),
+        fullName: "Inviting Admin",
+        passwordHash: "x",
+        emailVerified: true,
+        status: "VERIFIED",
+        consentPolicyVersion: "2026-01-01",
+        consentAcceptedAt: new Date(),
+        roles: { create: { universityId: universityA.id, role: "UNIVERSITY_ADMIN" } },
+      },
+      select: { id: true },
+    });
     const email = `reviewer-${suffix}@a-${suffix}.edu.ng`;
     const invited = await inviteRole({
-      actorId: userA.id,
+      actorId: actor.id,
       universityId: universityA.id,
       email,
       role: "REVIEWER",

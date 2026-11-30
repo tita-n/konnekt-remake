@@ -694,6 +694,17 @@ async function getComments(
   return sortedTops.slice(0, COMMENT_PAGE_SIZE).map(attach);
 }
 
+function contentLimitError(kind: "post" | "comment" | "repost", resetSeconds: number): SocialError {
+  const minutes = Math.max(1, Math.ceil(resetSeconds / 60));
+  const wait = resetSeconds < 60 ? `${resetSeconds} seconds` : `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  return new SocialError(
+    `You've ${kind === "post" ? "posted" : kind === "comment" ? "commented" : "reposted"} a lot recently. You can ${kind === "post" ? "post" : kind === "comment" ? "comment" : "repost"} again in ${wait}.`,
+    429,
+    "rate_limited",
+    resetSeconds,
+  );
+}
+
 export async function createComment(input: {
   viewer: SocialViewer;
   postId: string;
@@ -702,10 +713,20 @@ export async function createComment(input: {
 }): Promise<{ id: string; flagged: boolean }> {
   const viewer = input.viewer;
   const young = viewer.accountAgeHours < 24;
-  const minute = await rateLimit(young ? "commentCreateYoung" : "commentCreate", viewer.userId);
-  if (!minute.success) throw new SocialError("You're commenting quickly. Take a breath and try again in a minute.", 429);
-  const hourly = await rateLimit(young ? "commentCreateHourlyYoung" : "commentCreateHourly", viewer.userId);
-  if (!hourly.success) throw new SocialError("You've reached the comment limit for this hour. Try again later.", 429);
+  if (!viewer.contentLimitExempt) {
+    const minute = await rateLimit(young ? "commentCreateYoung" : "commentCreate", viewer.userId, {
+      multiplier: viewer.contentLimitMultiplier,
+    });
+    if (!minute.success) throw contentLimitError("comment", minute.resetSeconds);
+    const hourly = await rateLimit(young ? "commentCreateHourlyYoung" : "commentCreateHourly", viewer.userId, {
+      multiplier: viewer.contentLimitMultiplier,
+    });
+    if (!hourly.success) throw contentLimitError("comment", hourly.resetSeconds);
+    const daily = await rateLimit(young ? "commentCreateDailyYoung" : "commentCreateDaily", viewer.userId, {
+      multiplier: viewer.contentLimitMultiplier,
+    });
+    if (!daily.success) throw contentLimitError("comment", daily.resetSeconds);
+  }
 
   const body = input.body.trim();
   if (!body) throw new SocialError("Write a comment first.");
@@ -1251,9 +1272,16 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
   if (input.type === "REPOST") {
     return repostPost(viewer, input.repostOfId ?? "", input.body, input.idempotencyKey);
   }
-  const limit = await rateLimit(viewer.accountAgeHours < 24 ? "postCreateYoung" : "postCreate", viewer.userId);
-  if (!limit.success) {
-    throw new SocialError("You've reached the posting limit for now. Your next post can go out soon.", 429);
+  if (!viewer.contentLimitExempt) {
+    const young = viewer.accountAgeHours < 24;
+    const limit = await rateLimit(young ? "postCreateYoung" : "postCreate", viewer.userId, {
+      multiplier: viewer.contentLimitMultiplier,
+    });
+    if (!limit.success) throw contentLimitError("post", limit.resetSeconds);
+    const daily = await rateLimit(young ? "postCreateDailyYoung" : "postCreateDaily", viewer.userId, {
+      multiplier: viewer.contentLimitMultiplier,
+    });
+    if (!daily.success) throw contentLimitError("post", daily.resetSeconds);
   }
   if (input.idempotencyKey) {
     const existing = await tenantDb(viewer.universityId).post.findFirst({
@@ -1475,9 +1503,9 @@ export async function repostPost(
   bodyInput = "",
   idempotencyKey?: string,
 ): Promise<{ id: string; flagged: boolean }> {
-  const limit = await rateLimit("repost", viewer.userId);
-  if (!limit.success) {
-    throw new SocialError("You've reached the repost limit for this hour. Try again later.", 429);
+  if (!viewer.contentLimitExempt) {
+    const limit = await rateLimit("repost", viewer.userId, { multiplier: viewer.contentLimitMultiplier });
+    if (!limit.success) throw contentLimitError("repost", limit.resetSeconds);
   }
   const db = tenantDb(viewer.universityId);
   if (idempotencyKey) {

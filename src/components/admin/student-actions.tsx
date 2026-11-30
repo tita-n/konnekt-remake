@@ -21,9 +21,11 @@ export function StudentActions({
   const [state, formAction, pending] = useActionState(studentStatusAction, emptyFormState);
   const [target, setTarget] = useState<Target | null>(null);
   const [reason, setReason] = useState("");
+  const [until, setUntil] = useState("");
 
   const open = (next: Target) => {
     setReason("");
+    setUntil("");
     setTarget(next);
   };
 
@@ -83,6 +85,7 @@ export function StudentActions({
               <input type="hidden" name="userId" value={userId} />
               <input type="hidden" name="target" value={target ?? "VERIFIED"} />
               <input type="hidden" name="reason" value={reason} />
+              <input type="hidden" name="until" value={until} />
               <Button
                 type="submit"
                 loading={pending}
@@ -110,6 +113,20 @@ export function StudentActions({
               className="w-full rounded-input border border-border bg-surface px-3 py-2 text-small text-fg placeholder:text-fg-subtle"
             />
             <p className="mt-1 text-right text-[0.6875rem] text-fg-subtle">{reason.length}/300</p>
+            {target === "SUSPENDED" ? (
+              <div className="mt-3">
+                <label htmlFor="student-until" className="mb-1.5 block text-small font-semibold text-fg">
+                  End date (optional)
+                </label>
+                <input
+                  id="student-until"
+                  type="date"
+                  value={until}
+                  onChange={(event) => setUntil(event.target.value)}
+                  className="w-full rounded-input border border-border bg-surface px-3 py-2 text-small text-fg"
+                />
+              </div>
+            ) : null}
           </div>
         ) : (
           <p className="text-small text-fg-muted">No reason needed to restore access.</p>

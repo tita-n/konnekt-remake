@@ -103,6 +103,15 @@ describe("production environment validation", () => {
     expect(result.output).toContain("Environment check passed for staging");
   });
 
+  it("accepts a staging rate-limit multiplier only inside 1 to 10", () => {
+    expect(loadEnv({ RATE_LIMIT_MULTIPLIER: "5" }).status).toBe(0);
+    for (const value of ["0", "11", "-1", "many"]) {
+      const result = loadEnv({ RATE_LIMIT_MULTIPLIER: value });
+      expect(result.status, `RATE_LIMIT_MULTIPLIER=${value}`).not.toBe(0);
+      expect(result.output).toContain("RATE_LIMIT_MULTIPLIER");
+    }
+  });
+
   it("rejects malformed service values and a production Turnstile bypass", () => {
     for (const [key, value] of [
       ["DATABASE_URL", "not-a-postgres-url"],

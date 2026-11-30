@@ -28,6 +28,7 @@ Every deployed server (staging and production) requires all of these. `NEXT_PUBL
 | `DIRECT_URL` | Neon → branch → unpooled connection string | `postgresql://.../konnekt?sslmode=require` |
 | `AUTH_SECRET` | `openssl rand -base64 48` | 32+ random characters |
 | `SESSION_TTL_DAYS` | Choose 1–90 | `30` |
+| `RATE_LIMIT_MULTIPLIER` | Optional content-limit multiplier, 1–10. Leave unset in production. | `3` on a beta staging only |
 | `RESEND_API_KEY` | Resend → API Keys | `re_...` |
 | `EMAIL_FROM` | Verified sender | `Konnekt <hello@konnekt.ng>` |
 | `EMAIL_REDIRECT_TO` | Optional staging safety net, comma separated | your inbox |

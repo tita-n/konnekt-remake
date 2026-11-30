@@ -60,3 +60,12 @@
 | Scheduled announcements publish exactly once | `tests/integration/events.test.ts` | `publishes a due announcement exactly once across repeated cron runs` |
 | Event permissions and audiences are table-driven | `tests/unit/events.test.ts` | `gives the creator edit, staff and check-in rights only while bookable`; `never lets an organiser compose above their own path` |
 
+
+## Stabilization follow-up invariants
+
+| Invariant | Test file | Named test(s) |
+| --- | --- | --- |
+| Admin rank is strictly higher and tenant-scoped | `tests/unit/authority.test.ts` | `allows only strictly higher ranks`; `keeps university admins inside their tenant`; `does not let a university admin grant their own rank or platform admin` |
+| Last active platform admin cannot be removed or suspended | `tests/integration/tenant-isolation.test.ts` | `refuses equal-rank changes and protects the last platform admin in the database` |
+| Content limits are generous and multiplier-aware | `tests/unit/rate-limit-policy.test.ts` | `uses generous hourly and daily windows for posts, comments and reposts`; `multiplies staff content budgets without touching auth limits`; `honours the deployment multiplier in the allowed range` |
+| Rate-limit multiplier stays inside 1 to 10 | `tests/unit/env-validation.test.ts` | `accepts a staging rate-limit multiplier only inside 1 to 10` |
