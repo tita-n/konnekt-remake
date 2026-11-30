@@ -325,6 +325,23 @@ export function audienceLabel(
   }
 }
 
+export const FEED_FILTERS = [
+  "all",
+  "level",
+  "department",
+  "college",
+  "faculty",
+  "public",
+  "communities",
+] as const;
+
+/** Parse a feed filter from the URL without ever widening it to `all`. */
+export function parseFeedFilter(value: string | null | undefined): (typeof FEED_FILTERS)[number] {
+  return FEED_FILTERS.includes(value as (typeof FEED_FILTERS)[number])
+    ? (value as (typeof FEED_FILTERS)[number])
+    : "all";
+}
+
 /** Filter chips, adapted to the layers this university actually has. */
 export function feedFiltersFor(input: {
   labels: { college?: string; faculty?: string; department?: string };

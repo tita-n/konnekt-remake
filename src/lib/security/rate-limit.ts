@@ -145,7 +145,8 @@ async function limitInternal(name: PolicyName, policy: Policy, identifier: strin
   try {
     const start = process.hrtime.bigint();
     const result = await limiter.limit(identifier);
-    recordRedisCommand(Number(process.hrtime.bigint() - start) / 1_000_000);
+    const end = process.hrtime.bigint();
+    recordRedisCommand(Number(end - start) / 1_000_000, Number(start) / 1_000_000);
     return {
       success: result.success,
       remaining: result.remaining,
@@ -166,7 +167,10 @@ export async function resetRateLimit(name: PolicyName, identifier: string): Prom
     const start = process.hrtime.bigint();
     await limiter.resetUsedTokens(identifier)
       .catch(() => undefined)
-      .finally(() => recordRedisCommand(Number(process.hrtime.bigint() - start) / 1_000_000));
+      .finally(() => {
+        const end = process.hrtime.bigint();
+        recordRedisCommand(Number(end - start) / 1_000_000, Number(start) / 1_000_000);
+      });
   } else {
     memory.delete(`${name}:${identifier}`);
   }

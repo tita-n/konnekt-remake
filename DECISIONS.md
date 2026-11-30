@@ -454,3 +454,45 @@ reports `migrationReady: false` with the expected and applied names (never
 credentials). This makes the smoke test fail when `migrate deploy` did not run,
 ran against another database, or left the schema behind, instead of shipping a
 deployment that only fails on its first request.
+
+## Performance series (November 2026)
+
+### Functions move to Frankfurt before Redis does
+
+The staging diagnostic measured the function in Vercel's default `iad1` while
+Neon was in `eu-central-1`: a warm database round trip was 91.6 ms and a warm
+Redis ping 97.6 ms. Those are Atlantic crossings, so the first region change is
+to put functions in `fra1` via `vercel.json`. Cape Town (`cpt1`) is available on
+Vercel and Upstash, but Neon has no African region, so it would add a
+transcontinental database hop to every query. `fra1` keeps functions, Postgres
+and Redis in one datacentre; the last mile to campus remains, but no request
+crosses an ocean. Hobby supports one function region, which is enough here.
+
+Redis must be recreated in `eu-central-1` and its URL/token updated in the
+staging and production environments; rate-limit keys are ephemeral, so this
+loses no durable data. No Neon migration is required.
+
+### Feed filter values are parsed in one place
+
+The Pulse chips include Communities, but `/api/feed` had its own whitelist that
+omitted it and fell back to `all`. Selecting Communities therefore showed
+academic posts instead of joined-community posts. `parseFeedFilter` in
+`src/lib/domain/posts.ts` is now the only parser, and an integration matrix
+checks every chip against every audience kind. Unknown values still fall back to
+`all`, so old links keep working.
+
+### Announcement option follows the actual permission
+
+The Create sheet used to offer "Post an announcement" for a bare `OFFICIAL`
+role, a community `MODERATOR`, or an assigned official account. `/official/compose`
+only accepts platform/university admins and official-account staff, so the
+other two roles got a 404. `canAnnounce` now mirrors the page guard and is
+unit-tested independently of the component.
+
+### Latency and depth are measured, not inferred
+
+`npm run perf:latency` starts a fresh production server for each of 0, 60, 120
+and 200 ms of injected Postgres latency (and Redis REST latency when configured)
+and records median TTFB, query count and maximum in-flight query depth. Depth is
+computed from the instrumentation intervals; sequential awaits do not inflate
+it. The test prints a table and writes the raw runs to `perf/`.

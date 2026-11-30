@@ -1,0 +1,90 @@
+{
+  "base": "http://127.0.0.1:3211",
+  "measuredAt": "2026-11-29T09:45:36.815Z",
+  "results": [
+    {
+      "name": "welcome",
+      "path": "/",
+      "status": 200,
+      "ttfbMs": 27.7,
+      "serverMs": 0,
+      "dbQueries": 0,
+      "dbDepth": 0,
+      "redisCommands": 0,
+      "redisDepth": 0,
+      "bytes": 41068
+    },
+    {
+      "name": "login",
+      "path": "/login",
+      "status": 200,
+      "ttfbMs": 26.3,
+      "serverMs": 0,
+      "dbQueries": 0,
+      "dbDepth": 0,
+      "redisCommands": 0,
+      "redisDepth": 0,
+      "bytes": 24188
+    },
+    {
+      "name": "pulse feed (first)",
+      "path": "/api/feed?filter=all",
+      "status": 200,
+      "ttfbMs": 3609.2,
+      "serverMs": 3598.3,
+      "dbQueries": 15,
+      "dbDepth": 6,
+      "redisCommands": 0,
+      "redisDepth": 0,
+      "bytes": 9270
+    },
+    {
+      "name": "pulse feed (next page)",
+      "path": "/api/feed?filter=all&cursor=eyJjIjoiMjAyNi0xMS0yNlQxMDo0MDo0My4zMDhaIiwiaSI6IjBjMTQyNTYxLWY2M2YtNDQzYS05YjI3LWRmMzZiMzUzMzE5YiJ9",
+      "status": 200,
+      "ttfbMs": 3396,
+      "serverMs": 3388.2,
+      "dbQueries": 16,
+      "dbDepth": 7,
+      "redisCommands": 0,
+      "redisDepth": 0,
+      "bytes": 10305
+    },
+    {
+      "name": "communities hub",
+      "path": "/api/communities",
+      "status": 200,
+      "ttfbMs": 2437.5,
+      "serverMs": 2429,
+      "dbQueries": 24,
+      "dbDepth": 7,
+      "redisCommands": 0,
+      "redisDepth": 0,
+      "bytes": 13537
+    },
+    {
+      "name": "events hub",
+      "path": "/api/events?tab=for-you",
+      "status": 200,
+      "ttfbMs": 3313,
+      "serverMs": 3294.6,
+      "dbQueries": 14,
+      "dbDepth": 5,
+      "redisCommands": 0,
+      "redisDepth": 0,
+      "bytes": 11102
+    },
+    {
+      "name": "pulse page (html)",
+      "path": "/pulse",
+      "status": 200,
+      "ttfbMs": 3480.1,
+      "serverMs": 0,
+      "dbQueries": 0,
+      "dbDepth": 0,
+      "redisCommands": 0,
+      "redisDepth": 0,
+      "bytes": 384341
+    }
+  ]
+}

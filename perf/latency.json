@@ -1,0 +1,373 @@
+{
+  "measuredAt": "2026-11-29T09:53:32.677Z",
+  "runs": [
+    {
+      "latencyMs": 0,
+      "redisProxied": false,
+      "base": "http://127.0.0.1:3210",
+      "measuredAt": "2026-11-29T09:44:05.139Z",
+      "results": [
+        {
+          "name": "welcome",
+          "path": "/",
+          "status": 200,
+          "ttfbMs": 28.4,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 41068
+        },
+        {
+          "name": "login",
+          "path": "/login",
+          "status": 200,
+          "ttfbMs": 21.9,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 24188
+        },
+        {
+          "name": "pulse feed (first)",
+          "path": "/api/feed?filter=all",
+          "status": 200,
+          "ttfbMs": 65.9,
+          "serverMs": 57.8,
+          "dbQueries": 15,
+          "dbDepth": 6,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 9270
+        },
+        {
+          "name": "pulse feed (next page)",
+          "path": "/api/feed?filter=all&cursor=eyJjIjoiMjAyNi0xMS0yNlQxMDo0MDo0My4zMDhaIiwiaSI6IjBjMTQyNTYxLWY2M2YtNDQzYS05YjI3LWRmMzZiMzUzMzE5YiJ9",
+          "status": 200,
+          "ttfbMs": 55.9,
+          "serverMs": 49.8,
+          "dbQueries": 16,
+          "dbDepth": 7,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 10305
+        },
+        {
+          "name": "communities hub",
+          "path": "/api/communities",
+          "status": 200,
+          "ttfbMs": 54.5,
+          "serverMs": 46,
+          "dbQueries": 24,
+          "dbDepth": 7,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 13537
+        },
+        {
+          "name": "events hub",
+          "path": "/api/events?tab=for-you",
+          "status": 200,
+          "ttfbMs": 71.9,
+          "serverMs": 61.4,
+          "dbQueries": 14,
+          "dbDepth": 5,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 11102
+        },
+        {
+          "name": "pulse page (html)",
+          "path": "/pulse",
+          "status": 200,
+          "ttfbMs": 121.3,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 384341
+        }
+      ]
+    },
+    {
+      "latencyMs": 60,
+      "redisProxied": false,
+      "base": "http://127.0.0.1:3211",
+      "measuredAt": "2026-11-29T09:45:36.815Z",
+      "results": [
+        {
+          "name": "welcome",
+          "path": "/",
+          "status": 200,
+          "ttfbMs": 27.7,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 41068
+        },
+        {
+          "name": "login",
+          "path": "/login",
+          "status": 200,
+          "ttfbMs": 26.3,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 24188
+        },
+        {
+          "name": "pulse feed (first)",
+          "path": "/api/feed?filter=all",
+          "status": 200,
+          "ttfbMs": 3609.2,
+          "serverMs": 3598.3,
+          "dbQueries": 15,
+          "dbDepth": 6,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 9270
+        },
+        {
+          "name": "pulse feed (next page)",
+          "path": "/api/feed?filter=all&cursor=eyJjIjoiMjAyNi0xMS0yNlQxMDo0MDo0My4zMDhaIiwiaSI6IjBjMTQyNTYxLWY2M2YtNDQzYS05YjI3LWRmMzZiMzUzMzE5YiJ9",
+          "status": 200,
+          "ttfbMs": 3396,
+          "serverMs": 3388.2,
+          "dbQueries": 16,
+          "dbDepth": 7,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 10305
+        },
+        {
+          "name": "communities hub",
+          "path": "/api/communities",
+          "status": 200,
+          "ttfbMs": 2437.5,
+          "serverMs": 2429,
+          "dbQueries": 24,
+          "dbDepth": 7,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 13537
+        },
+        {
+          "name": "events hub",
+          "path": "/api/events?tab=for-you",
+          "status": 200,
+          "ttfbMs": 3313,
+          "serverMs": 3294.6,
+          "dbQueries": 14,
+          "dbDepth": 5,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 11102
+        },
+        {
+          "name": "pulse page (html)",
+          "path": "/pulse",
+          "status": 200,
+          "ttfbMs": 3480.1,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 384341
+        }
+      ]
+    },
+    {
+      "latencyMs": 120,
+      "redisProxied": false,
+      "base": "http://127.0.0.1:3212",
+      "measuredAt": "2026-11-29T09:48:38.342Z",
+      "results": [
+        {
+          "name": "welcome",
+          "path": "/",
+          "status": 200,
+          "ttfbMs": 29.2,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 41068
+        },
+        {
+          "name": "login",
+          "path": "/login",
+          "status": 200,
+          "ttfbMs": 30.6,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 24188
+        },
+        {
+          "name": "pulse feed (first)",
+          "path": "/api/feed?filter=all",
+          "status": 200,
+          "ttfbMs": 6868.9,
+          "serverMs": 6856.2,
+          "dbQueries": 15,
+          "dbDepth": 6,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 9270
+        },
+        {
+          "name": "pulse feed (next page)",
+          "path": "/api/feed?filter=all&cursor=eyJjIjoiMjAyNi0xMS0yNlQxMDo0MDo0My4zMDhaIiwiaSI6IjBjMTQyNTYxLWY2M2YtNDQzYS05YjI3LWRmMzZiMzUzMzE5YiJ9",
+          "status": 200,
+          "ttfbMs": 7851.6,
+          "serverMs": 7844,
+          "dbQueries": 16,
+          "dbDepth": 7,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 10305
+        },
+        {
+          "name": "communities hub",
+          "path": "/api/communities",
+          "status": 200,
+          "ttfbMs": 5193.8,
+          "serverMs": 5171.4,
+          "dbQueries": 24,
+          "dbDepth": 6,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 13537
+        },
+        {
+          "name": "events hub",
+          "path": "/api/events?tab=for-you",
+          "status": 200,
+          "ttfbMs": 6136.8,
+          "serverMs": 6125.9,
+          "dbQueries": 14,
+          "dbDepth": 5,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 11102
+        },
+        {
+          "name": "pulse page (html)",
+          "path": "/pulse",
+          "status": 200,
+          "ttfbMs": 6663.3,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 384341
+        }
+      ]
+    },
+    {
+      "latencyMs": 200,
+      "redisProxied": false,
+      "base": "http://127.0.0.1:3213",
+      "measuredAt": "2026-11-29T09:53:32.563Z",
+      "results": [
+        {
+          "name": "welcome",
+          "path": "/",
+          "status": 200,
+          "ttfbMs": 44.1,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 41068
+        },
+        {
+          "name": "login",
+          "path": "/login",
+          "status": 200,
+          "ttfbMs": 26.3,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 24188
+        },
+        {
+          "name": "pulse feed (first)",
+          "path": "/api/feed?filter=all",
+          "status": 200,
+          "ttfbMs": 13741.4,
+          "serverMs": 13731.9,
+          "dbQueries": 15,
+          "dbDepth": 6,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 9270
+        },
+        {
+          "name": "pulse feed (next page)",
+          "path": "/api/feed?filter=all&cursor=eyJjIjoiMjAyNi0xMS0yNlQxMDo0MDo0My4zMDhaIiwiaSI6IjBjMTQyNTYxLWY2M2YtNDQzYS05YjI3LWRmMzZiMzUzMzE5YiJ9",
+          "status": 200,
+          "ttfbMs": 10117.4,
+          "serverMs": 10106.6,
+          "dbQueries": 16,
+          "dbDepth": 7,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 10305
+        },
+        {
+          "name": "communities hub",
+          "path": "/api/communities",
+          "status": 200,
+          "ttfbMs": 8512.9,
+          "serverMs": 8503.9,
+          "dbQueries": 24,
+          "dbDepth": 6,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 13537
+        },
+        {
+          "name": "events hub",
+          "path": "/api/events?tab=for-you",
+          "status": 200,
+          "ttfbMs": 10526.8,
+          "serverMs": 10510.4,
+          "dbQueries": 14,
+          "dbDepth": 5,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 11102
+        },
+        {
+          "name": "pulse page (html)",
+          "path": "/pulse",
+          "status": 200,
+          "ttfbMs": 9824.2,
+          "serverMs": 0,
+          "dbQueries": 0,
+          "dbDepth": 0,
+          "redisCommands": 0,
+          "redisDepth": 0,
+          "bytes": 384341
+        }
+      ]
+    }
+  ]
+}
