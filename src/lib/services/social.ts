@@ -51,10 +51,12 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
   const cached = academicTreeCache.get(user.universityId);
   const fresh = cached && Date.now() - cached.at < ACADEMIC_TREE_TTL_MS;
   const [department, nodes] = await Promise.all([
-    db.academicNode.findFirst({
-      where: { id: user.departmentNodeId },
-      select: { id: true, path: true, type: true },
-    }),
+    user.department
+      ? Promise.resolve(user.department)
+      : db.academicNode.findFirst({
+          where: { id: user.departmentNodeId },
+          select: { id: true, path: true, type: true },
+        }),
     fresh
       ? Promise.resolve(cached.nodes)
       : db.academicNode.findMany({

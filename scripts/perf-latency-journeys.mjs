@@ -153,7 +153,7 @@ async function main() {
     const cells = runs.map((run) => {
       const row = run.results.find((entry) => entry.name === name);
       if (!row) return "—";
-      return `${row.ttfbMs} ms / ${row.dbQueries}q d${row.dbDepth}${row.redisCommands ? ` / ${row.redisCommands}c d${row.redisDepth}` : ""}`;
+      return `${row.ttfbMs} ms / ${row.dbQueries}q d${row.dbDepth} r${row.dbRounds}${row.redisCommands ? ` / ${row.redisCommands}c d${row.redisDepth} r${row.redisRounds}` : ""}`;
     });
     console.log(`| ${name} | ${cells.join(" | ")} |`);
   }

@@ -34,6 +34,8 @@ export interface SessionUser {
   deletedRequestedAt: Date | null;
   purgeAfter: Date | null;
   roles: Array<{ role: string; universityId: string | null }>;
+  /** Loaded with the session so the viewer does not re-query its own node. */
+  department?: { id: string; path: string | null; type: string } | null;
   university: {
     id: string;
     name: string;
@@ -147,63 +149,71 @@ export async function getSession(): Promise<{ session: SessionRecord; user: Sess
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  const session = await platformDb.session.findFirst({
+  // One indexed session lookup with its user, roles, university and academic
+  // node joined in. The previous shape paid a second round trip for the user.
+  const record = await platformDb.session.findFirst({
     where: { tokenHash: sha256(token), revokedAt: null, expiresAt: { gt: new Date() } },
-    select: { id: true, userId: true, tokenHash: true, expiresAt: true, revokedAt: true },
-  });
-  if (!session) return null;
-
-  const user = await platformDb.user.findUnique({
-    where: { id: session.userId },
     select: {
       id: true,
-      universityId: true,
-      email: true,
-      emailVerified: true,
-      username: true,
-      fullName: true,
-      photoUrl: true,
-      bio: true,
-      status: true,
-      matricNumber: true,
-      departmentNodeId: true,
-      level: true,
-      isPostgraduate: true,
-      interests: true,
-      departmentVisibility: true,
-      levelVisibility: true,
-      showEventAttendance: true,
-      createdAt: true,
-      onboardingCompletedAt: true,
-      deletedRequestedAt: true,
-      purgeAfter: true,
-      roles: { select: { role: true, universityId: true } },
-      university: {
+      userId: true,
+      tokenHash: true,
+      expiresAt: true,
+      revokedAt: true,
+      user: {
         select: {
           id: true,
-          name: true,
-          shortName: true,
-          slug: true,
-          logoUrl: true,
-          accentColor: true,
+          universityId: true,
+          email: true,
+          emailVerified: true,
+          username: true,
+          fullName: true,
+          photoUrl: true,
+          bio: true,
           status: true,
-          labels: true,
-          featureFlags: true,
-          idCardEnabled: true,
-          vouchingEnabled: true,
-          studentEmailDomains: true,
-          matricPattern: true,
-          policyVersion: true,
-          timezone: true,
+          matricNumber: true,
+          departmentNodeId: true,
+          level: true,
+          isPostgraduate: true,
+          interests: true,
+          departmentVisibility: true,
+          levelVisibility: true,
+          showEventAttendance: true,
+          createdAt: true,
+          onboardingCompletedAt: true,
+          deletedRequestedAt: true,
+          purgeAfter: true,
+          roles: { select: { role: true, universityId: true } },
+          department: { select: { id: true, path: true, type: true } },
+          university: {
+            select: {
+              id: true,
+              name: true,
+              shortName: true,
+              slug: true,
+              logoUrl: true,
+              accentColor: true,
+              status: true,
+              labels: true,
+              featureFlags: true,
+              idCardEnabled: true,
+              vouchingEnabled: true,
+              studentEmailDomains: true,
+              matricPattern: true,
+              policyVersion: true,
+              timezone: true,
+            },
+          },
         },
       },
     },
   });
-  if (!user) return null;
+  if (!record?.user) return null;
+  const { user, ...session } = record;
 
   // Touch lastSeen at most once an hour per session to avoid write amplification.
+  // It must not block the request: the read above is the only auth round trip.
   const lastSeenCutoff = new Date(Date.now() - 60 * 60 * 1000);
-  await platformDb.session
+  void platformDb.session
     .updateMany({ where: { id: session.id, lastSeenAt: { lt: lastSeenCutoff } }, data: { lastSeenAt: new Date() } })
     .catch(() => undefined);
 

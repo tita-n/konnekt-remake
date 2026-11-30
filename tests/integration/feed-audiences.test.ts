@@ -4,6 +4,7 @@ import { tenantDb } from "@/lib/db/tenant";
 import { buildStudentPath } from "@/lib/domain/academic";
 import { FEED_FILTERS } from "@/lib/domain/posts";
 import type { FeedFilter } from "@/lib/posts/types";
+import { listEvents } from "@/lib/services/events";
 import {
   getCommunityPage,
   listDiscoverCommunities,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/services/communities";
 import { getCommunityFeed, getFeed } from "@/lib/services/posts";
 import type { SocialViewer } from "@/lib/services/social";
+import { __runWithPerfState, getPerfState, sequentialRounds } from "@/lib/perf/trace";
 
 const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 let universityId = "";
@@ -238,6 +240,24 @@ beforeAll(async () => {
     },
   ];
 
+  await platformDb.event.create({
+    data: {
+      universityId,
+      createdById: authorRow.id,
+      organiserKind: "USER",
+      audienceKind: "PUBLIC",
+      audiencePath: [universityId],
+      title: `Audience event ${suffix}`,
+      description: "A public event used to keep the events hub query budget honest.",
+      category: "MEETUP",
+      startsAt: new Date(Date.now() + 60 * 60 * 1000),
+      endsAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+      venueName: "Main Hall",
+      status: "SCHEDULED",
+    },
+    select: { id: true },
+  });
+
   for (const row of rows) {
     const created = await platformDb.post.create({
       data: {
@@ -257,6 +277,7 @@ beforeAll(async () => {
 }, 30_000);
 
 afterAll(async () => {
+  await platformDb.event.deleteMany({ where: { OR: [{ universityId }, { universityId: otherUniversityId }] } });
   await platformDb.post.deleteMany({ where: { OR: [{ universityId }, { universityId: otherUniversityId }] } });
   await platformDb.community.deleteMany({ where: { OR: [{ universityId }, { universityId: otherUniversityId }] } });
   await platformDb.user.deleteMany({ where: { OR: [{ universityId }, { universityId: otherUniversityId }] } });
@@ -271,6 +292,26 @@ async function feedBodies(filter: FeedFilter): Promise<Set<string>> {
 }
 
 describe("Pulse audience filters", () => {
+  it("keeps the Pulse feed inside three sequential database waves", async () => {
+    const state = await __runWithPerfState(async () => {
+      await getFeed(viewer, "all");
+      return getPerfState();
+    });
+    expect(state).toBeDefined();
+    expect(state!.dbQueries).toBeGreaterThan(0);
+    expect(sequentialRounds(state!.dbIntervals)).toBeLessThanOrEqual(3);
+  });
+
+  it("keeps the events hub inside four sequential database waves", async () => {
+    const state = await __runWithPerfState(async () => {
+      await listEvents(viewer, { tab: "for-you" });
+      return getPerfState();
+    });
+    expect(state).toBeDefined();
+    expect(state!.dbQueries).toBeGreaterThan(0);
+    expect(sequentialRounds(state!.dbIntervals)).toBeLessThanOrEqual(4);
+  });
+
   it("covers every filter the Create/feed UI can offer", () => {
     expect([...FEED_FILTERS]).toEqual([
       "all",
