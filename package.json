@@ -2,7 +2,7 @@
   "name": "konnekt",
   "version": "0.1.0",
   "private": true,
-  "description": "Konnekt — the verified-student social network for Nigerian universities.",
+  "description": "Konnekt \u2014 the verified-student social network for Nigerian universities.",
   "engines": {
     "node": ">=22.12"
   },
@@ -46,7 +46,9 @@
     "check:no-mock-db": "node scripts/check-no-mock-db.mjs",
     "test:security": "node scripts/security-invariants.mjs",
     "check:branding": "node scripts/check-university-branding.mjs",
-    "db:seed:load": "tsx scripts/load-seed.ts"
+    "db:seed:load": "tsx scripts/load-seed.ts",
+    "perf:wire": "node --env-file=.env scripts/perf-wire-ledger.mjs",
+    "perf:wire:validate": "node --env-file=.env scripts/perf-wire-validate.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

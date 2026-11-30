@@ -168,6 +168,7 @@ export function startWireLatencyProxy({ targetHost, targetPort, latencyMs, liste
     client.on("close", cleanup);
     upstream.on("close", cleanup);
 
+    const backend = makeBackendParser(stats);
     const frontend = makeFrontendParser(stats, (type, payload) => {
       if (type === "Q") {
         stats.queries += 1;
@@ -190,6 +191,7 @@ export function startWireLatencyProxy({ targetHost, targetPort, latencyMs, liste
     });
 
     upstream.on("data", (chunk) => {
+      backend(chunk);
       const deliver = () => {
         if (!socketState.destroyed) client.write(chunk);
       };
