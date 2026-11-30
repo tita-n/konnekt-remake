@@ -538,3 +538,14 @@ query count and protocol round trips, and a cache would have to solve
 per-viewer visibility, blocking, community membership and stale revocation at
 the same time. That is a larger correctness surface than this pass can verify,
 so the decision is to keep request-scoped loading.
+
+### The client Router Cache is not used for account pages
+
+A 20-second `experimental.staleTimes.dynamic` window was prototyped and removed.
+It reduced tab-switch fetches, but the Playwright suite showed that RSC payloads
+are keyed by URL, not session. A context that swapped session cookies without a
+login action could receive the previous account's cached Pulse/events payload.
+`revalidatePath` on login/logout fixes the normal flow but not every possible
+session transition, so the tradeoff is not safe on a shared phone. The existing
+per-account IndexedDB feed/outbox cache and optimistic posting remain; no shared
+Router Cache is enabled.
