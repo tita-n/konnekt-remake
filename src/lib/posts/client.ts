@@ -18,6 +18,11 @@ export class ApiError extends Error {
   }
 }
 
+async function invalidateCache(): Promise<void> {
+  const { purgeAllClientCache } = await import("@/lib/offline/store");
+  await purgeAllClientCache().catch(() => undefined);
+}
+
 async function parse<T>(response: Response): Promise<T> {
   const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string } & T;
   if (!response.ok) {
@@ -36,7 +41,9 @@ export async function apiPost<T>(url: string, body?: unknown, options?: { idempo
     },
     body: JSON.stringify(body ?? {}),
   });
-  return parse<T>(response);
+  const result = await parse<T>(response);
+  await invalidateCache();
+  return result;
 }
 
 export async function apiPut<T>(
@@ -50,7 +57,9 @@ export async function apiPut<T>(
     body: JSON.stringify(body ?? {}),
     keepalive: options?.keepalive,
   });
-  return parse<T>(response);
+  const result = await parse<T>(response);
+  await invalidateCache();
+  return result;
 }
 
 export async function apiPatch<T>(url: string, body?: unknown): Promise<T> {
@@ -59,7 +68,9 @@ export async function apiPatch<T>(url: string, body?: unknown): Promise<T> {
     headers: { "Content-Type": "application/json", "x-konnekt-csrf": csrfToken() },
     body: JSON.stringify(body ?? {}),
   });
-  return parse<T>(response);
+  const result = await parse<T>(response);
+  await invalidateCache();
+  return result;
 }
 
 export async function apiDelete<T>(url: string, body?: unknown): Promise<T> {
@@ -71,7 +82,9 @@ export async function apiDelete<T>(url: string, body?: unknown): Promise<T> {
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  return parse<T>(response);
+  const result = await parse<T>(response);
+  await invalidateCache();
+  return result;
 }
 
 export async function apiGet<T>(url: string, init?: RequestInit): Promise<{ data: T; response: Response }> {

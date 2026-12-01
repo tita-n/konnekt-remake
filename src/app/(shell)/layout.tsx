@@ -8,6 +8,7 @@ import { canAnnounce } from "@/lib/auth/capabilities";
 import { TopBar } from "@/components/app/top-bar";
 import { BottomTabBar, DesktopLeftRail, DesktopTrendingRail } from "@/components/app/bottom-tab-bar";
 import { InstallPrompt } from "@/components/pwa/pwa-provider";
+import { RumReporter } from "@/components/app/rum-reporter";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
@@ -38,6 +39,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         <DesktopTrendingRail tags={trending} />
       </div>
       <InstallPrompt />
+      <RumReporter />
       <BottomTabBar canAnnounce={announce} />
     </div>
   );

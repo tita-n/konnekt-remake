@@ -581,6 +581,34 @@ least ten approved/rejected verification decisions in the last 30 days. The hint
 is a coarse median bucket (hours/day/2–3 days), never a per-request estimate.
 `PublicUniversity.status` is exposed so signup and login can explain a campus
 that is on the waitlist or switched off without inventing another status source.
+## Tab cache scope (December 2026)
+
+### The cache key carries a viewer-scope token, not just the account id
+
+Memberships, blocks, mutes and roles can change while the account stays the
+same. The session read adds a cheap `scopeVersion` composed from the user row,
+community-membership count/latest update, block and mute counts, and role
+assignments. The Events and Communities caches include it in the key; a change
+purges the account's cached tab payloads and misses the old entries. A
+successful mutation clears every tab payload so blocks, leaves and removals
+show on the next read. The Next.js Router Cache is still not used.
+## Real-user monitoring (December 2026)
+
+### Aggregate histograms, never raw events
+
+Lab timings cannot see a phone's network, cold starts or Frankfurt distance. The
+browser sends a strict, template-only payload at most once a minute to a
+rate-limited endpoint. Events live in instance memory and are merged into fixed
+histograms at most once a minute, one row per route template, metric, hour,
+connection class and region. Storing raw events would create a PII surface and
+a much larger database for little analytical gain. Percentiles are therefore
+bucket estimates, which is enough to find a route regression.
+
+### Data saver is a hard skip
+
+A sampled session is not measured at all when `saveData` is set, when offline,
+or when the browser lacks `PerformanceObserver`/`sendBeacon`. The client never
+retries or queues a failed beacon.
 ## Admin safety (December 2026)
 
 ### Platform recovery is a workflow, not a console action
