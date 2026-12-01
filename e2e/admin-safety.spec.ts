@@ -24,6 +24,12 @@ test.describe("platform account safety", () => {
     await expect(page.getByRole("button", { name: /Remove/ })).toHaveCount(0);
   });
 
+  test("an unknown person id is a 404, not an empty console", async ({ page }) => {
+    await loginAs(page, "platform");
+    const response = await page.goto("/platform/users/does-not-exist");
+    expect(response?.status()).toBe(404);
+  });
+
   test("university admins, reviewers and students cannot open the people console", async ({ page }) => {
     for (const role of ["admin", "reviewer", "student"] as const) {
       await page.context().clearCookies();
