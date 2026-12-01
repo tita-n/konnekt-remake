@@ -196,3 +196,26 @@ share + scheduled status. They never reveal attendees, counts, descriptions or
 organiser identity. `src/components/pulse/event-modules.tsx` places at most one
 critical banner, one official banner, one live rail and one upcoming card above
 the Pulse feed.
+
+## Real-user performance monitoring
+
+`src/components/app/rum-reporter.tsx` samples about 25% of sessions using the
+browser Performance APIs. It records TTFB, FCP, LCP, INP, CLS and
+tap-to-visible timings for post, comment, reaction, RSVP and tab navigation.
+The payload contains a route *template* (`/c/[slug]`, never a slug), connection
+class, app build id, an optional cold-start hint and the metric value. It is
+sent with `sendBeacon` on page hide or visibility change, at most once per 60
+seconds, and is inert in Data saver mode, offline or when the browser lacks the
+APIs.
+
+`POST /api/performance` validates a strict schema, drops any unknown field,
+rate-limits by hashed IP, never logs a payload and adds counts to per-instance
+in-memory histogram buckets. At most once a minute those buckets are flushed
+into `PerformanceAggregate`, one row per route template, metric, hour,
+connection class and Vercel region. Rows older than 30 days are deleted during
+a flush. No raw event is stored.
+
+`/platform/performance` is platform-admin only and reads those aggregates into
+p50/p75/p95 for 24 hours or 7 days, split by connection class and colour-coded
+against Core Web Vitals thresholds. The CSV export uses the same query. The
+performance page is deliberately outside any university tenant scope.

@@ -562,3 +562,21 @@ Relation loading on feed, event and community pages uses
 `relationLoadStrategy: "join"` (Prisma `relationJoins` preview). It reduced query
 counts but not every extended-protocol wait, so it is not claimed as the whole
 fix. The remaining gap is recorded in `docs/PERFORMANCE-LEDGER.md`.
+
+## Real-user monitoring (December 2026)
+
+### Aggregate histograms, never raw events
+
+Lab timings cannot see a phone's network, cold starts or Frankfurt distance. The
+browser sends a strict, template-only payload at most once a minute to a
+rate-limited endpoint. Events live in instance memory and are merged into fixed
+histograms at most once a minute, one row per route template, metric, hour,
+connection class and region. Storing raw events would create a PII surface and
+a much larger database for little analytical gain. Percentiles are therefore
+bucket estimates, which is enough to find a route regression.
+
+### Data saver is a hard skip
+
+A sampled session is not measured at all when `saveData` is set, when offline,
+or when the browser lacks `PerformanceObserver`/`sendBeacon`. The client never
+retries or queues a failed beacon.
