@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Clock } from "lucide-react";
+import { AuthBrand, type AuthUniversity } from "@/components/auth/auth-brand";
 
 export function AuthShell({
   title,
@@ -8,7 +9,9 @@ export function AuthShell({
   backHref,
   backLabel = "Back",
   eyebrow,
-  brand,
+  university,
+  estimate,
+  card = false,
 }: {
   title: string;
   description?: React.ReactNode;
@@ -16,27 +19,25 @@ export function AuthShell({
   backHref?: string;
   backLabel?: string;
   eyebrow?: string;
-  brand?: { name: string; shortName: string; logoUrl: string | null; accentColor: string; status: string };
+  /** Null until a university is chosen — see `auth-brand.tsx` for the two states. */
+  university?: AuthUniversity | null;
+  /** How long this step usually takes, shown beside the eyebrow. Never a statistic. */
+  estimate?: string;
+  /** A's one raised card around the form. Off where the form already brings its own panels. */
+  card?: boolean;
 }) {
   return (
     <div className="animate-fade-up">
-      {brand ? (
-        <div className="mb-5 flex items-center gap-3 rounded-card border border-border bg-surface px-3.5 py-3" style={{ borderColor: brand.accentColor }}>
-          {brand.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={brand.logoUrl} alt="" width={40} height={40} className="size-10 rounded-[12px] object-cover" />
-          ) : (
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] text-small font-bold text-white" style={{ background: brand.accentColor }} aria-hidden="true">
-              {brand.shortName.slice(0, 2).toUpperCase()}
-            </span>
-          )}
-          <span className="min-w-0">
-            <span className="block truncate text-small font-semibold text-fg">{brand.name}</span>
-            <span className="block text-[0.75rem] text-fg-subtle">
-              {brand.status === "ACTIVE" ? "Campus login" : brand.status === "WAITLIST" ? "Verification is not open yet" : "This campus is switched off"}
-            </span>
-          </span>
-        </div>
+      {/* The brand row carries the campus identity for every step after the
+          selection, so no page needs its own university card. When the record
+          has a distinct short name the full name goes under it — that is also
+          the only place a screen-reader hears the university in full. */}
+      {university ? (
+        <AuthBrand
+          university={university}
+          subtitle={university.shortName === university.name ? undefined : university.name}
+          className="mb-4"
+        />
       ) : null}
       {backHref ? (
         <Link
@@ -47,10 +48,29 @@ export function AuthShell({
           {backLabel}
         </Link>
       ) : null}
-      {eyebrow ? <p className="mb-1.5 text-tiny font-bold uppercase tracking-[0.12em] text-accent-ink">{eyebrow}</p> : null}
+      {eyebrow || estimate ? (
+        <div className="mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          {eyebrow ? <p className="text-tiny font-bold uppercase tracking-[0.12em] text-accent-ink">{eyebrow}</p> : null}
+          {estimate ? (
+            <p className="inline-flex items-center gap-1 text-tiny font-medium text-fg-muted">
+              <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+              {estimate}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <h1 className="text-h1 text-fg">{title}</h1>
-      {description ? <div className="mt-2 text-body text-fg-muted">{description}</div> : null}
-      <div className="mt-6">{children}</div>
+      {/* A's promise panel: the reassurance sits in the tint, once, instead of
+          being repeated under every card. `--accent-soft-fg` is the pair the
+          token was made for, so the line stays legible on both themes. */}
+      {description ? (
+        <div className="mt-3 rounded-card bg-accent-soft px-3.5 py-3 text-small leading-relaxed text-accent-soft-fg">{description}</div>
+      ) : null}
+      {card ? (
+        <div className="mt-5 rounded-card border border-border bg-surface p-4 shadow-raised">{children}</div>
+      ) : (
+        <div className="mt-6">{children}</div>
+      )}
     </div>
   );
 }
