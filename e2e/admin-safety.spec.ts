@@ -37,7 +37,7 @@ test.describe("platform account safety", () => {
 test.describe("suspended account surface", () => {
   test("a suspended student can only appeal, export and log out", async ({ page }) => {
     const student = await db.user.findUniqueOrThrow({
-      where: { email: "student@nova.edu.ng" },
+      where: { email: "suspended@nova.edu.ng" },
       select: { id: true, universityId: true },
     });
     try {
@@ -54,7 +54,7 @@ test.describe("suspended account surface", () => {
       });
       await db.session.updateMany({ where: { userId: student.id, revokedAt: null }, data: { revokedAt: new Date() } });
 
-      await login(page, "student@nova.edu.ng");
+      await login(page, "suspended@nova.edu.ng");
       await expect(page).toHaveURL(/\/suspended/);
       await expect(page.getByRole("heading", { name: "Your account is suspended" })).toBeVisible();
       await expect(page.getByText("E2E safety check")).toBeVisible();
@@ -74,7 +74,7 @@ test.describe("suspended account surface", () => {
       await page.getByRole("button", { name: "Log out" }).click();
       await expect(page).toHaveURL(/\/login/);
     } finally {
-      await db.user.update({ where: { id: student.id }, data: { status: "VERIFIED" } });
+      await db.user.update({ where: { id: student.id }, data: { status: "SUSPENDED" } });
       await db.session.deleteMany({ where: { userId: student.id } });
     }
   });
