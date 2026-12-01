@@ -11,7 +11,7 @@ import { accentCssVars } from "@/lib/domain/color";
 import { formatDate } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/button";
 import { signOutAction } from "@/app/actions/auth";
-import { LogoMark } from "@/components/brand/logo";
+import { AuthBrand } from "@/components/auth/auth-brand";
 import { ClayIllustration } from "@/components/ui/clay-illustrations";
 import { RubberStamp } from "@/components/ui/rubber-stamp";
 import { StatusAutoRefresh } from "@/components/student/status-auto-refresh";
@@ -58,8 +58,16 @@ export default async function StatusPage() {
 
   return (
     <div style={style} className="min-h-dvh bg-bg">
-      <header className="mx-auto flex w-full max-w-md items-center justify-between px-4 pt-6">
-        <LogoMark className="size-9 text-accent" />
+      <header className="sticky top-0 z-20 mx-auto flex w-full max-w-md items-center justify-between border-b border-border/60 glass px-4 py-3 sm:py-4">
+        {/* A: the campus brand appears once a campus is actually in play — here the
+            session carries it, so the screen says which campus is reviewing you. */}
+        <AuthBrand
+          university={{
+            name: user.university.name,
+            shortName: user.university.shortName,
+            logoUrl: user.university.logoUrl,
+          }}
+        />
         <form action={signOutAction}>
           <button
             type="submit"
@@ -70,7 +78,7 @@ export default async function StatusPage() {
         </form>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-md px-4 pb-12 pt-8">
+      <main id="main" className="mx-auto w-full max-w-md px-4 pb-12 pt-6">
         {user.status === "PENDING" ? (
           <section aria-labelledby="status-heading" className="text-center">
             <div className="flex justify-center">
