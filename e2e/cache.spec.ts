@@ -10,12 +10,12 @@ test.describe("account-scoped tab cache", () => {
     });
 
     await page.goto("/events", { waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: "This week" }).click();
+    await page.getByRole("radio", { name: "This week" }).click();
     await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
     await expect.poll(() => eventRequests).toBe(1);
 
-    await page.getByRole("tab", { name: "For you" }).click();
-    await page.getByRole("tab", { name: "This week" }).click();
+    await page.getByRole("radio", { name: "For you" }).click();
+    await page.getByRole("radio", { name: "This week" }).click();
     await page.waitForTimeout(600);
     expect(eventRequests).toBe(1);
   });
@@ -23,7 +23,7 @@ test.describe("account-scoped tab cache", () => {
   test("logging out removes cached account data before the next account signs in", async ({ page }) => {
     await loginAs(page, "student");
     await page.goto("/events", { waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: "This week" }).click();
+    await page.getByRole("radio", { name: "This week" }).click();
     await expect.poll(() => page.evaluate(async () => {
       const dbs = await indexedDB.databases();
       return dbs.map((db) => db.name);
