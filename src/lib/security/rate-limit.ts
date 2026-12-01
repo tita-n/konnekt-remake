@@ -29,6 +29,7 @@ export const POLICIES = {
   waitlist: { limit: 5, windowSeconds: 60 * 60 },
   adminMutation: { limit: 120, windowSeconds: 60 },
   dataExport: { limit: 3, windowSeconds: 24 * 60 * 60 },
+  perfIngest: { limit: 60, windowSeconds: 60 },
   postCreate: { limit: 20, windowSeconds: 60 * 60 },
   postCreateDaily: { limit: 100, windowSeconds: 24 * 60 * 60 },
   repost: { limit: 60, windowSeconds: 60 * 60 },

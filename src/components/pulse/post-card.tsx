@@ -544,6 +544,7 @@ export function PostCard({
             <button
               type="button"
               onClick={() => void react()}
+              data-rum-tap="react"
               aria-pressed={local.viewer.reacted}
               aria-label={local.viewer.reacted ? "Remove heart" : "React with a heart"}
               className={cn(
