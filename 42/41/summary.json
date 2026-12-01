@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "engine": "design/responsive-audit",
-  "generatedAt": "2026-12-01T06:07:04.001Z",
+  "generatedAt": "2026-12-01T06:37:02.724Z",
   "baseUrl": "http://127.0.0.1:3100",
   "branch": "ui/auth-apply-a",
-  "commit": "170fe6adf6069fc43f6318c00c06433f7257c83a",
-  "runUrl": "https://github.com/tita-n/konnekt-remake/actions/runs/46587042550",
+  "commit": "7e7ba46b808eec14344c89840fe075f6ccd4da0a",
+  "runUrl": "https://github.com/tita-n/konnekt-remake/actions/runs/46590964874",
   "prNumber": 42,
-  "runNumber": 38,
-  "durationMs": 284717,
+  "runNumber": 41,
+  "durationMs": 238013,
   "widths": [
     320,
     360,
@@ -173,7 +173,7 @@
     {
       "id": "public-post",
       "group": "public",
-      "path": "/p/1d2ae164-d6fa-47cc-b342-594be98d4dcc",
+      "path": "/p/62b0c68d-6e26-42e5-80b0-7734ec99c67b",
       "state": "public post preview",
       "role": "anonymous"
     },
@@ -257,7 +257,7 @@
     {
       "id": "post-detail",
       "group": "pulse",
-      "path": "/p/1d2ae164-d6fa-47cc-b342-594be98d4dcc",
+      "path": "/p/62b0c68d-6e26-42e5-80b0-7734ec99c67b",
       "state": "signed-in post detail",
       "role": "student"
     },
@@ -621,7 +621,7 @@
     {
       "id": "admin-report-detail",
       "group": "admin",
-      "path": "/admin/reports/cmx4ag29u00hv0iacawfz0ilu",
+      "path": "/admin/reports/cmx4bjipi00hvp2cmdcwk15hs",
       "state": "report detail",
       "role": "admin"
     },
@@ -635,14 +635,14 @@
     {
       "id": "admin-student-detail",
       "group": "admin",
-      "path": "/admin/students/cmx4ag1t6001m0iac8r7bidk8",
+      "path": "/admin/students/cmx4bjgo6001mp2cmjzvc42u5",
       "state": "student drawer",
       "role": "admin"
     },
     {
       "id": "admin-student-moderation",
       "group": "admin",
-      "path": "/admin/students/cmx4ag1t6001m0iac8r7bidk8/moderation",
+      "path": "/admin/students/cmx4bjgo6001mp2cmjzvc42u5/moderation",
       "state": "moderation history",
       "role": "admin"
     },
@@ -656,7 +656,7 @@
     {
       "id": "admin-verification-detail",
       "group": "admin",
-      "path": "/admin/verification/cmx4ag1wa001w0iac4bq3d82d",
+      "path": "/admin/verification/cmx4bjidh001wp2cmu2sn1tbq",
       "state": "verification detail",
       "role": "admin"
     },
@@ -733,7 +733,7 @@
     {
       "id": "platform-university",
       "group": "platform",
-      "path": "/platform/universities/cmx4ag1rg00000iacws238nup",
+      "path": "/platform/universities/cmx4bjgms0000p2cm2ony2tzt",
       "state": "university detail",
       "role": "platform"
     },
@@ -831,8 +831,18 @@
   "distinct": [],
   "screenshots": [
     "shots/overview-public-390-light.jpg",
+    "shots/evidence-login-390-dark.jpg",
     "shots/overview-public-390-dark.jpg",
     "shots/overview-system-390-light.jpg",
+    "shots/evidence-login-390-light.jpg",
+    "shots/evidence-welcome-390-dark.jpg",
+    "shots/evidence-welcome-390-light.jpg",
+    "shots/evidence-forgot-password-390-dark.jpg",
+    "shots/evidence-forgot-password-390-light.jpg",
+    "shots/evidence-signup-methods-390-dark.jpg",
+    "shots/evidence-signup-methods-390-light.jpg",
+    "shots/evidence-signup-id-390-dark.jpg",
+    "shots/evidence-signup-id-390-light.jpg",
     "shots/overview-public-1280-light.jpg",
     "shots/overview-system-1280-light.jpg",
     "shots/overview-public-1280-dark.jpg",
@@ -846,8 +856,8 @@
     "shots/overview-social-390-dark.jpg",
     "shots/overview-social-1280-light.jpg",
     "shots/overview-social-1280-dark.jpg",
-    "shots/overview-communities-390-dark.jpg",
     "shots/overview-communities-390-light.jpg",
+    "shots/overview-communities-390-dark.jpg",
     "shots/overview-communities-1280-light.jpg",
     "shots/overview-communities-1280-dark.jpg",
     "shots/overview-events-390-light.jpg",
@@ -857,14 +867,20 @@
     "shots/overview-official-390-light.jpg",
     "shots/overview-official-390-dark.jpg",
     "shots/overview-admin-390-light.jpg",
-    "shots/overview-official-1280-light.jpg",
     "shots/overview-admin-390-dark.jpg",
+    "shots/overview-official-1280-light.jpg",
     "shots/overview-official-1280-dark.jpg",
     "shots/overview-admin-1280-light.jpg",
     "shots/overview-admin-1280-dark.jpg",
     "shots/overview-platform-390-light.jpg",
+    "shots/evidence-onboarding-390-light.jpg",
+    "shots/evidence-status-390-light.jpg",
     "shots/overview-platform-390-dark.jpg",
+    "shots/evidence-onboarding-390-dark.jpg",
+    "shots/evidence-status-390-dark.jpg",
     "shots/overview-platform-1280-light.jpg",
+    "shots/evidence-suspended-390-light.jpg",
+    "shots/evidence-suspended-390-dark.jpg",
     "shots/overview-platform-1280-dark.jpg"
   ],
   "exceptions": {
@@ -881,7 +897,7 @@
     "routeStates": 2652,
     "defects": 0,
     "distinctDefects": 0,
-    "screenshots": 36,
+    "screenshots": 52,
     "routeErrors": 0
   },
   "strict": false
