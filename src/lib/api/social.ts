@@ -1,6 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { assertCsrf, getSession } from "@/lib/auth/session";
+import { assertCsrf, getSession, sessionMayUseApp } from "@/lib/auth/session";
 import { DraftConflict, SocialError } from "@/lib/posts/errors";
 import { loadSocialViewer, type SocialViewer } from "@/lib/services/social";
 import { markAuthComplete } from "@/lib/perf/trace";
@@ -33,6 +33,9 @@ export async function socialApi(
   const session = await getSession();
   if (!session) {
     return { response: NextResponse.json({ error: "Sign in to continue." }, { status: 401 }) };
+  }
+  if (!sessionMayUseApp(session.user)) {
+    return { response: NextResponse.json({ error: "This account cannot use the app right now." }, { status: 403 }) };
   }
   if (options.mutation && !(await assertCsrf(request))) {
     return { response: NextResponse.json({ error: "Your session expired. Refresh and try again." }, { status: 403 }) };
