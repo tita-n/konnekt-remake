@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "engine": "design/responsive-audit",
-  "generatedAt": "2026-12-01T06:16:20.387Z",
+  "generatedAt": "2026-12-01T06:46:37.677Z",
   "baseUrl": "http://127.0.0.1:3100",
   "branch": "ui/auth-apply-a",
-  "commit": "e077f1ade4eef280c3003dcce78d87a3f808a908",
-  "runUrl": "https://github.com/tita-n/konnekt-remake/actions/runs/46588315482",
+  "commit": "f54097138ca14907fed791718b16a32bae024f68",
+  "runUrl": "https://github.com/tita-n/konnekt-remake/actions/runs/46592130692",
   "prNumber": 42,
-  "runNumber": 39,
-  "durationMs": 258248,
+  "runNumber": 42,
+  "durationMs": 258512,
   "widths": [
     320,
     360,
@@ -173,7 +173,7 @@
     {
       "id": "public-post",
       "group": "public",
-      "path": "/p/b8a26a43-1e6c-4f13-a754-533d4c259cc9",
+      "path": "/p/e71addec-3610-49c9-8b1a-ad2e7eaab0eb",
       "state": "public post preview",
       "role": "anonymous"
     },
@@ -257,7 +257,7 @@
     {
       "id": "post-detail",
       "group": "pulse",
-      "path": "/p/b8a26a43-1e6c-4f13-a754-533d4c259cc9",
+      "path": "/p/e71addec-3610-49c9-8b1a-ad2e7eaab0eb",
       "state": "signed-in post detail",
       "role": "student"
     },
@@ -621,7 +621,7 @@
     {
       "id": "admin-report-detail",
       "group": "admin",
-      "path": "/admin/reports/cmx4asusr00hv0ibhjw17zy1c",
+      "path": "/admin/reports/cmx4bv73a00hvngd0wieadk3y",
       "state": "report detail",
       "role": "admin"
     },
@@ -635,14 +635,14 @@
     {
       "id": "admin-student-detail",
       "group": "admin",
-      "path": "/admin/students/cmx4asuef001m0ibhaf1u7us9",
+      "path": "/admin/students/cmx4bv4p1001mngd0nmmx932l",
       "state": "student drawer",
       "role": "admin"
     },
     {
       "id": "admin-student-moderation",
       "group": "admin",
-      "path": "/admin/students/cmx4asuef001m0ibhaf1u7us9/moderation",
+      "path": "/admin/students/cmx4bv4p1001mngd0nmmx932l/moderation",
       "state": "moderation history",
       "role": "admin"
     },
@@ -656,7 +656,7 @@
     {
       "id": "admin-verification-detail",
       "group": "admin",
-      "path": "/admin/verification/cmx4asuha001w0ibh942f7bhh",
+      "path": "/admin/verification/cmx4bv6r5001wngd0snon7y5n",
       "state": "verification detail",
       "role": "admin"
     },
@@ -733,7 +733,7 @@
     {
       "id": "platform-university",
       "group": "platform",
-      "path": "/platform/universities/cmx4asud500000ibhx30q167t",
+      "path": "/platform/universities/cmx4bv4nl0000ngd0bz96rryd",
       "state": "university detail",
       "role": "platform"
     },
@@ -833,22 +833,28 @@
     "shots/overview-public-390-light.jpg",
     "shots/overview-system-390-light.jpg",
     "shots/evidence-login-390-dark.jpg",
-    "shots/overview-public-390-dark.jpg",
-    "shots/evidence-welcome-390-light.jpg",
     "shots/evidence-login-390-light.jpg",
     "shots/evidence-welcome-390-dark.jpg",
-    "shots/evidence-forgot-password-390-dark.jpg",
+    "shots/overview-public-390-dark.jpg",
+    "shots/evidence-welcome-390-light.jpg",
     "shots/evidence-forgot-password-390-light.jpg",
-    "shots/evidence-signup-methods-390-light.jpg",
+    "shots/evidence-forgot-password-390-dark.jpg",
     "shots/evidence-signup-methods-390-dark.jpg",
-    "shots/evidence-signup-id-390-light.jpg",
+    "shots/evidence-reset-password-390-light.jpg",
+    "shots/evidence-reset-password-390-dark.jpg",
+    "shots/evidence-signup-methods-390-light.jpg",
+    "shots/evidence-signup-email-390-dark.jpg",
+    "shots/evidence-signup-email-390-light.jpg",
     "shots/evidence-signup-id-390-dark.jpg",
+    "shots/evidence-signup-id-390-light.jpg",
+    "shots/evidence-signup-vouch-390-dark.jpg",
+    "shots/evidence-signup-vouch-390-light.jpg",
     "shots/overview-public-1280-light.jpg",
     "shots/overview-system-1280-light.jpg",
     "shots/overview-public-1280-dark.jpg",
     "shots/overview-system-390-dark.jpg",
-    "shots/overview-pulse-390-dark.jpg",
     "shots/overview-pulse-390-light.jpg",
+    "shots/overview-pulse-390-dark.jpg",
     "shots/overview-system-1280-dark.jpg",
     "shots/overview-pulse-1280-dark.jpg",
     "shots/overview-pulse-1280-light.jpg",
@@ -856,10 +862,10 @@
     "shots/overview-social-390-dark.jpg",
     "shots/overview-social-1280-light.jpg",
     "shots/overview-social-1280-dark.jpg",
-    "shots/overview-communities-390-dark.jpg",
     "shots/overview-communities-390-light.jpg",
-    "shots/overview-communities-1280-dark.jpg",
+    "shots/overview-communities-390-dark.jpg",
     "shots/overview-communities-1280-light.jpg",
+    "shots/overview-communities-1280-dark.jpg",
     "shots/overview-events-390-light.jpg",
     "shots/overview-events-390-dark.jpg",
     "shots/overview-events-1280-light.jpg",
@@ -897,7 +903,7 @@
     "routeStates": 2652,
     "defects": 0,
     "distinctDefects": 0,
-    "screenshots": 52,
+    "screenshots": 58,
     "routeErrors": 0
   },
   "strict": false

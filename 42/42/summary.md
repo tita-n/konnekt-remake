@@ -1,11 +1,11 @@
 # UI audit — ui/auth-apply-a
 
-**0 defects** across 2652 route states, 13 widths and both themes. Run took 4m 18s.
+**0 defects** across 2652 route states, 13 widths and both themes. Run took 4m 19s.
 
-- Run: [#39](https://github.com/tita-n/konnekt-remake/actions/runs/46588315482)
-- Commit: `e077f1ade4ee`
-- Results: `42/39` on `ui-audit-results`
-- Images: 52 JPEGs (max 60 per run)
+- Run: [#42](https://github.com/tita-n/konnekt-remake/actions/runs/46592130692)
+- Commit: `f54097138ca1`
+- Results: `42/42` on `ui-audit-results`
+- Images: 58 JPEGs (max 60 per run)
 - Change vs previous run: this is the first recorded run for this PR.
 
 ## Defects by route group
@@ -48,9 +48,9 @@ No defects detected in this run.
 
 ```bash
 git fetch origin ui-audit-results
-git checkout origin/ui-audit-results -- 42/39
-open 42/39/summary.md   # macOS; xdg-open on Linux
-open 42/39/shots        # all JPEGs for this run
+git checkout origin/ui-audit-results -- 42/42
+open 42/42/summary.md   # macOS; xdg-open on Linux
+open 42/42/shots        # all JPEGs for this run
 ```
 
 _Informational run: defects do not fail the PR unless the repository variable `UI_AUDIT_STRICT` is `true`. Infrastructure failures still fail the workflow._
