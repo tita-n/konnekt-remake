@@ -57,6 +57,11 @@ export interface SessionUser {
   };
 }
 
+/** Suspended and deleting accounts may read the suspended/deletion screen, not the app APIs. */
+export function sessionMayUseApp(user: Pick<SessionUser, "status">): boolean {
+  return user.status !== "SUSPENDED" && user.status !== "DELETED_PENDING";
+}
+
 export interface SessionRecord {
   id: string;
   userId: string;
@@ -145,12 +150,12 @@ export async function revokeSession(userId: string, sessionId: string): Promise<
   return result.count === 1;
 }
 
-/** Resolve the current session, or null. Never throws for a stale cookie. */
-export async function getSession(): Promise<{ session: SessionRecord; user: SessionUser } | null> {
-  const store = await cookies();
-  const token = store.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
-
+/**
+ * Resolve a session token against the session and user tables only. Exported
+ * separately from the cookie reader so integration tests can prove revoked,
+ * expired, deleted and cross-tenant sessions fail without a browser.
+ */
+export async function loadSessionByToken(token: string): Promise<{ session: SessionRecord; user: SessionUser } | null> {
   // One simple-protocol statement. A Prisma model read with nested relations
   // made several extended-protocol waits; this returns the same shape in one
   // reply. JSON dates are converted back to Date below.
@@ -203,7 +208,7 @@ export async function getSession(): Promise<{ session: SessionRecord; user: Sess
         )
       ) AS user
     FROM "Session" s
-    JOIN "User" u ON u.id = s."userId"
+    JOIN "User" u ON u.id = s."userId" AND s."universityId" = u."universityId"
     JOIN "University" un ON un.id = u."universityId"
     LEFT JOIN "AcademicNode" d ON d.id = u."departmentNodeId"
     WHERE s."tokenHash" = ${sha256(token)} AND s."revokedAt" IS NULL AND s."expiresAt" > NOW()
@@ -231,6 +236,14 @@ export async function getSession(): Promise<{ session: SessionRecord; user: Sess
     .catch(() => undefined);
 
   return { session, user };
+}
+
+/** Resolve the current session, or null. Never throws for a stale cookie. */
+export async function getSession(): Promise<{ session: SessionRecord; user: SessionUser } | null> {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  return loadSessionByToken(token);
 }
 
 /**

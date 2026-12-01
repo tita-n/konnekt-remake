@@ -13,6 +13,12 @@ import {
 import { emailSchema, slugSchema, universityNameSchema } from "@/lib/validation/schemas";
 import { checkAccentContrast, hexColourSchema } from "@/lib/domain/color";
 import { writeAudit } from "@/lib/audit";
+import {
+  grantPlatformUserRole,
+  revokePlatformUserRole,
+  setPlatformUserStatus,
+} from "@/lib/services/platform-users";
+import type { Role } from "@prisma/client";
 import type { FormState } from "@/lib/action-state";
 
 const createSchema = z.object({
@@ -137,4 +143,83 @@ export async function cancelPlatformInviteAction(prev: FormState, formData: Form
   });
   revalidatePath(`/platform/universities/${formData.get("universityId") ?? ""}`);
   return { ok: true, message: "Invitation cancelled." };
+}
+
+/* ------------------------------ Platform users ---------------------------- */
+
+const userStatusSchema = z.object({
+  userId: z.string().min(1),
+  target: z.enum(["SUSPENDED", "VERIFIED"]),
+  reason: z.string().trim().min(3, "Add a reason for the audit log.").max(300),
+  until: z.string().trim().max(40).optional(),
+});
+
+export async function platformUserStatusAction(prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requirePlatformAdmin();
+  const parsed = userStatusSchema.safeParse({
+    userId: formData.get("userId"),
+    target: formData.get("target"),
+    reason: formData.get("reason"),
+    until: formData.get("until") || undefined,
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue?.message ?? "Check the form.", field: String(issue?.path[0] ?? "") };
+  }
+  const result = await setPlatformUserStatus({ actorId: admin.id, ...parsed.data });
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/platform/users");
+  revalidatePath(`/platform/users/${parsed.data.userId}`);
+  return { ok: true, message: parsed.data.target === "SUSPENDED" ? "Account suspended." : "Account reinstated." };
+}
+
+const roleGrantSchema = z.object({
+  userId: z.string().min(1),
+  role: z.enum(["UNIVERSITY_ADMIN", "REVIEWER", "MODERATOR", "OFFICIAL"]),
+  reason: z.string().trim().min(3, "Add a reason for the audit log.").max(300),
+});
+
+export async function platformGrantRoleAction(prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requirePlatformAdmin();
+  const parsed = roleGrantSchema.safeParse({
+    userId: formData.get("userId"),
+    role: formData.get("role"),
+    reason: formData.get("reason"),
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue?.message ?? "Check the form.", field: String(issue?.path[0] ?? "") };
+  }
+  const result = await grantPlatformUserRole({
+    actorId: admin.id,
+    userId: parsed.data.userId,
+    role: parsed.data.role as Role,
+    reason: parsed.data.reason,
+  });
+  if (!result.ok) return { error: result.error };
+  revalidatePath(`/platform/users/${parsed.data.userId}`);
+  return { ok: true, message: "Role granted. Their sessions were revoked." };
+}
+
+const roleRevokeSchema = z.object({
+  userId: z.string().min(1),
+  assignmentId: z.string().min(1),
+  reason: z.string().trim().min(3, "Add a reason for the audit log.").max(300),
+});
+
+export async function platformRevokeRoleAction(prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requirePlatformAdmin();
+  const parsed = roleRevokeSchema.safeParse({
+    userId: formData.get("userId"),
+    assignmentId: formData.get("assignmentId"),
+    reason: formData.get("reason"),
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue?.message ?? "Check the form.", field: String(issue?.path[0] ?? "") };
+  }
+  const result = await revokePlatformUserRole({ actorId: admin.id, ...parsed.data });
+  if (!result.ok) return { error: result.error };
+  revalidatePath(`/platform/users/${parsed.data.userId}`);
+  return { ok: true, message: "Role removed. Their sessions were revoked." };
 }
