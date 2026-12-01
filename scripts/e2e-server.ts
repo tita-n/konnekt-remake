@@ -19,7 +19,10 @@ const child = spawn(process.execPath, [nextBin, "dev", "-p", port], {
     // Next dev restarts itself at 80% of the V8 heap limit. The full suite is
     // long enough to cross the default limit, so give the test server headroom
     // and keep one process for deterministic navigation timing.
-    NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=6144`.trim(),
+    // The full suite now runs long enough for Next dev to cross 80% of a 6 GB
+    // heap and restart mid-test. Give the single dev process more headroom so a
+    // restart cannot surface as connection-refused failures.
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=10240`.trim(),
     DATABASE_URL: e2eUrl,
     // Keep scripts that inspect the dedicated DB explicit, never the demo URL.
     DEV_DATABASE_URL: process.env.DEV_DATABASE_URL,
