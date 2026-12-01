@@ -10,11 +10,12 @@ import { csrfToken } from "@/lib/posts/client";
  * leaking one student's feed to the next.
  */
 const DB_NAME = "konnekt-offline";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const FEED_STORE = "feeds";
 const OUTBOX_STORE = "outbox";
 const CHECKIN_STORE = "checkins";
 const DRAFT_STORE = "drafts";
+const CLIENT_CACHE_STORE = "client-cache";
 
 export interface CachedFeed {
   userId: string;
@@ -78,6 +79,9 @@ function openDb(): Promise<IDBDatabase | null> {
       if (!db.objectStoreNames.contains(OUTBOX_STORE)) db.createObjectStore(OUTBOX_STORE, { keyPath: "id" });
       if (!db.objectStoreNames.contains(CHECKIN_STORE)) db.createObjectStore(CHECKIN_STORE, { keyPath: "id" });
       if (!db.objectStoreNames.contains(DRAFT_STORE)) db.createObjectStore(DRAFT_STORE, { keyPath: "key" });
+      if (!db.objectStoreNames.contains(CLIENT_CACHE_STORE)) {
+        db.createObjectStore(CLIENT_CACHE_STORE, { keyPath: "key" });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => resolve(null);
@@ -98,6 +102,69 @@ async function withStore<T>(
     request.onerror = () => resolve(null);
     transaction.oncomplete = () => db.close();
   });
+}
+
+export interface ClientCacheEntry<T = unknown> {
+  key: string;
+  userId: string;
+  universityId: string;
+  schemaVersion: number;
+  savedAt: string;
+  data: T;
+}
+
+export const CLIENT_CACHE_SCHEMA = 1;
+
+/**
+ * Account-scoped tab cache. The key always includes the account and university,
+ * so a shared browser cannot read another account's entry even before logout
+ * clears storage. `variant` is the tab/filter.
+ */
+export function clientCacheKey(
+  userId: string,
+  universityId: string,
+  resource: string,
+  variant = "default",
+): string {
+  return `v${CLIENT_CACHE_SCHEMA}:${userId}:${universityId}:${resource}:${variant}`;
+}
+
+export async function readClientCache<T>(
+  userId: string,
+  universityId: string,
+  resource: string,
+  variant = "default",
+): Promise<ClientCacheEntry<T> | null> {
+  const key = clientCacheKey(userId, universityId, resource, variant);
+  const row = await withStore<ClientCacheEntry<T> | undefined>(CLIENT_CACHE_STORE, "readonly", (store) =>
+    store.get(key),
+  );
+  if (!row || row.userId !== userId || row.universityId !== universityId) return null;
+  if (row.schemaVersion !== CLIENT_CACHE_SCHEMA) return null;
+  return row;
+}
+
+export async function writeClientCache<T>(
+  userId: string,
+  universityId: string,
+  resource: string,
+  variant: string,
+  data: T,
+): Promise<void> {
+  await withStore<IDBValidKey>(CLIENT_CACHE_STORE, "readwrite", (store) =>
+    store.put({
+      key: clientCacheKey(userId, universityId, resource, variant),
+      userId,
+      universityId,
+      schemaVersion: CLIENT_CACHE_SCHEMA,
+      savedAt: new Date().toISOString(),
+      data,
+    } satisfies ClientCacheEntry<T>),
+  );
+}
+
+export function clientCacheFresh(entry: ClientCacheEntry, maxAgeMs = 30_000): boolean {
+  return Date.now() - new Date(entry.savedAt).getTime() <= maxAgeMs;
 }
 
 export async function cacheFeed(userId: string, filter: string, posts: PostView[]): Promise<void> {

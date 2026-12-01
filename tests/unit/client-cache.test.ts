@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+import { CLIENT_CACHE_SCHEMA, clientCacheFresh, clientCacheKey } from "@/lib/offline/store";
+
+describe("account-scoped client cache", () => {
+  it("derives distinct keys per account, university, resource and variant", () => {
+    const a = clientCacheKey("user-a", "uni-1", "feed", "all");
+    expect(a).toBe(clientCacheKey("user-a", "uni-1", "feed", "all"));
+    expect(a).not.toBe(clientCacheKey("user-b", "uni-1", "feed", "all"));
+    expect(a).not.toBe(clientCacheKey("user-a", "uni-2", "feed", "all"));
+    expect(a).not.toBe(clientCacheKey("user-a", "uni-1", "feed", "level"));
+    expect(a).not.toBe(clientCacheKey("user-a", "uni-1", "events", "all"));
+    expect(a).toContain(`v${CLIENT_CACHE_SCHEMA}:user-a:uni-1`);
+  });
+
+  it("expires after the freshness window", () => {
+    expect(
+      clientCacheFresh({ savedAt: new Date().toISOString() } as never, 30_000),
+    ).toBe(true);
+    expect(
+      clientCacheFresh({ savedAt: new Date(Date.now() - 60_000).toISOString() } as never, 30_000),
+    ).toBe(false);
+  });
+});

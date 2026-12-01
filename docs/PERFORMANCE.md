@@ -183,3 +183,21 @@ At +200 ms the feed is 1647 ms / 19 replies and events 1438 ms / 18 replies.
 Both meet the TTFB target (2 s); Communities is 2279 ms / 40 and does not. The
 ≤8-reply target is still open because each Prisma model query still pays an
 extended-protocol handshake. See `docs/PERFORMANCE-LEDGER.md`.
+
+## Staging region check (1 December 2026)
+
+`Staging diagnostics` run `46556012871` confirms the deployed function is in
+**fra1**, with Neon in **eu-central-1**:
+
+```json
+{"functionRegion":"fra1","databaseRegion":"eu-central-1","redisRegion":null,
+ "database":{"coldMs":638.6,"warmMs":1.89,"samples":5},
+ "redis":{"coldMs":39.16,"warmMs":3.4,"samples":5}}
+```
+
+The warm database round trip fell from **91.63 ms** (iad1) to **1.89 ms**, and
+Redis from **97.62 ms** to **3.4 ms**. Redis still reports no region segment
+from its host name, but the 3.4 ms warm ping is consistent with the same
+datacentre. Endpoint-level `PERF_TRACE` timings for feed/events/communities
+still need an authenticated staging probe; the diagnostics workflow only calls
+the region endpoint.
