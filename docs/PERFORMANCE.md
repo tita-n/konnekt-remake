@@ -154,3 +154,32 @@ Measured with `npm run build` on 2026-11-25 after the Phase 3 pages landed:
 The QR renderer is route-local to the ticket screen. Shared JS and middleware are
 unchanged, so Pulse, auth, signup and the Phase 2 community routes keep their
 previous budgets. The extra page weight is entirely in the new event routes.
+
+## Wire-level follow-up (1 December 2026)
+
+The previous harness delayed every TCP chunk, inflating a query split into
+Parse/Bind/Execute packets into several latencies. `scripts/perf-wire-proxy.mjs`
+now delays **server replies** and counts `ReadyForQuery` messages. A warm
+`SELECT 1` is exactly one reply.
+
+Before the fix, a Pulse feed with 10 Prisma queries cost 39-40 replies. The
+tenant extension did not open per-query transactions (2 transaction statements
+total, no `SET`), and no new connections were opened after warm-up. The cost
+was extended-protocol waits and nested relation queries.
+
+Replacing the session read with one simple-protocol statement and streaming the
+Pulse shell produced these medians at +60 ms:
+
+| Journey | Before | After |
+| --- | ---: | ---: |
+| Pulse feed | 1777 ms / 40 replies | **558 ms / 20 replies** |
+| Events hub | 1023 ms / 29 | **471 ms / 20** |
+| Communities hub | 1158 ms / 44 | **656 ms / 37** |
+| Post detail | 1670 ms / 39 | **626 ms / 21** |
+| Community page | 2361 ms / 85 | **1067 ms / 57** |
+| Profile | 2145 ms / 69 | **681 ms / 39** |
+
+At +200 ms the feed is 1647 ms / 19 replies and events 1438 ms / 18 replies.
+Both meet the TTFB target (2 s); Communities is 2279 ms / 40 and does not. The
+≤8-reply target is still open because each Prisma model query still pays an
+extended-protocol handshake. See `docs/PERFORMANCE-LEDGER.md`.

@@ -549,3 +549,16 @@ login action could receive the previous account's cached Pulse/events payload.
 session transition, so the tradeoff is not safe on a shared phone. The existing
 per-account IndexedDB feed/outbox cache and optimistic posting remain; no shared
 Router Cache is enabled.
+
+### Session resolution uses one simple-protocol statement
+
+The session read used to join user, roles, department and university through
+Prisma and cost five wire replies. It is now one `$queryRaw` JSON statement.
+The query is platform-level by token hash and deliberately does not use
+`tenantDb`; it returns one session and is covered by the same session tests and
+E2E shared-device checks. Dates are rehydrated in TypeScript.
+
+Relation loading on feed, event and community pages uses
+`relationLoadStrategy: "join"` (Prisma `relationJoins` preview). It reduced query
+counts but not every extended-protocol wait, so it is not claimed as the whole
+fix. The remaining gap is recorded in `docs/PERFORMANCE-LEDGER.md`.
