@@ -34,6 +34,8 @@ export interface SessionUser {
   deletedRequestedAt: Date | null;
   purgeAfter: Date | null;
   roles: Array<{ role: string; universityId: string | null }>;
+  /** Cheap viewer-scope token: memberships, blocks, mutes and roles. */
+  scopeVersion: string;
   /** Loaded with the session so the viewer does not re-query its own node. */
   department?: { id: string; path: string | null; type: string } | null;
   university: {
@@ -190,6 +192,12 @@ export async function loadSessionByToken(token: string): Promise<{ session: Sess
         'deletedRequestedAt', u."deletedRequestedAt",
         'purgeAfter', u."purgeAfter",
         'roles', COALESCE((SELECT json_agg(json_build_object('role', r.role, 'universityId', r."universityId")) FROM "RoleAssignment" r WHERE r."userId" = u.id), '[]'::json),
+        'scopeVersion', concat_ws(':', u."updatedAt",
+          (SELECT count(*)::text || COALESCE(max(cm."updatedAt")::text, '') FROM "CommunityMember" cm WHERE cm."userId" = u.id),
+          (SELECT count(*)::text || COALESCE(max(b."createdAt")::text, '') FROM "Block" b WHERE b."userId" = u.id),
+          (SELECT count(*)::text || COALESCE(max(m."createdAt")::text, '') FROM "Mute" m WHERE m."userId" = u.id),
+          (SELECT count(*)::text || COALESCE(max(ra."createdAt")::text, '') FROM "RoleAssignment" ra WHERE ra."userId" = u.id)
+        ),
         'department', CASE WHEN d.id IS NULL THEN NULL ELSE json_build_object('id', d.id, 'path', d.path, 'type', d.type) END,
         'university', json_build_object(
           'id', un.id, 'name', un.name, 'shortName', un."shortName", 'slug', un.slug,

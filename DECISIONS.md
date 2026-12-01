@@ -563,6 +563,17 @@ Relation loading on feed, event and community pages uses
 counts but not every extended-protocol wait, so it is not claimed as the whole
 fix. The remaining gap is recorded in `docs/PERFORMANCE-LEDGER.md`.
 
+## Tab cache scope (December 2026)
+
+### The cache key carries a viewer-scope token, not just the account id
+
+Memberships, blocks, mutes and roles can change while the account stays the
+same. The session read adds a cheap `scopeVersion` composed from the user row,
+community-membership count/latest update, block and mute counts, and role
+assignments. The Events and Communities caches include it in the key; a change
+purges the account's cached tab payloads and misses the old entries. A
+successful mutation clears every tab payload so blocks, leaves and removals
+show on the next read. The Next.js Router Cache is still not used.
 ## Real-user monitoring (December 2026)
 
 ### Aggregate histograms, never raw events

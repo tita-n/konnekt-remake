@@ -13,6 +13,7 @@ import {
   listOutbox,
   readCachedFeed,
   readClientCache,
+  syncViewerScope,
   writeClientCache,
   type OutboxItem,
 } from "@/lib/offline/store";
@@ -39,6 +40,7 @@ function useDataSaver(): boolean {
 export function PulseFeed({
   viewerId,
   universityId,
+  scopeVersion,
   initialFeed,
   initialTrending,
   filters,
@@ -46,6 +48,7 @@ export function PulseFeed({
 }: {
   viewerId: string;
   universityId: string;
+  scopeVersion: string;
   initialFeed: FeedPage;
   initialTrending: TrendingTag[];
   filters: FeedFilterOption[];
@@ -76,7 +79,7 @@ export function PulseFeed({
 
   const loadFirst = useCallback(
     async (nextFilter: FeedFilter, options: { quietly?: boolean } = {}) => {
-      const cached = await readClientCache<FeedPage>(viewerId, universityId, "feed", nextFilter);
+      const cached = await readClientCache<FeedPage>(viewerId, universityId, "feed", nextFilter, scopeVersion);
       if (!options.quietly && cached && clientCacheFresh(cached)) {
         setFeed(cached.data);
         setLoading(false);
@@ -90,7 +93,7 @@ export function PulseFeed({
         setNewCount(0);
         etag.current = null;
         await cacheFeed(viewerId, nextFilter, data.posts);
-        await writeClientCache(viewerId, universityId, "feed", nextFilter, data);
+        await writeClientCache(viewerId, universityId, "feed", nextFilter, data, scopeVersion);
         if (!options.quietly) window.scrollTo({ top: 0, behavior: "smooth" });
       } catch (err) {
         if (!options.quietly) setError(err instanceof Error ? err.message : "Couldn't load your Pulse.");
@@ -98,12 +101,13 @@ export function PulseFeed({
         if (!options.quietly) setLoading(false);
       }
     },
-    [viewerId, universityId],
+    [viewerId, universityId, scopeVersion],
   );
 
   useEffect(() => {
     void cacheFeed(viewerId, "all", initialFeed.posts);
-  }, [viewerId, initialFeed]);
+    void syncViewerScope(viewerId, universityId, scopeVersion);
+  }, [viewerId, universityId, scopeVersion, initialFeed]);
 
   useEffect(() => {
     setOnline(navigator.onLine);

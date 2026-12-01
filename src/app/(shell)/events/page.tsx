@@ -17,6 +17,9 @@ export default async function EventsPage() {
   return (
     <EventsHub
       initial={feed}
+      scopeVersion={user.scopeVersion}
+      viewerId={viewer.userId}
+      universityId={viewer.universityId}
       timezone={viewer.timezone}
       canCreate={viewer.accountAgeHours >= 24}
     />

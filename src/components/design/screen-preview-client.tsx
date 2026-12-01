@@ -966,6 +966,9 @@ export function ScreenPreviewClient({ screen, theme }: { screen: string; theme: 
           <CommunityHub
             mine={{ active: COMMUNITY_CARDS.slice(0, 1), rest: COMMUNITY_CARDS.slice(3), invitations: [] }}
             discover={{ communities: COMMUNITY_CARDS.slice(1), nextCursor: null, hasMore: false, trending: COMMUNITY_CARDS.slice(1), suggested: [COMMUNITY_CARDS[3]!] }}
+            viewerId="preview"
+            universityId="preview"
+            scopeVersion="preview"
           />
         </main>
       ) : null}
