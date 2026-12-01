@@ -35,6 +35,8 @@
     "check:test-floor": "node scripts/check-test-floor.mjs",
     "check:ui-guard": "node scripts/check-ui-guard.mjs",
     "check:invariants": "node scripts/check-invariants.mjs",
+    "check:authority": "node scripts/authority-matrix.mjs --check",
+    "authority:write": "node scripts/authority-matrix.mjs --write",
     "icons": "node scripts/gen-icons.mjs",
     "shots": "node scripts/shots.mjs",
     "lighthouse": "lhci autorun",

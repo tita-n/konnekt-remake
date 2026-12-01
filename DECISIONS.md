@@ -581,3 +581,21 @@ least ten approved/rejected verification decisions in the last 30 days. The hint
 is a coarse median bucket (hours/day/2–3 days), never a per-request estimate.
 `PublicUniversity.status` is exposed so signup and login can explain a campus
 that is on the waitlist or switched off without inventing another status source.
+## Admin safety (December 2026)
+
+### Platform recovery is a workflow, not a console action
+
+A locked-out platform admin cannot approve their own recovery, and no web role
+may grant `PLATFORM_ADMIN`. Recovery is a `workflow_dispatch` job bound to the
+protected `staging` Environment with a required reviewer. It restores an
+existing account only, never creates or resets credentials, is idempotent and
+audits the reason. A web "recovery" endpoint would have to be either
+unauthenticated or self-authorising, both worse.
+
+### Platform account changes go through one service
+
+The platform people screen reuses the strict rank/scope decision and adds the
+database-backed last-platform-admin guard. Role changes revoke the target's
+sessions. Suspending a platform admin deliberately keeps their sessions so the
+platform console remains reachable; the shared app API rejects suspended
+sessions.
