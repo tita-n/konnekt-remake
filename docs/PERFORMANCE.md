@@ -184,6 +184,33 @@ Both meet the TTFB target (2 s); Communities is 2279 ms / 40 and does not. The
 ≤8-reply target is still open because each Prisma model query still pays an
 extended-protocol handshake. See `docs/PERFORMANCE-LEDGER.md`.
 
+## Staging cold start (1 December 2026)
+
+Deployed at `https://konnekt-remake.vercel.app`, region `fra1`, after the latest
+successful Deploy workflow. `/api/health` is unauthenticated and checks the
+database, schema and required services, so it exercises the same cold path as a
+page without needing a session.
+
+| Probe | TTFB |
+| --- | ---: |
+| First request after >6 minutes idle | **0.900 s** |
+| Second request, 2 s later | 0.329 s |
+| Third request, 2 s later | 0.295 s |
+| Warm reference before the idle window | 0.301 s |
+
+The first request after idle adds about **0.6 s** over warm; there is no 5–10 s
+function boot. This is one probe, not a percentile. Reproduce with:
+
+```bash
+curl -sS -o /dev/null -w 'ttfb=%{time_starttransfer}s\n' \
+  https://konnekt-remake.vercel.app/api/health
+```
+
+A true cold measurement must be taken after Vercel and Neon have both idled for
+more than five minutes; the 0.900 s figure includes Neon compute wake because
+the health route issues a query. No keep-warm cron is added (it would consume
+Neon free compute).
+
 ## Staging region check (1 December 2026)
 
 `Staging diagnostics` run `46556012871` confirms the deployed function is in
