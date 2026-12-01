@@ -28,10 +28,13 @@ export default async function CreateAccountPage({ params }: { params: Promise<{ 
   return (
     <div style={accentCssVars(university.accentColor) as React.CSSProperties}>
       <div className="mb-6">
-        <Stepper steps={["Verify", "Account", "Profile"]} current={1} />
+        <Stepper compact steps={["Verify", "Account", "Profile"]} current={1} />
       </div>
       <AuthShell
         title="Create your account"
+        university={university}
+        estimate="About 2 minutes"
+        card
         description={
           lockedEmail
             ? "Your student email is verified. Choose how your name appears on campus."

@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { ArrowRight, BadgeCheck, ShieldCheck, Smartphone } from "lucide-react";
 import { getSession } from "@/lib/auth/session";
 import { ButtonLink } from "@/components/ui/button";
-import { UniversityShieldMark } from "@/components/brand/logo";
 import { ClayIllustration } from "@/components/ui/clay-illustrations";
+import { AuthBrand } from "@/components/auth/auth-brand";
 
 export const metadata = { title: "Your university, socially connected" };
 
@@ -38,7 +38,8 @@ export default async function WelcomePage() {
         <div className="relative mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 pb-8 pt-6 sm:px-8">
           <div className="flex flex-1 flex-col items-center justify-center py-4 text-center md:grid md:grid-cols-[1.05fr_0.95fr] md:items-center md:gap-12 md:text-left">
             <div className="flex max-w-lg flex-col items-center md:items-start">
-              <UniversityShieldMark className="size-[72px] text-accent" />
+              {/* Welcome is platform-level: the Konnekt brand, never a school crest. */}
+              <AuthBrand size="lg" className="gap-3" />
               <h1 className="mt-5 font-display text-[1.75rem] leading-[2.125rem] font-bold tracking-[-0.02em] text-fg sm:text-[2.5rem] sm:leading-[1.12]">
                 Your university, socially connected.
               </h1>
@@ -57,7 +58,8 @@ export default async function WelcomePage() {
                   size="lg"
                   fullWidth
                   rightIcon={<ArrowRight aria-hidden="true" className="size-4" />}
-                  className="border-2 border-[#12141A] shadow-[4px_4px_0_#12141A] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#12141A] dark:border-fg dark:shadow-[4px_4px_0_rgba(242,243,245,0.85)]"
+                  variant="brutal"
+                  className="transition-transform hover:brightness-[1.03]"
                 >
                   Get started
                 </ButtonLink>

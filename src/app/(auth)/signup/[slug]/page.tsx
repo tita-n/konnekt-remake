@@ -5,7 +5,6 @@ import { CreditCard, Mail, ShieldCheck, Users } from "lucide-react";
 import { findActiveUniversityBySlug } from "@/lib/services/universities";
 import { accentCssVars } from "@/lib/domain/color";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { UniversityShieldMark } from "@/components/brand/logo";
 import { Stepper } from "@/components/ui/navigation";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -28,27 +27,14 @@ export default async function ChooseVerificationPage({ params }: { params: Promi
 
   return (
     <div style={style}>
-      <div className="mb-5 flex items-center gap-3 rounded-card border border-border bg-surface p-3.5">
-        {university.logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={university.logoUrl} alt="" width={44} height={44} className="size-11 rounded-[13px] object-cover" />
-        ) : (
-          <UniversityShieldMark className="size-11 shrink-0" />
-        )}
-        <div className="min-w-0">
-          <p className="truncate text-[0.9375rem] font-semibold text-fg">{university.name}</p>
-          <p className="text-small text-fg-subtle">
-            {university.labels.college}s, {university.labels.faculty.toLowerCase()}s and {university.labels.department.toLowerCase()}s
-          </p>
-        </div>
-      </div>
-
       <div className="mb-6">
-        <Stepper steps={["Verify", "Account", "Profile"]} current={0} />
+        <Stepper compact steps={["Verify", "Account", "Profile"]} current={0} />
       </div>
 
       <AuthShell
         title="Prove you're a student"
+        university={university}
+        estimate="About 3 minutes, and you can come back to this"
         description="Pick whichever is easiest. Every option ends with a verified student account — nothing is public until you finish."
         backHref="/signup"
         backLabel="Change university"
