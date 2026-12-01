@@ -1,9 +1,12 @@
 {
   "version": 1,
-  "description": "Live Konnekt screens audited by CI. Tokens in braces resolve against the demo seed at runtime; click actions reach client-only tabs and chips.",
+  "description": "Live Konnekt screens audited by CI. Tokens in braces resolve against the demo seed at runtime; click actions reach client-only tabs and chips. A session-gated screen carries the role whose account actually sees that state, so an entry can never quietly measure the login page instead.",
   "roles": {
     "anonymous": null,
     "student": "student@nova.edu.ng",
+    "student-pending": "pending@nova.edu.ng",
+    "student-rejected": "rejected@nova.edu.ng",
+    "student-suspended": "suspended@nova.edu.ng",
     "admin": "admin@nova.edu.ng",
     "platform": "admin@konnekt.ng",
     "deleted": "deleted@nova.edu.ng"
@@ -179,9 +182,10 @@
       "label": "System states",
       "routes": [
         { "id": "offline", "path": "/offline", "role": "anonymous", "state": "offline" },
-        { "id": "status", "path": "/status", "role": "anonymous", "state": "status" },
-        { "id": "status-resubmit", "path": "/status/resubmit", "role": "anonymous", "state": "resubmit" },
-        { "id": "suspended", "path": "/suspended", "role": "anonymous", "state": "suspended" },
+        { "id": "onboarding", "path": "/onboarding", "role": "student-pending", "state": "finish profile wizard" },
+        { "id": "status", "path": "/status", "role": "student-pending", "state": "awaiting review" },
+        { "id": "status-resubmit", "path": "/status/resubmit", "role": "student-rejected", "state": "resubmit" },
+        { "id": "suspended", "path": "/suspended", "role": "student-suspended", "state": "suspended" },
         { "id": "account-deleted", "path": "/account/deleted", "role": "deleted", "state": "deleted" },
         { "id": "not-found", "path": "/events/not-a-real-event", "role": "student", "state": "not found", "expectedStatus": 404 }
       ]
