@@ -197,7 +197,7 @@ export default async function StatusPage() {
           <Link href={`mailto:${supportEmail}`} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
             Contact support
           </Link>
-          . Signed in as {user.email}.
+          {" · "}Signed in as {user.email}.
         </p>
       </main>
     </div>

@@ -67,7 +67,13 @@ const MAX_OVERVIEW_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_OVERVIEWS ??
 const OVERVIEW_WIDTHS = [390, 1280];
 /** Evidence shots: one opt-in screenshot per flagged route at the reading width, in
  *  both themes. See the capture site for why they exist. */
-const MAX_EVIDENCE_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_EVIDENCE ?? "20", 10);
+// Budget note: 36 group overviews plus 24 evidence frames is the ceiling the
+// audit comment advertises ("max 60 per run" — a label in
+// `scripts/lib/ui-audit.mjs`, not something the runner enforces, which is why
+// this cap exists at all). Eleven flagged routes in both themes fits under it
+// with one route to spare; a bigger number here would quietly grow the results
+// branch instead of truncating it.
+const MAX_EVIDENCE_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_EVIDENCE ?? "24", 10);
 const EVIDENCE_WIDTHS = [390];
 /** Per-page reporting caps, per rule. Caps bound output size, never detection:
  *  the cap reached is recorded so a run can tell "12 findings" from "12+ findings". */
