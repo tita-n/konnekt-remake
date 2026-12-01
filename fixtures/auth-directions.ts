@@ -13,6 +13,8 @@ export type DirectionUniversity = {
   shortName: string;
   slug: string;
   accentColor: string;
+  status: "ACTIVE" | "WAITLIST" | "OFF";
+  reviewTimeHint: string | null;
   logoUrl: string | null;
   studentEmailDomains: string[];
   idCardEnabled: boolean;
@@ -46,6 +48,8 @@ export const UNIVERSITIES: DirectionUniversity[] = [
     vouchingEnabled: true,
     matricPattern: "^[A-Z]{3}/\d{4}/\d{4}$",
     policyVersion: "2026-04",
+    status: "ACTIVE",
+    reviewTimeHint: "within a day",
     labels: { college: "College", faculty: "Faculty", department: "Department" },
   },
   {
@@ -60,6 +64,8 @@ export const UNIVERSITIES: DirectionUniversity[] = [
     vouchingEnabled: false,
     matricPattern: "^RID/\d{2}$",
     policyVersion: "2026-02",
+    status: "ACTIVE",
+    reviewTimeHint: null,
     labels: { college: "School", faculty: "Division", department: "Course" },
   },
   {
@@ -74,6 +80,8 @@ export const UNIVERSITIES: DirectionUniversity[] = [
     vouchingEnabled: true,
     matricPattern: "^\d{2}/\d{4}$",
     policyVersion: "2026-01",
+    status: "ACTIVE",
+    reviewTimeHint: null,
     labels: { college: "College", faculty: "Faculty", department: "Department" },
   },
   {
@@ -88,6 +96,8 @@ export const UNIVERSITIES: DirectionUniversity[] = [
     vouchingEnabled: false,
     matricPattern: "^[A-Z]{2}\d{6}$",
     policyVersion: "2025-11",
+    status: "ACTIVE",
+    reviewTimeHint: null,
     labels: { college: "College", faculty: "Faculty", department: "Department" },
   },
 ];

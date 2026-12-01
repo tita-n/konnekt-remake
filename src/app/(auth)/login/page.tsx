@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth/session";
+import { LAST_CAMPUS_COOKIE, validCampusSlug } from "@/lib/auth/campus-cookie";
+import { findUniversityBrandingBySlug } from "@/lib/services/universities";
 import { landingPath, safeNextPath } from "@/lib/auth/landing";
 import { turnstileSiteKey } from "@/lib/security/turnstile";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -13,18 +16,22 @@ export const metadata: Metadata = { title: "Log in" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; reset?: string }>;
+  searchParams: Promise<{ next?: string; reset?: string; campus?: string }>;
 }) {
   const session = await getSession();
   if (session) redirect(landingPath(session.user));
   const params = await searchParams;
+  const cookieStore = await cookies();
+  const slug = validCampusSlug(params.campus) ?? validCampusSlug(cookieStore.get(LAST_CAMPUS_COOKIE)?.value);
+  const brand = slug ? await findUniversityBrandingBySlug(slug) : null;
 
   return (
     <AuthShell
       title="Welcome back"
-      description="Log in to your campus space."
+      description={brand ? `Log in to ${brand.shortName} on Konnekt.` : "Log in to your campus space."}
       backHref="/"
       backLabel="Home"
+      brand={brand ?? undefined}
     >
       {params.reset === "1" ? (
         <div className="mb-4 flex items-start gap-2 rounded-card border border-success/30 bg-success-soft px-3.5 py-3 text-small text-success" role="status">
