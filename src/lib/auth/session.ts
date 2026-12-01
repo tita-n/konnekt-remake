@@ -149,66 +149,71 @@ export async function getSession(): Promise<{ session: SessionRecord; user: Sess
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  // One indexed session lookup with its user, roles, university and academic
-  // node joined in. The previous shape paid a second round trip for the user.
-  const record = await platformDb.session.findFirst({
-    where: { tokenHash: sha256(token), revokedAt: null, expiresAt: { gt: new Date() } },
-    select: {
-      id: true,
-      userId: true,
-      tokenHash: true,
-      expiresAt: true,
-      revokedAt: true,
-      user: {
-        select: {
-          id: true,
-          universityId: true,
-          email: true,
-          emailVerified: true,
-          username: true,
-          fullName: true,
-          photoUrl: true,
-          bio: true,
-          status: true,
-          matricNumber: true,
-          departmentNodeId: true,
-          level: true,
-          isPostgraduate: true,
-          interests: true,
-          departmentVisibility: true,
-          levelVisibility: true,
-          showEventAttendance: true,
-          createdAt: true,
-          onboardingCompletedAt: true,
-          deletedRequestedAt: true,
-          purgeAfter: true,
-          roles: { select: { role: true, universityId: true } },
-          department: { select: { id: true, path: true, type: true } },
-          university: {
-            select: {
-              id: true,
-              name: true,
-              shortName: true,
-              slug: true,
-              logoUrl: true,
-              accentColor: true,
-              status: true,
-              labels: true,
-              featureFlags: true,
-              idCardEnabled: true,
-              vouchingEnabled: true,
-              studentEmailDomains: true,
-              matricPattern: true,
-              policyVersion: true,
-              timezone: true,
-            },
-          },
-        },
-      },
-    },
-  });
+  // One simple-protocol statement. A Prisma model read with nested relations
+  // made several extended-protocol waits; this returns the same shape in one
+  // reply. JSON dates are converted back to Date below.
+  const rows = await platformDb.$queryRaw<Array<{
+    id: string;
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+    revokedAt: Date | null;
+    lastSeenAt: Date | null;
+    user: Record<string, unknown>;
+  }>>`
+    SELECT s.id, s."userId", s."tokenHash", s."expiresAt", s."revokedAt", s."lastSeenAt",
+      json_build_object(
+        'id', u.id,
+        'universityId', u."universityId",
+        'email', u.email,
+        'emailVerified', u."emailVerified",
+        'username', u.username,
+        'fullName', u."fullName",
+        'photoUrl', u."photoUrl",
+        'bio', u.bio,
+        'status', u.status,
+        'matricNumber', u."matricNumber",
+        'departmentNodeId', u."departmentNodeId",
+        'level', u.level,
+        'isPostgraduate', u."isPostgraduate",
+        'interests', u.interests,
+        'departmentVisibility', u."departmentVisibility",
+        'levelVisibility', u."levelVisibility",
+        'showEventAttendance', u."showEventAttendance",
+        'createdAt', u."createdAt",
+        'onboardingCompletedAt', u."onboardingCompletedAt",
+        'deletedRequestedAt', u."deletedRequestedAt",
+        'purgeAfter', u."purgeAfter",
+        'roles', COALESCE((SELECT json_agg(json_build_object('role', r.role, 'universityId', r."universityId")) FROM "RoleAssignment" r WHERE r."userId" = u.id), '[]'::json),
+        'department', CASE WHEN d.id IS NULL THEN NULL ELSE json_build_object('id', d.id, 'path', d.path, 'type', d.type) END,
+        'university', json_build_object(
+          'id', un.id, 'name', un.name, 'shortName', un."shortName", 'slug', un.slug,
+          'logoUrl', un."logoUrl", 'accentColor', un."accentColor", 'status', un.status,
+          'labels', un.labels, 'featureFlags', un."featureFlags", 'idCardEnabled', un."idCardEnabled",
+          'vouchingEnabled', un."vouchingEnabled", 'studentEmailDomains', un."studentEmailDomains",
+          'matricPattern', un."matricPattern", 'policyVersion', un."policyVersion", 'timezone', un.timezone
+        )
+      ) AS user
+    FROM "Session" s
+    JOIN "User" u ON u.id = s."userId"
+    JOIN "University" un ON un.id = u."universityId"
+    LEFT JOIN "AcademicNode" d ON d.id = u."departmentNodeId"
+    WHERE s."tokenHash" = ${sha256(token)} AND s."revokedAt" IS NULL AND s."expiresAt" > NOW()
+    LIMIT 1`;
+  const record = rows[0];
   if (!record?.user) return null;
-  const { user, ...session } = record;
+  const rawUser = record.user as Record<string, unknown>;
+  for (const key of ["createdAt", "onboardingCompletedAt", "deletedRequestedAt", "purgeAfter"] as const) {
+    if (typeof rawUser[key] === "string") rawUser[key] = new Date(rawUser[key] as string);
+  }
+  const user = rawUser as unknown as SessionUser;
+  const session: SessionRecord = {
+    id: record.id,
+    userId: record.userId,
+    tokenHash: record.tokenHash,
+    expiresAt: record.expiresAt,
+    revokedAt: record.revokedAt,
+  };
 
   // Touch lastSeen at most once an hour per session to avoid write amplification.
   // It must not block the request: the read above is the only auth round trip.

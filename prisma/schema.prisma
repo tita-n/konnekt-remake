@@ -3,7 +3,8 @@
 // the tenant-scoped client in src/lib/db/tenant.ts.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

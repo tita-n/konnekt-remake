@@ -357,6 +357,7 @@ export async function listEvents(viewer: SocialViewer, options: EventListOptions
       where: cursorFilter ? { AND: [where, cursorFilter] } : where,
       orderBy: [{ startsAt: "asc" }, { id: "asc" }],
       take: limit + 1,
+      relationLoadStrategy: "join",
       select: eventSelect,
     }),
     db.event.findMany({
@@ -368,6 +369,7 @@ export async function listEvents(viewer: SocialViewer, options: EventListOptions
       },
       orderBy: [{ startsAt: "asc" }],
       take: 6,
+      relationLoadStrategy: "join",
       select: eventSelect,
     }),
   ]);

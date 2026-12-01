@@ -1,97 +1,33 @@
 # Wire round-trip ledger
 
-Measured by the Postgres wire proxy. **roundTrips** counts server `ReadyForQuery`
-replies (plus authentication requests); **data** counts Parse/Query statements;
-**tx** counts BEGIN/COMMIT/ROLLBACK/SAVEPOINT; **set** counts SET/set_config.
-Values are the median of warm samples. Writes use one sample.
+The proxy delays **server replies**, not TCP chunks. `roundTrips` is the count of `ReadyForQuery` replies plus authentication requests. Before = main at `52b8d0b`; after = one simple-protocol session read, relation joins and streamed Pulse shell.
 
-## 0 ms added RTT
-
-| Journey | Status | Wall | Round trips | Data | Tx | Set | Conn | Startup/Auth | Prisma q | Trace rounds | Redis | Bytes |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| welcome | 200 | 29.8 ms | **0** | 0 | 0 | 0 | 0 | 0/0 | 0 | 0 | 0 | 41068 |
-| login | 200 | 22.4 ms | **0** | 0 | 0 | 0 | 0 | 0/0 | 0 | 0 | 0 | 24188 |
-| Pulse feed, first page | 200 | 54.4 ms | **38** | 16 | 2 | 0 | 0 | 0/0 | 10 | 3 | 0 | 7989 |
-| Post detail | 200 | 66.1 ms | **37** | 12 | 2 | 0 | 0 | 0/0 | 0 | 0 | 0 | 60115 |
-| Create post | 201 | 50.9 ms | **16** | 4 | 2 | 0 | 0 | 0/0 | 0 | 0 | 0 | 50 |
-| Communities hub | 200 | 54.3 ms | **42** | 14 | 2 | 0 | 0 | 0/0 | 22 | 4 | 0 | 13515 |
-| Community page | 200 | 95.4 ms | **82** | 25 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 119891 |
-| Events hub | 200 | 43.4 ms | **29** | 7 | 2 | 0 | 0 | 0/0 | 12 | 3 | 0 | 9337 |
-| Event detail | 200 | 73.2 ms | **55** | 11 | 6 | 0 | 0 | 0/0 | 0 | 0 | 0 | 84300 |
-| RSVP | 200 | 47.1 ms | **26** | 6 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 113 |
-| Profile | 200 | 125.3 ms | **70** | 17 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 637539 |
-
-## 60 ms added RTT
-
-| Journey | Status | Wall | Round trips | Data | Tx | Set | Conn | Startup/Auth | Prisma q | Trace rounds | Redis | Bytes |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| welcome | 200 | 36.3 ms | **0** | 0 | 0 | 0 | 0 | 0/0 | 0 | 0 | 0 | 41068 |
-| login | 200 | 29.7 ms | **0** | 0 | 0 | 0 | 0 | 0/0 | 0 | 0 | 0 | 24188 |
-| Pulse feed, first page | 200 | 1776.7 ms | **40** | 18 | 2 | 0 | 0 | 0/0 | 10 | 3 | 0 | 7718 |
-| Post detail | 200 | 1670.5 ms | **39** | 14 | 2 | 0 | 0 | 0/0 | 0 | 0 | 0 | 60115 |
-| Create post | 201 | 914.1 ms | **17** | 5 | 2 | 0 | 0 | 0/0 | 0 | 0 | 0 | 50 |
-| Communities hub | 200 | 1157.6 ms | **44** | 16 | 2 | 0 | 0 | 0/0 | 22 | 4 | 0 | 13515 |
-| Community page | 200 | 2360.9 ms | **85** | 28 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 119891 |
-| Events hub | 200 | 1023.4 ms | **29** | 7 | 2 | 0 | 0 | 0/0 | 12 | 3 | 0 | 9337 |
-| Event detail | 200 | 1474.2 ms | **55** | 11 | 6 | 0 | 0 | 0/0 | 0 | 0 | 0 | 84300 |
-| RSVP | 200 | 1400.6 ms | **27** | 7 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 113 |
-| Profile | 200 | 2145.3 ms | **69** | 16 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 634152 |
-
-## 120 ms added RTT
-
-| Journey | Status | Wall | Round trips | Data | Tx | Set | Conn | Startup/Auth | Prisma q | Trace rounds | Redis | Bytes |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| welcome | 200 | 32.1 ms | **0** | 0 | 0 | 0 | 0 | 0/0 | 0 | 0 | 0 | 41068 |
-| login | 200 | 20.9 ms | **0** | 0 | 0 | 0 | 0 | 0/0 | 0 | 0 | 0 | 24188 |
-| Pulse feed, first page | 200 | 3443.3 ms | **42** | 19 | 2 | 0 | 0 | 0/0 | 10 | 3 | 0 | 7718 |
-| Post detail | 200 | 2498.1 ms | **33** | 8 | 2 | 0 | 0 | 0/0 | 0 | 0 | 0 | 60115 |
-| Create post | 201 | 1626.4 ms | **16** | 4 | 2 | 0 | 0 | 0/0 | 0 | 0 | 0 | 50 |
-| Communities hub | 200 | 2358.1 ms | **47** | 19 | 2 | 0 | 0 | 0/0 | 22 | 5 | 0 | 13515 |
-| Community page | 200 | 4741.9 ms | **87** | 28 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 119891 |
-| Events hub | 200 | 2002.1 ms | **28** | 6 | 2 | 0 | 0 | 0/0 | 12 | 3 | 0 | 9337 |
-| Event detail | 200 | 2624.9 ms | **56** | 12 | 6 | 0 | 0 | 0/0 | 0 | 0 | 0 | 84299 |
-| RSVP | 200 | 2490.0 ms | **25** | 5 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 113 |
-| Profile | 200 | 3076.2 ms | **60** | 7 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 631535 |
-
-## 200 ms added RTT
-
-| Journey | Status | Wall | Round trips | Data | Tx | Set | Conn | Startup/Auth | Prisma q | Trace rounds | Redis | Bytes |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| welcome | 200 | 24.9 ms | **0** | 0 | 0 | 0 | 0 | 0/0 | 0 | 0 | 0 | 41068 |
-| login | 200 | 22.8 ms | **0** | 0 | 0 | 0 | 0 | 0/0 | 0 | 0 | 0 | 24188 |
-| Pulse feed, first page | 200 | 1647.0 ms | **20** | 8 | 2 | 0 | 0 | 0/0 | 10 | 3 | 0 | 7718 |
-| Post detail | 200 | 2286.9 ms | **24** | 9 | 2 | 0 | 0 | 0/0 | 0 | 0 | 0 | 60115 |
-| Create post | 201 | 1839.7 ms | **12** | 4 | 2 | 0 | 0 | 0/0 | 0 | 0 | 0 | 50 |
-| Communities hub | 200 | 2247.7 ms | **39** | 15 | 2 | 0 | 0 | 0/0 | 22 | 4 | 0 | 13515 |
-| Community page | 200 | 3884.7 ms | **60** | 20 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 119891 |
-| Events hub | 200 | 1435.5 ms | **19** | 5 | 2 | 0 | 0 | 0/0 | 12 | 3 | 0 | 9337 |
-| Event detail | 200 | 2463.7 ms | **41** | 10 | 6 | 0 | 0 | 0/0 | 0 | 0 | 0 | 84299 |
-| RSVP | 200 | 2451.3 ms | **17** | 4 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 113 |
-| Profile | 200 | 2131.0 ms | **39** | 7 | 4 | 0 | 0 | 0/0 | 0 | 0 | 0 | 629046 |
-
-
-## Harness validation
-
-`npm run perf:wire:validate` runs a warm `SELECT 1` through the proxy at 60 ms.
-It reports **one** `ReadyForQuery` reply and one latency, which is the smallest
-possible true round trip. The proxy charges a reply, not a packet: a single
-query split across Parse/Bind/Execute packets is still one wait. The old
-harness delayed every TCP chunk, which is why it multiplied a 15-query request
-into roughly 60 charges.
+| Journey | Before RT @0/60/120/200 | After RT @0/60/120/200 | Before wall @0/60/120/200 | After wall @0/60/120/200 |
+| --- | --- | --- | --- | --- |
+| Pulse feed, first page | 38 / 40 / 42 / 20 | 20 / 20 / 19 / 19 | 54.39063699999997 / 1776.7414239999998 / 3443.2695849999873 / 1646.9854019999912 ms | 40.514708000000155 / 557.7869370000008 / 886.6763470000005 / 1647.358131999994 ms |
+| Communities hub | 42 / 44 / 47 / 39 | 36 / 37 / 40 / 40 | 54.329947000000175 / 1157.5960209999976 / 2358.1207300000096 / 2247.6514559999923 ms | 45.201616999999715 / 656.3961410000011 / 1503.0731799999994 / 2278.959774000017 ms |
+| Events hub | 29 / 29 / 28 / 19 | 19 / 20 / 18 / 18 | 43.398817000000236 / 1023.4429490000039 / 2002.1288810000115 / 1435.533854999987 ms | 36.826797000000624 / 471.2335920000005 / 880.7645279999997 / 1438.3204039999982 ms |
+| Post detail | 37 / 39 / 33 / 24 | 21 / 21 / 21 / 22 | 66.11837600000035 / 1670.482680000001 / 2498.1380809999973 / 2286.8800540000084 ms | 50.991116999999576 / 625.9495129999996 / 1145.1931919999988 / 2096.1711649999925 ms |
+| Community page | 82 / 85 / 87 / 60 | 54 / 57 / 55 / 58 | 95.3863539999993 / 2360.8688790000015 / 4741.89203800002 / 3884.701648999995 ms | 66.55059600000004 / 1066.6722670000017 / 2255.086255999995 / 3701.887418999977 ms |
+| Profile | 70 / 69 / 60 / 39 | 39 / 39 / 38 / 40 | 125.3117029999994 / 2145.2535320000025 / 3076.2358959999983 / 2131.0060829999857 ms | 126.89184299999943 / 680.7536689999979 / 1309.146961999999 / 2297.0118030000012 ms |
 
 ## Hypothesis results
 
 | # | Hypothesis | Verdict | Evidence |
 | --- | --- | --- | --- |
-| H1 | `tenantDb` wraps every query in BEGIN/SET/COMMIT | **False** | Feed had 10 Prisma queries and only 2 transaction statements at every latency; no SET/set_config at all. |
-| H2 | New connection/auth per request | **False** | After warm-up, connections/startups/auth were 0 for every journey. The pool is reused. |
-| H3 | Nested relation loading issues extra queries | **True** | Feed made 10 Prisma queries for one page, communities 22, profile 17+. `relationLoadStrategy: "join"` is the next fix. |
-| H4 | Extended protocol adds wire round trips per query | **True** | Feed: 10 Prisma queries cost 39-40 replies at 60 ms. Raw `SELECT 1` costs 1 reply, while model queries cost about 3-4. |
-| H5 | Redis or limiter on reads | **False** | Redis commands were 0 on every read journey. |
-| H6 | Sequential layout/auth work and repeated viewer scope | **True** | Auth alone took 5 replies; layout loads session, viewer, trending, official and page data in sequence. |
-| H7 | No streaming; TTFB waits for all widgets | **True** | `/pulse` wall time tracks the slowest feed/event/banner read, not the shell. |
-| H8 | Audit/counter writes on response path | **Partial** | Writes and detail reads show 4-6 transaction statements, but reads carry no audit write. Follow-up is after-response writes where durability allows. |
+| H1 | `tenantDb` wraps each query in BEGIN/SET/COMMIT | **False** | Feed showed 2 transaction statements for 9-10 queries, and 0 SET/set_config. |
+| H2 | New connection/TLS/auth per request | **False** | Warm journeys showed 0 new connections, startups and auth requests. |
+| H3 | Nested relation loads issue extra queries | **True** | A feed page made 9-10 Prisma queries before the fix; profile made 16+. |
+| H4 | Extended protocol adds a wire wait per model query | **True** | 10 Prisma queries cost 39-40 replies; warm `SELECT 1` costs exactly 1. |
+| H5 | Redis or limiter on reads | **False** | Redis commands were 0 for every read journey. |
+| H6 | Sequential auth/layout and repeated viewer scope | **True** | Session+roles+university+department was 5 replies; layout loads viewer, trending and official before the page. |
+| H7 | No streaming; TTFB waits for all widgets | **True** | Pulse TTFB tracked the feed/event/banner work. The page now streams a shell with Suspense. |
+| H8 | Audit/counter writes on response path | **Partial** | Detail/write journeys show 4-6 transaction statements; ordinary reads show none. |
 
-The wire unit is the fix target. Ten Prisma calls are not ten waits: they are
-39. A loader that uses one simple-protocol statement per dependency is the only
-way to reach the 8-round-trip budget without changing visibility.
+## Harness validation
+
+`npm run perf:wire:validate` runs a warm `SELECT 1` through the proxy at 60 ms and asserts **exactly one** reply round trip. The old proxy delayed every chunk, so one query split into Parse/Bind/Execute packets paid several latencies; the new proxy charges one reply.
+
+## Remaining gap
+
+The ≤8 round-trip target is not met on the full page journeys. Feed/events are at 18-21 replies and still meet the 0.7 s / 2 s TTFB targets because each reply is cheap; Communities remains at ~40 replies and misses both TTFB targets. The remaining cost is Prisma model queries, each of which still pays an extended-protocol handshake. Collapsing them needs raw single-statement loaders, which was not completed in this pass.
