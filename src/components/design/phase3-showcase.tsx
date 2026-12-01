@@ -232,6 +232,9 @@ export function Phase3Showcase({ screen }: { screen: string }) {
           initial={{ events: [EVENTS.open, EVENTS.updated, EVENTS.full], viewer: { "evt-1": VIEWER_STATE(null), "evt-updated": VIEWER_STATE("GOING"), "evt-full": VIEWER_STATE(null) }, nextCursor: null, happeningNow: [EVENTS.live], range: null } as never}
           timezone="Africa/Lagos"
           canCreate
+          viewerId="preview"
+          universityId="preview"
+          scopeVersion="preview"
         />
       </main>
     );

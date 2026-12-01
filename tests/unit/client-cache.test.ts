@@ -10,6 +10,8 @@ describe("account-scoped client cache", () => {
     expect(a).not.toBe(clientCacheKey("user-a", "uni-1", "feed", "level"));
     expect(a).not.toBe(clientCacheKey("user-a", "uni-1", "events", "all"));
     expect(a).toContain(`v${CLIENT_CACHE_SCHEMA}:user-a:uni-1`);
+    expect(a).not.toBe(clientCacheKey("user-a", "uni-1", "feed", "all", "scope-2"));
+    expect(clientCacheKey("user-a", "uni-1", "feed", "all", "scope-2")).toContain(":scope-2");
   });
 
   it("expires after the freshness window", () => {

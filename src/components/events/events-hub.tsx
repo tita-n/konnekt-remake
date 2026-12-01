@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/display";
 import { SegmentedControl } from "@/components/ui/navigation";
 import { EventCard } from "./event-card";
 import { apiGet } from "@/lib/posts/client";
+import { clientCacheFresh, readClientCache, syncViewerScope, writeClientCache } from "@/lib/offline/store";
 import { cn } from "@/lib/utils";
 import { eventDateKey, eventDateParts } from "@/lib/domain/event-display";
 import { EVENT_CATEGORIES, type EventCategory } from "@/lib/domain/events";
@@ -137,12 +138,18 @@ function CalendarGrid({
 
 export function EventsHub({
   initial,
+  scopeVersion,
   timezone,
   canCreate,
+  viewerId,
+  universityId,
 }: {
   initial: EventListResult;
+  scopeVersion: string;
   timezone: string;
   canCreate: boolean;
+  viewerId: string;
+  universityId: string;
 }) {
   const [tab, setTab] = useState<Tab>("for-you");
   const [category, setCategory] = useState<EventCategory | null>(null);
@@ -155,6 +162,13 @@ export function EventsHub({
 
   const load = useCallback(
     async (nextTab: Tab, nextCategory: EventCategory | null, nextMonth: { year: number; month: number }) => {
+      const variant = `${nextTab}:${nextCategory ?? "all"}:${nextMonth.year}-${nextMonth.month}`;
+      const cached = await readClientCache<EventListResult>(viewerId, universityId, "events", variant, scopeVersion);
+      if (cached && clientCacheFresh(cached)) {
+        setFeed(cached.data);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
       try {
@@ -166,22 +180,28 @@ export function EventsHub({
         }
         const { data } = await apiGet<EventListResult>(`/api/events?${params.toString()}`);
         setFeed(data);
+        await writeClientCache(viewerId, universityId, "events", variant, data, scopeVersion);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Couldn't load events.");
       } finally {
         setLoading(false);
       }
     },
-    [],
+    [viewerId, universityId, scopeVersion],
   );
+
+  useEffect(() => {
+    void syncViewerScope(viewerId, universityId, scopeVersion);
+  }, [viewerId, universityId, scopeVersion]);
 
   useEffect(() => {
     if (tab === "for-you" && !category) {
       setFeed(initial);
+      void writeClientCache(viewerId, universityId, "events", `for-you:all:${month.year}-${month.month}`, initial, scopeVersion);
       return;
     }
     void load(tab, category, month);
-  }, [tab, category, month, load, initial]);
+  }, [tab, category, month, load, initial, viewerId, universityId, scopeVersion]);
 
   const groups = useMemo(() => groupForYou(feed.events, timezone), [feed.events, timezone]);
   const dayEvents = useMemo(() => {
