@@ -485,6 +485,7 @@ export async function getFeed(
     where,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: pageSize + 1,
+    relationLoadStrategy: "join",
     select: postSelect,
   });
 
@@ -550,7 +551,11 @@ export async function getPostDetail(
 ): Promise<PostDetailPayload | null> {
   const db = tenantDb(viewer.universityId);
   const relationships = await loadRelationships(db, viewer.userId);
-  const row = await db.post.findFirst({ where: { id: postId }, select: postSelect });
+  const row = await db.post.findFirst({
+    where: { id: postId },
+    relationLoadStrategy: "join",
+    select: postSelect,
+  });
   if (!row) return null;
   if (row.status === "DELETED") return null;
   const access = row.communityId

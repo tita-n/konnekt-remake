@@ -315,6 +315,7 @@ export async function listDiscoverCommunities(
     where,
     orderBy: [{ lastActivityAt: "desc" }, { id: "desc" }],
     take: COMMUNITY_PAGE_SIZE + 1,
+    relationLoadStrategy: "join",
     select: communityCardSelect,
   });
   const hasMore = rows.length > COMMUNITY_PAGE_SIZE;
@@ -356,6 +357,7 @@ async function communityRowsByIds(
   const db = tenantDb(viewer.universityId);
   const rows = await db.community.findMany({
     where: { id: { in: ids }, status: "ACTIVE", privacy: { in: ["PUBLIC", "REQUEST"] } },
+    relationLoadStrategy: "join",
     select: communityCardSelect,
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
