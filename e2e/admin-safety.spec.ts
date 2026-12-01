@@ -69,7 +69,7 @@ test.describe("suspended account surface", () => {
       await expect(page.getByLabel("Appeal this decision")).toBeVisible();
       await page.getByLabel("Appeal this decision").fill("This is a full test appeal with enough context for review.");
       await page.getByRole("button", { name: "Send appeal" }).click();
-      await expect(page.getByRole("status")).toContainText("Appeal sent");
+      await expect(page.getByRole("status").filter({ hasText: "Appeal sent" })).toBeVisible();
 
       await page.getByRole("button", { name: "Log out" }).click();
       await expect(page).toHaveURL(/\/login/);
