@@ -160,9 +160,9 @@ directions under review; **Direction A** is the one applied here.
   not a statistic: never invent "9 out of 10 students" or a testimonial.
   `Stepper` takes `compact` for these flows and is **off by default** so the
   gallery and the screen previews keep the geometry CI audited. In compact mode
-  labels come back at `md`, not `sm`, because the auth column stays 448px wide
-  until the layout changes at `md`; the dot's 44px hit box wraps an unchanged
-  24px paint.
+  labels come back at `md`, not `sm`: the auth column is `max-w-md` at every
+  width, so `sm` would crowd three labels and their connectors into 448px next
+  to the wider dot boxes. The dot's 44px hit box wraps an unchanged 24px paint.
 - **Vouching is gated on the flag, not on the design.** The vouch card renders
   only when `university.vouchingEnabled`, and the vouch page handles
   "enabled, but nobody listed" as its own state. Any capability that depends on
@@ -170,6 +170,12 @@ directions under review; **Direction A** is the one applied here.
 - **A raised card is a choice, not a default.** `AuthShell card` is on where the
   form is bare (account, code entry, log in, reset) and off where the step
   already brings panels (method choice, email, ID, vouch). One card per screen.
+
+A route may opt into `"evidence": true` to get one CI screenshot at 390px in
+both themes even when the run finds nothing. Without it a zero-defect run
+publishes one arbitrary overview per group, so the screens a reviewer came for
+are never published at all — and a claim about a screen nobody has looked at is
+not evidence.
 
 `design/audit-routes.json` carries the auth screens and the state screens. A
 session-gated entry names the role whose account actually sees that state — the

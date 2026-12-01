@@ -103,12 +103,12 @@ export function SegmentedControl<T extends string>({
  * default**, so the design gallery and the screen previews keep the geometry PR 1
  * audited. It does two things:
  *
- * - labels appear from `md`, not `sm`. The signup column is capped at 448px and
- *   `sm` starts at 640px, so at 640–767px the old breakpoint showed three labels
- *   inside a column that is still 448px wide: they and their connectors
- *   overflowed it and the audit reported a real horizontal overflow at 640.
- *   `md` is the width at which the column actually grows, because the auth
- *   layout switches to two panes there.
+ * - labels appear from `md`, not `sm`. The auth column is `max-w-md` — 448px —
+ *   at every viewport width, so an `sm` breakpoint drops three labels and their
+ *   connectors into the same narrow row a phone gets, now beside wider dot
+ *   boxes. `md` is where the labels stop competing for those pixels. Nothing
+ *   is hidden from a reader who asks: the sr-only line below already says
+ *   "Step n of m: name" at every width.
  * - the dot gets a 44px box around its unchanged 24px paint. The audit measures
  *   the box, so shrinking the indicator was never an option; the painted circle
  *   stays at the size the style map asks for.

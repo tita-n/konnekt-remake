@@ -38,14 +38,14 @@
       "id": "public",
       "label": "Public and auth",
       "routes": [
-        { "id": "welcome", "path": "/", "role": "anonymous", "state": "welcome" },
+        { "id": "welcome", "path": "/", "role": "anonymous", "state": "welcome", "evidence": true },
         { "id": "find-university", "path": "/signup", "role": "anonymous", "state": "find university" },
-        { "id": "signup-methods", "path": "/signup/nova-university", "role": "anonymous", "state": "verification methods" },
+        { "id": "signup-methods", "path": "/signup/nova-university", "role": "anonymous", "state": "verification methods", "evidence": true },
         { "id": "signup-email", "path": "/signup/nova-university/email", "role": "anonymous", "state": "student email" },
-        { "id": "signup-id", "path": "/signup/nova-university/id", "role": "anonymous", "state": "ID card" },
+        { "id": "signup-id", "path": "/signup/nova-university/id", "role": "anonymous", "state": "ID card", "evidence": true },
         { "id": "signup-vouch", "path": "/signup/nova-university/vouch", "role": "anonymous", "state": "vouch" },
-        { "id": "login", "path": "/login", "role": "anonymous", "state": "login" },
-        { "id": "forgot-password", "path": "/forgot-password", "role": "anonymous", "state": "forgot password" },
+        { "id": "login", "path": "/login", "role": "anonymous", "state": "login", "evidence": true },
+        { "id": "forgot-password", "path": "/forgot-password", "role": "anonymous", "state": "forgot password", "evidence": true },
         { "id": "reset-password", "path": "/reset-password?token=demo-invalid", "role": "anonymous", "state": "invalid reset token" },
         { "id": "legal-terms", "path": "/legal/terms", "role": "anonymous", "state": "terms" },
         { "id": "legal-privacy", "path": "/legal/privacy", "role": "anonymous", "state": "privacy" },
@@ -182,11 +182,11 @@
       "label": "System states",
       "routes": [
         { "id": "offline", "path": "/offline", "role": "anonymous", "state": "offline" },
-        { "id": "onboarding", "path": "/onboarding", "role": "student-pending", "state": "finish profile wizard" },
-        { "id": "status", "path": "/status", "role": "student-pending", "state": "awaiting review" },
+        { "id": "onboarding", "path": "/onboarding", "role": "student-pending", "state": "finish profile wizard", "evidence": true },
+        { "id": "status", "path": "/status", "role": "student-pending", "state": "awaiting review", "evidence": true },
         { "id": "status-resubmit", "path": "/status/resubmit", "role": "student-rejected", "state": "resubmit" },
-        { "id": "suspended", "path": "/suspended", "role": "student-suspended", "state": "suspended" },
-        { "id": "account-deleted", "path": "/account/deleted", "role": "deleted", "state": "deleted" },
+        { "id": "suspended", "path": "/suspended", "role": "student-suspended", "state": "suspended", "evidence": true },
+        { "id": "account-deleted", "path": "/account/deleted", "role": "deleted", "state": "deleted", "evidence": true },
         { "id": "not-found", "path": "/events/not-a-real-event", "role": "student", "state": "not found", "expectedStatus": 404 }
       ]
     }
