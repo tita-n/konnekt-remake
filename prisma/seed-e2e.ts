@@ -145,7 +145,7 @@ async function main() {
     email: string;
     username: string;
     fullName: string;
-    status: "VERIFIED" | "PENDING";
+    status: "VERIFIED" | "PENDING" | "SUSPENDED";
     departmentKey: string;
     level: number;
     matric?: string;
@@ -286,6 +286,15 @@ async function main() {
     departmentKey: "law",
     level: 300,
     matric: "LAW/2023/0190",
+  });
+  await account({
+    email: "suspended@nova.edu.ng",
+    username: "suspended_nova",
+    fullName: "Kelechi Okafor",
+    status: "SUSPENDED",
+    departmentKey: "mech",
+    level: 300,
+    matric: "MEC/2023/5521",
   });
   const pending = await account({
     email: "pending@nova.edu.ng",
