@@ -110,12 +110,12 @@ function journeysFor(ids) {
     { name: "login", method: "GET", path: "/login", anon: true, samples: 5 },
     { name: "Pulse feed, first page", method: "GET", path: "/api/feed?filter=all", samples: 5 },
     { name: "Pulse feed, next page", method: "GET", path: "/api/feed?filter=all&cursor=__CURSOR__", samples: 5 },
-    { name: "Post detail", method: "GET", path: `/api/posts/${ids.postId}`, samples: 5, optional: !ids.postId },
+    { name: "Post detail", method: "GET", path: `/p/${ids.postId}`, samples: 5, optional: !ids.postId },
     { name: "Create post", method: "POST", path: "/api/posts", samples: 1, write: true, body: () => ({ type: "POST", body: `Wire ledger ${Date.now()}`, audienceId: `university:${ids.universityId}` }) },
     { name: "Communities hub", method: "GET", path: "/api/communities", samples: 5 },
     { name: "Community page", method: "GET", path: `/c/${ids.communitySlug}`, samples: 5, optional: !ids.communitySlug },
     { name: "Events hub", method: "GET", path: "/api/events?tab=for-you", samples: 5 },
-    { name: "Event detail", method: "GET", path: `/api/events/${ids.eventId}`, samples: 5, optional: !ids.eventId },
+    { name: "Event detail", method: "GET", path: `/events/${ids.eventId}`, samples: 5, optional: !ids.eventId },
     { name: "RSVP", method: "POST", path: `/api/events/${ids.eventId}/rsvp`, samples: 1, write: true, body: () => ({ status: "GOING" }), optional: !ids.eventId },
     { name: "Profile", method: "GET", path: `/profile/${ids.username}`, samples: 5 },
   ];
@@ -136,7 +136,11 @@ async function main() {
   const [post, community, event] = await Promise.all([
     db.post.findFirst({ where: { universityId: student.universityId, status: "ACTIVE", communityId: null }, select: { id: true }, orderBy: { createdAt: "desc" } }),
     db.community.findFirst({ where: { universityId: student.universityId, status: "ACTIVE" }, select: { slug: true } }),
-    db.event.findFirst({ where: { universityId: student.universityId, status: "SCHEDULED" }, select: { id: true }, orderBy: { startsAt: "asc" } }),
+    db.event.findFirst({
+      where: { universityId: student.universityId, status: "SCHEDULED", startsAt: { gt: new Date() } },
+      select: { id: true },
+      orderBy: { startsAt: "asc" },
+    }),
   ]);
 
   const token = randomBytes(32).toString("base64url");
@@ -245,6 +249,8 @@ async function main() {
           startups: median(rows.map((row) => row.startups)),
           authRequests: median(rows.map((row) => row.authRequests)),
           roundTrips: median(rows.map((row) => row.roundTrips)),
+          backendMessages: median(rows.map((row) => row.backendMessages)),
+          frontendMessages: median(rows.map((row) => row.frontendMessages)),
           transactions: median(rows.map((row) => row.transactionStatements)),
           begin: median(rows.map((row) => row.begin)),
           commit: median(rows.map((row) => row.commit)),
