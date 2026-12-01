@@ -38,6 +38,8 @@ export async function requireStudent(nextPath?: string): Promise<SessionUser> {
 /** University console: admin or reviewer, scoped to their own university. */
 export async function requireUniversityRole(allowed: readonly Role[]): Promise<SessionUser> {
   const user = await requireSessionUser("/admin");
+  if (user.status === "SUSPENDED") redirect("/suspended");
+  if (user.status === "DELETED_PENDING") redirect("/account/deleted");
   const granted = user.roles.some(
     (assignment) => assignment.universityId === user.universityId && allowed.includes(assignment.role as Role),
   );
