@@ -64,6 +64,7 @@ async function PulseContent({ user }: { user: Awaited<ReturnType<typeof requireS
       />
       <PulseFeed
         viewerId={viewer.userId}
+        universityId={viewer.universityId}
         initialFeed={feed}
         initialTrending={trending}
         filters={filters}
