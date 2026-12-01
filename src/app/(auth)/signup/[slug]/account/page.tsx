@@ -41,7 +41,7 @@ export default async function CreateAccountPage({ params }: { params: Promise<{ 
             : "One account per student. Your email is only used for security and updates."
         }
         backHref={`/signup/${slug}`}
-        backLabel={university.name}
+        backLabel={`Change ${university.shortName}`}
       >
         <AccountForm
           slug={slug}

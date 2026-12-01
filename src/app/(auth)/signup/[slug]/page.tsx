@@ -88,7 +88,6 @@ export default async function ChooseVerificationPage({ params }: { params: Promi
             <Link href={`/signup/${university.slug}/id`} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
               Use your ID card instead
             </Link>
-            .
           </p>
         ) : null}
 

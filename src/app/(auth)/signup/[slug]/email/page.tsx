@@ -25,7 +25,7 @@ export default async function StudentEmailPage({ params }: { params: Promise<{ s
         estimate="About a minute, plus the code that lands in your inbox"
         description="This is the fastest way to prove you're a student: the code goes only to your university's own email domain. No document review, no waiting."
         backHref={`/signup/${slug}`}
-        backLabel={university.name}
+        backLabel={`Change ${university.shortName}`}
       >
         <StudentEmailForm slug={slug} shortName={university.shortName} domains={university.studentEmailDomains} />
       </AuthShell>

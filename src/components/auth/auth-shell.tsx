@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, Clock } from "lucide-react";
 import { AuthBrand, type AuthUniversity } from "@/components/auth/auth-brand";
+import { cn } from "@/lib/utils";
 
 export function AuthShell({
   title,
@@ -28,16 +29,25 @@ export function AuthShell({
 }) {
   return (
     <div className="animate-fade-up">
-      {/* The brand row carries the campus identity for every step after the
-          selection, so no page needs its own university card. When the record
-          has a distinct short name the full name goes under it — that is also
-          the only place a screen-reader hears the university in full. */}
+      {/* A puts the brand and the time estimate on one row above everything
+          else, so the campus identity never shares a line with the back link —
+          both are inline-level, and on a phone they used to collide. When the
+          record has a distinct short name the full name goes under it, so the
+          mark is never the only place a campus is named. The estimate wraps
+          below the brand instead of being hidden on small screens: it is the
+          line that tells a reader whether they can finish this now. */}
       {university ? (
-        <AuthBrand
-          university={university}
-          subtitle={university.shortName === university.name ? undefined : university.name}
-          className="mb-4"
-        />
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <AuthBrand
+            university={university}
+            subtitle={university.shortName === university.name ? undefined : university.name}
+          />
+          {estimate ? <Estimate text={estimate} /> : null}
+        </div>
+      ) : estimate ? (
+        <div className="mb-1.5">
+          <Estimate text={estimate} wide />
+        </div>
       ) : null}
       {backHref ? (
         <Link
@@ -48,17 +58,7 @@ export function AuthShell({
           {backLabel}
         </Link>
       ) : null}
-      {eyebrow || estimate ? (
-        <div className="mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          {eyebrow ? <p className="text-tiny font-bold uppercase tracking-[0.12em] text-accent-ink">{eyebrow}</p> : null}
-          {estimate ? (
-            <p className="inline-flex items-center gap-1 text-tiny font-medium text-fg-muted">
-              <Clock aria-hidden="true" className="size-3.5 shrink-0" />
-              {estimate}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      {eyebrow ? <p className="mb-1.5 text-tiny font-bold uppercase tracking-[0.12em] text-accent-ink">{eyebrow}</p> : null}
       <h1 className="text-h1 text-fg">{title}</h1>
       {/* A's promise panel: the reassurance sits in the tint, once, instead of
           being repeated under every card. `--accent-soft-fg` is the pair the
@@ -72,6 +72,22 @@ export function AuthShell({
         <div className="mt-6">{children}</div>
       )}
     </div>
+  );
+}
+
+function Estimate({ text, wide = false }: { text: string; wide?: boolean }) {
+  return (
+    <p
+      className={cn(
+        "inline-flex items-center gap-1 text-tiny font-medium text-fg-muted",
+        // On the row beside the brand the text may wrap; on its own it should not
+        // leave the icon stranded on a line of its own.
+        wide ? "max-w-full" : "max-w-full md:max-w-none",
+      )}
+    >
+      <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+      {text}
+    </p>
   );
 }
 
