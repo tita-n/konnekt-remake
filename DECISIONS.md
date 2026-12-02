@@ -562,3 +562,68 @@ Relation loading on feed, event and community pages uses
 `relationLoadStrategy: "join"` (Prisma `relationJoins` preview). It reduced query
 counts but not every extended-protocol wait, so it is not claimed as the whole
 fix. The remaining gap is recorded in `docs/PERFORMANCE-LEDGER.md`.
+
+## Campus login and review-time hints (December 2026)
+
+### `/login?campus=<slug>` brands the form; the last campus is a slug-only cookie
+
+The login page reads a validated slug from the query first, then from the
+first-party `konnekt_last_campus` cookie (one year, Secure in production,
+SameSite=Lax, not HttpOnly so the picker can set it before sign-in). It renders
+only fields already public in the university directory and a status line.
+Unknown or invalid slugs render the neutral login. A successful login writes the
+cookie from the server.
+
+### Review-time hints need ten recent decisions
+
+The public directory exposes `reviewTimeHint` only when a university has at
+least ten approved/rejected verification decisions in the last 30 days. The hint
+is a coarse median bucket (hours/day/2–3 days), never a per-request estimate.
+`PublicUniversity.status` is exposed so signup and login can explain a campus
+that is on the waitlist or switched off without inventing another status source.
+## Tab cache scope (December 2026)
+
+### The cache key carries a viewer-scope token, not just the account id
+
+Memberships, blocks, mutes and roles can change while the account stays the
+same. The session read adds a cheap `scopeVersion` composed from the user row,
+community-membership count/latest update, block and mute counts, and role
+assignments. The Events and Communities caches include it in the key; a change
+purges the account's cached tab payloads and misses the old entries. A
+successful mutation clears every tab payload so blocks, leaves and removals
+show on the next read. The Next.js Router Cache is still not used.
+## Real-user monitoring (December 2026)
+
+### Aggregate histograms, never raw events
+
+Lab timings cannot see a phone's network, cold starts or Frankfurt distance. The
+browser sends a strict, template-only payload at most once a minute to a
+rate-limited endpoint. Events live in instance memory and are merged into fixed
+histograms at most once a minute, one row per route template, metric, hour,
+connection class and region. Storing raw events would create a PII surface and
+a much larger database for little analytical gain. Percentiles are therefore
+bucket estimates, which is enough to find a route regression.
+
+### Data saver is a hard skip
+
+A sampled session is not measured at all when `saveData` is set, when offline,
+or when the browser lacks `PerformanceObserver`/`sendBeacon`. The client never
+retries or queues a failed beacon.
+## Admin safety (December 2026)
+
+### Platform recovery is a workflow, not a console action
+
+A locked-out platform admin cannot approve their own recovery, and no web role
+may grant `PLATFORM_ADMIN`. Recovery is a `workflow_dispatch` job bound to the
+protected `staging` Environment with a required reviewer. It restores an
+existing account only, never creates or resets credentials, is idempotent and
+audits the reason. A web "recovery" endpoint would have to be either
+unauthenticated or self-authorising, both worse.
+
+### Platform account changes go through one service
+
+The platform people screen reuses the strict rank/scope decision and adds the
+database-backed last-platform-admin guard. Role changes revoke the target's
+sessions. Suspending a platform admin deliberately keeps their sessions so the
+platform console remains reachable; the shared app API rejects suspended
+sessions.

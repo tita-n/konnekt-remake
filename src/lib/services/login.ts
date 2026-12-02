@@ -15,6 +15,7 @@ export interface AuthenticatedUser {
   email: string;
   username: string;
   universityStatus: string;
+  universitySlug: string;
 }
 
 export type LoginFailure = "INVALID" | "LOCKED" | "UNIVERSITY_OFF";
@@ -41,7 +42,7 @@ export async function authenticate(
       email: true,
       username: true,
       passwordHash: true,
-      university: { select: { status: true } },
+      university: { select: { status: true, slug: true } },
     },
   });
 
@@ -67,6 +68,7 @@ export async function authenticate(
       email: user.email,
       username: user.username,
       universityStatus: user.university.status,
+      universitySlug: user.university.slug,
     },
   };
 }

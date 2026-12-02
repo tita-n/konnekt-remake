@@ -16,5 +16,13 @@ export default async function CommunitiesPage() {
     listMyCommunities(viewer),
     listDiscoverCommunities(viewer),
   ]);
-  return <CommunityHub mine={mine} discover={discover} />;
+  return (
+    <CommunityHub
+      mine={mine}
+      discover={discover}
+      viewerId={viewer.userId}
+      universityId={viewer.universityId}
+      scopeVersion={user.scopeVersion}
+    />
+  );
 }

@@ -1,12 +1,12 @@
 ---
 title: Privacy Policy
-version: 2026-01-01
-updated: 1 January 2026
+version: 2026-12-01
+updated: 1 December 2026
 ---
 
 # Privacy Policy
 
-**Version 2026-01-01.** Konnekt handles personal data under the **Nigeria Data Protection Act 2023 (NDPA)**. This policy explains what we collect, why, who can see it and how to exercise your rights.
+**Version 2026-12-01.** Konnekt handles personal data under the **Nigeria Data Protection Act 2023 (NDPA)**. This policy explains what we collect, why, who can see it and how to exercise your rights.
 
 ## 1. What we collect
 
@@ -18,6 +18,8 @@ updated: 1 January 2026
 
 We do not collect your phone number, precise location, contacts, or advertising identifiers. We do not use third-party advertising trackers.
 
+**Performance data.** In about one in four sessions we measure how fast pages and actions feel: TTFB, FCP, LCP, INP, CLS, tap-to-visible timings, a route *template* such as `/c/[slug]`, the connection class, the app build and whether the request was a cold start. The measurement is sent as aggregate histogram counts. We never store a user id, university name, IP address, session id, real URL, slug, query string or free text with it. It is skipped entirely in Data saver mode and while offline, and aggregate buckets are kept for 30 days.
+
 ## 2. Why we process it (lawful basis)
 
 | Purpose | Data | Basis |
@@ -26,6 +28,7 @@ We do not collect your phone number, precise location, contacts, or advertising 
 | Confirm you are a student of your university | Matric number, ID image, academic details | Legitimate interest and consent |
 | Show your profile to verified students at your university | Name, username, photo, bio, interests, department and level (as you allow) | Consent |
 | Keep the service safe | Session and audit records | Legitimate interest; legal obligation |
+| Measure and improve speed on real phones | Aggregated performance timings and connection class | Legitimate interest |
 
 ## 3. Who can see what
 

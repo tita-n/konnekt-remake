@@ -231,3 +231,39 @@ be completed by a bot; do one real-browser sign-up manually.
 5. Add the GitHub environment secrets listed above.
 6. Create one real staging account for the smoke login (optional but recommended).
 7. Merge a change to `main` and confirm CI triggers the Deploy workflow and the smoke job is green.
+
+## 13. Locked-out platform administrator recovery
+
+Recovery is a separate, manually approved workflow. It is intentionally not a
+web route: no signed-in user can grant the platform role, and a locked-out
+administrator cannot approve themselves.
+
+**One-time GitHub setup (required):**
+
+1. Repository **Settings → Environments → `staging` → Required reviewers**.
+2. Add at least one trusted reviewer and enable **Prevent self-review** if the
+   repository plan supports it.
+3. Keep the environment's deployment branches restricted to `main`.
+4. Confirm the `staging` environment has `DIRECT_URL` (the unpooled staging
+   Neon URL). Do not add production credentials to this environment.
+
+**Recovery:**
+
+1. Run **Admin recovery** (`workflow_dispatch`). Choose `environment=staging`,
+   enter the existing administrator's exact email, a reason, and the literal
+   confirmation `REINSTATE PLATFORM ADMIN`.
+2. A required reviewer approves the run.
+3. The job refuses any non-staging environment or production marker, restores
+   the `PLATFORM_ADMIN` role only if missing, restores a `SUSPENDED` account to
+   `VERIFIED` and clears its suspension end date, revokes any live sessions
+   when the role had to be recreated, and writes one
+   `platform.admin_recovered` audit row.
+4. It never creates an account, never resets a password, never prints the
+   database URL or a password/token, and is safe to rerun. If the account was
+   deleted, recovery fails and the administrator must use the normal signup
+   path.
+
+The workflow logs only whether recovery changed anything and whether the role
+was already present. The account must sign in again through `/login`; a
+forgotten password uses the normal reset flow.
+

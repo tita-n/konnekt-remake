@@ -5,7 +5,8 @@
     "anonymous": null,
     "student": "student@nova.edu.ng",
     "admin": "admin@nova.edu.ng",
-    "platform": "admin@konnekt.ng"
+    "platform": "admin@konnekt.ng",
+    "deleted": "deleted@nova.edu.ng"
   },
   "resolvers": {
     "studentUsername": { "kind": "user", "email": "student@nova.edu.ng", "field": "username" },
@@ -181,7 +182,7 @@
         { "id": "status", "path": "/status", "role": "anonymous", "state": "status" },
         { "id": "status-resubmit", "path": "/status/resubmit", "role": "anonymous", "state": "resubmit" },
         { "id": "suspended", "path": "/suspended", "role": "anonymous", "state": "suspended" },
-        { "id": "account-deleted", "path": "/account/deleted", "role": "anonymous", "state": "deleted" },
+        { "id": "account-deleted", "path": "/account/deleted", "role": "deleted", "state": "deleted" },
         { "id": "not-found", "path": "/events/not-a-real-event", "role": "student", "state": "not found", "expectedStatus": 404 }
       ]
     }

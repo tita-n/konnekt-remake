@@ -34,6 +34,8 @@ export interface SessionUser {
   deletedRequestedAt: Date | null;
   purgeAfter: Date | null;
   roles: Array<{ role: string; universityId: string | null }>;
+  /** Cheap viewer-scope token: memberships, blocks, mutes and roles. */
+  scopeVersion: string;
   /** Loaded with the session so the viewer does not re-query its own node. */
   department?: { id: string; path: string | null; type: string } | null;
   university: {
@@ -53,6 +55,11 @@ export interface SessionUser {
     policyVersion: string;
     timezone: string;
   };
+}
+
+/** Suspended and deleting accounts may read the suspended/deletion screen, not the app APIs. */
+export function sessionMayUseApp(user: Pick<SessionUser, "status">): boolean {
+  return user.status !== "SUSPENDED" && user.status !== "DELETED_PENDING";
 }
 
 export interface SessionRecord {
@@ -143,12 +150,12 @@ export async function revokeSession(userId: string, sessionId: string): Promise<
   return result.count === 1;
 }
 
-/** Resolve the current session, or null. Never throws for a stale cookie. */
-export async function getSession(): Promise<{ session: SessionRecord; user: SessionUser } | null> {
-  const store = await cookies();
-  const token = store.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
-
+/**
+ * Resolve a session token against the session and user tables only. Exported
+ * separately from the cookie reader so integration tests can prove revoked,
+ * expired, deleted and cross-tenant sessions fail without a browser.
+ */
+export async function loadSessionByToken(token: string): Promise<{ session: SessionRecord; user: SessionUser } | null> {
   // One simple-protocol statement. A Prisma model read with nested relations
   // made several extended-protocol waits; this returns the same shape in one
   // reply. JSON dates are converted back to Date below.
@@ -185,6 +192,12 @@ export async function getSession(): Promise<{ session: SessionRecord; user: Sess
         'deletedRequestedAt', u."deletedRequestedAt",
         'purgeAfter', u."purgeAfter",
         'roles', COALESCE((SELECT json_agg(json_build_object('role', r.role, 'universityId', r."universityId")) FROM "RoleAssignment" r WHERE r."userId" = u.id), '[]'::json),
+        'scopeVersion', concat_ws(':', u."updatedAt",
+          (SELECT count(*)::text || COALESCE(max(cm."updatedAt")::text, '') FROM "CommunityMember" cm WHERE cm."userId" = u.id),
+          (SELECT count(*)::text || COALESCE(max(b."createdAt")::text, '') FROM "Block" b WHERE b."userId" = u.id),
+          (SELECT count(*)::text || COALESCE(max(m."createdAt")::text, '') FROM "Mute" m WHERE m."userId" = u.id),
+          (SELECT count(*)::text || COALESCE(max(ra."createdAt")::text, '') FROM "RoleAssignment" ra WHERE ra."userId" = u.id)
+        ),
         'department', CASE WHEN d.id IS NULL THEN NULL ELSE json_build_object('id', d.id, 'path', d.path, 'type', d.type) END,
         'university', json_build_object(
           'id', un.id, 'name', un.name, 'shortName', un."shortName", 'slug', un.slug,
@@ -195,7 +208,7 @@ export async function getSession(): Promise<{ session: SessionRecord; user: Sess
         )
       ) AS user
     FROM "Session" s
-    JOIN "User" u ON u.id = s."userId"
+    JOIN "User" u ON u.id = s."userId" AND s."universityId" = u."universityId"
     JOIN "University" un ON un.id = u."universityId"
     LEFT JOIN "AcademicNode" d ON d.id = u."departmentNodeId"
     WHERE s."tokenHash" = ${sha256(token)} AND s."revokedAt" IS NULL AND s."expiresAt" > NOW()
@@ -223,6 +236,14 @@ export async function getSession(): Promise<{ session: SessionRecord; user: Sess
     .catch(() => undefined);
 
   return { session, user };
+}
+
+/** Resolve the current session, or null. Never throws for a stale cookie. */
+export async function getSession(): Promise<{ session: SessionRecord; user: SessionUser } | null> {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  return loadSessionByToken(token);
 }
 
 /**

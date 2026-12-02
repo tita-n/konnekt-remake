@@ -576,7 +576,7 @@ export function Composer({
               </p>
             ) : null}
           </div>
-          <Button size="sm" className="rounded-full px-5 font-semibold" onClick={() => void submit()} loading={submitting} loadingLabel="Posting…">
+          <Button size="sm" data-rum-tap="post" className="rounded-full px-5 font-semibold" onClick={() => void submit()} loading={submitting} loadingLabel="Posting…">
             Post
           </Button>
         </div>

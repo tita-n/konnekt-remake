@@ -125,8 +125,9 @@ export function clientCacheKey(
   universityId: string,
   resource: string,
   variant = "default",
+  scopeVersion = "",
 ): string {
-  return `v${CLIENT_CACHE_SCHEMA}:${userId}:${universityId}:${resource}:${variant}`;
+  return `v${CLIENT_CACHE_SCHEMA}:${userId}:${universityId}:${resource}:${variant}:${scopeVersion}`;
 }
 
 export async function readClientCache<T>(
@@ -134,8 +135,9 @@ export async function readClientCache<T>(
   universityId: string,
   resource: string,
   variant = "default",
+  scopeVersion = "",
 ): Promise<ClientCacheEntry<T> | null> {
-  const key = clientCacheKey(userId, universityId, resource, variant);
+  const key = clientCacheKey(userId, universityId, resource, variant, scopeVersion);
   const row = await withStore<ClientCacheEntry<T> | undefined>(CLIENT_CACHE_STORE, "readonly", (store) =>
     store.get(key),
   );
@@ -150,10 +152,11 @@ export async function writeClientCache<T>(
   resource: string,
   variant: string,
   data: T,
+  scopeVersion = "",
 ): Promise<void> {
   await withStore<IDBValidKey>(CLIENT_CACHE_STORE, "readwrite", (store) =>
     store.put({
-      key: clientCacheKey(userId, universityId, resource, variant),
+      key: clientCacheKey(userId, universityId, resource, variant, scopeVersion),
       userId,
       universityId,
       schemaVersion: CLIENT_CACHE_SCHEMA,
@@ -165,6 +168,48 @@ export async function writeClientCache<T>(
 
 export function clientCacheFresh(entry: ClientCacheEntry, maxAgeMs = 30_000): boolean {
   return Date.now() - new Date(entry.savedAt).getTime() <= maxAgeMs;
+}
+
+/** A successful mutation invalidates every tab payload; the next read refetches. */
+export async function purgeAllClientCache(): Promise<void> {
+  await withStore<undefined>(CLIENT_CACHE_STORE, "readwrite", (store) => store.clear());
+}
+
+/** Delete every cached tab payload for one account, leaving its outbox untouched. */
+export async function purgeClientCache(userId: string, universityId: string): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    const transaction = db.transaction(CLIENT_CACHE_STORE, "readwrite");
+    const request = transaction.objectStore(CLIENT_CACHE_STORE).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const row = cursor.value as ClientCacheEntry;
+      if (row.userId === userId && row.universityId === universityId) cursor.delete();
+      cursor.continue();
+    };
+    transaction.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    transaction.onerror = () => {
+      db.close();
+      resolve();
+    };
+  });
+}
+
+/** Purge when memberships, blocks, mutes or roles changed since the last visit. */
+export async function syncViewerScope(userId: string, universityId: string, scopeVersion: string): Promise<void> {
+  try {
+    const key = `konnekt_scope_${userId}`;
+    const previous = localStorage.getItem(key);
+    if (previous && previous !== scopeVersion) await purgeClientCache(userId, universityId);
+    localStorage.setItem(key, scopeVersion);
+  } catch {
+    // Private mode may refuse storage; the cache key still changes.
+  }
 }
 
 export async function cacheFeed(userId: string, filter: string, posts: PostView[]): Promise<void> {
