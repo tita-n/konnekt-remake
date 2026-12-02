@@ -563,6 +563,24 @@ Relation loading on feed, event and community pages uses
 counts but not every extended-protocol wait, so it is not claimed as the whole
 fix. The remaining gap is recorded in `docs/PERFORMANCE-LEDGER.md`.
 
+## Campus login and review-time hints (December 2026)
+
+### `/login?campus=<slug>` brands the form; the last campus is a slug-only cookie
+
+The login page reads a validated slug from the query first, then from the
+first-party `konnekt_last_campus` cookie (one year, Secure in production,
+SameSite=Lax, not HttpOnly so the picker can set it before sign-in). It renders
+only fields already public in the university directory and a status line.
+Unknown or invalid slugs render the neutral login. A successful login writes the
+cookie from the server.
+
+### Review-time hints need ten recent decisions
+
+The public directory exposes `reviewTimeHint` only when a university has at
+least ten approved/rejected verification decisions in the last 30 days. The hint
+is a coarse median bucket (hours/day/2–3 days), never a per-request estimate.
+`PublicUniversity.status` is exposed so signup and login can explain a campus
+that is on the waitlist or switched off without inventing another status source.
 ## Tab cache scope (December 2026)
 
 ### The cache key carries a viewer-scope token, not just the account id

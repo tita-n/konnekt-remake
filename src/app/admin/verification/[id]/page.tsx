@@ -137,7 +137,7 @@ export default async function VerificationDetailPage({ params }: { params: Promi
                 {detail.priorDecision.decisionReason
                   ? `: ${DECISION_REASON_LABELS[detail.priorDecision.decisionReason]}`
                   : ""}
-                .
+                {"."}
               </p>
             ) : null}
           </Card>

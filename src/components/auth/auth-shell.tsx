@@ -8,6 +8,7 @@ export function AuthShell({
   backHref,
   backLabel = "Back",
   eyebrow,
+  brand,
 }: {
   title: string;
   description?: React.ReactNode;
@@ -15,9 +16,28 @@ export function AuthShell({
   backHref?: string;
   backLabel?: string;
   eyebrow?: string;
+  brand?: { name: string; shortName: string; logoUrl: string | null; accentColor: string; status: string };
 }) {
   return (
     <div className="animate-fade-up">
+      {brand ? (
+        <div className="mb-5 flex items-center gap-3 rounded-card border border-border bg-surface px-3.5 py-3" style={{ borderColor: brand.accentColor }}>
+          {brand.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brand.logoUrl} alt="" width={40} height={40} className="size-10 rounded-[12px] object-cover" />
+          ) : (
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] text-small font-bold text-white" style={{ background: brand.accentColor }} aria-hidden="true">
+              {brand.shortName.slice(0, 2).toUpperCase()}
+            </span>
+          )}
+          <span className="min-w-0">
+            <span className="block truncate text-small font-semibold text-fg">{brand.name}</span>
+            <span className="block text-[0.75rem] text-fg-subtle">
+              {brand.status === "ACTIVE" ? "Campus login" : brand.status === "WAITLIST" ? "Verification is not open yet" : "This campus is switched off"}
+            </span>
+          </span>
+        </div>
+      ) : null}
       {backHref ? (
         <Link
           href={backHref}
