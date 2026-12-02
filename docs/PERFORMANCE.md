@@ -154,3 +154,77 @@ Measured with `npm run build` on 2026-11-25 after the Phase 3 pages landed:
 The QR renderer is route-local to the ticket screen. Shared JS and middleware are
 unchanged, so Pulse, auth, signup and the Phase 2 community routes keep their
 previous budgets. The extra page weight is entirely in the new event routes.
+
+## Wire-level follow-up (1 December 2026)
+
+The previous harness delayed every TCP chunk, inflating a query split into
+Parse/Bind/Execute packets into several latencies. `scripts/perf-wire-proxy.mjs`
+now delays **server replies** and counts `ReadyForQuery` messages. A warm
+`SELECT 1` is exactly one reply.
+
+Before the fix, a Pulse feed with 10 Prisma queries cost 39-40 replies. The
+tenant extension did not open per-query transactions (2 transaction statements
+total, no `SET`), and no new connections were opened after warm-up. The cost
+was extended-protocol waits and nested relation queries.
+
+Replacing the session read with one simple-protocol statement and streaming the
+Pulse shell produced these medians at +60 ms:
+
+| Journey | Before | After |
+| --- | ---: | ---: |
+| Pulse feed | 1777 ms / 40 replies | **558 ms / 20 replies** |
+| Events hub | 1023 ms / 29 | **471 ms / 20** |
+| Communities hub | 1158 ms / 44 | **656 ms / 37** |
+| Post detail | 1670 ms / 39 | **626 ms / 21** |
+| Community page | 2361 ms / 85 | **1067 ms / 57** |
+| Profile | 2145 ms / 69 | **681 ms / 39** |
+
+At +200 ms the feed is 1647 ms / 19 replies and events 1438 ms / 18 replies.
+Both meet the TTFB target (2 s); Communities is 2279 ms / 40 and does not. The
+≤8-reply target is still open because each Prisma model query still pays an
+extended-protocol handshake. See `docs/PERFORMANCE-LEDGER.md`.
+
+## Staging cold start (1 December 2026)
+
+Deployed at `https://konnekt-remake.vercel.app`, region `fra1`, after the latest
+successful Deploy workflow. `/api/health` is unauthenticated and checks the
+database, schema and required services, so it exercises the same cold path as a
+page without needing a session.
+
+| Probe | TTFB |
+| --- | ---: |
+| First request after >6 minutes idle | **0.900 s** |
+| Second request, 2 s later | 0.329 s |
+| Third request, 2 s later | 0.295 s |
+| Warm reference before the idle window | 0.301 s |
+
+The first request after idle adds about **0.6 s** over warm; there is no 5–10 s
+function boot. This is one probe, not a percentile. Reproduce with:
+
+```bash
+curl -sS -o /dev/null -w 'ttfb=%{time_starttransfer}s\n' \
+  https://konnekt-remake.vercel.app/api/health
+```
+
+A true cold measurement must be taken after Vercel and Neon have both idled for
+more than five minutes; the 0.900 s figure includes Neon compute wake because
+the health route issues a query. No keep-warm cron is added (it would consume
+Neon free compute).
+
+## Staging region check (1 December 2026)
+
+`Staging diagnostics` run `46556012871` confirms the deployed function is in
+**fra1**, with Neon in **eu-central-1**:
+
+```json
+{"functionRegion":"fra1","databaseRegion":"eu-central-1","redisRegion":null,
+ "database":{"coldMs":638.6,"warmMs":1.89,"samples":5},
+ "redis":{"coldMs":39.16,"warmMs":3.4,"samples":5}}
+```
+
+The warm database round trip fell from **91.63 ms** (iad1) to **1.89 ms**, and
+Redis from **97.62 ms** to **3.4 ms**. Redis still reports no region segment
+from its host name, but the 3.4 ms warm ping is consistent with the same
+datacentre. Endpoint-level `PERF_TRACE` timings for feed/events/communities
+still need an authenticated staging probe; the diagnostics workflow only calls
+the region endpoint.

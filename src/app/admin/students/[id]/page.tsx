@@ -85,6 +85,16 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
             <h2 className="text-h3 text-fg">Account actions</h2>
             <p className="mb-3 mt-1 text-small text-fg-muted">Every change is audited and revokes live sessions where needed.</p>
             <StudentActions userId={student.id} status={student.status} name={student.fullName} />
+            {detail.lastAppeal ? (
+              <div className="mt-2 rounded-input border border-warning/30 bg-warning-soft px-3 py-2 text-small text-fg">
+                <p className="font-semibold">Suspension appeal · {date(detail.lastAppeal.createdAt)}</p>
+                <p className="mt-1 text-fg-muted">
+                  {typeof detail.lastAppeal.metadata === "object" && detail.lastAppeal.metadata && "message" in detail.lastAppeal.metadata
+                    ? String((detail.lastAppeal.metadata as Record<string, unknown>).message ?? "")
+                    : ""}
+                </p>
+              </div>
+            ) : null}
             {detail.lastAudit ? (
               <p className="mt-3 border-t border-border pt-3 text-[0.75rem] text-fg-subtle">
                 Last admin action: {detail.lastAudit.action.replaceAll(".", " ").replaceAll("_", " ")} · {date(detail.lastAudit.createdAt)}

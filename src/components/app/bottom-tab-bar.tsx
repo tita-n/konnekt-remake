@@ -70,6 +70,7 @@ function TabLink({
     <li className="flex-1">
       <Link
         href={tab.href}
+        data-rum-tap="tab"
         aria-current={active ? "page" : undefined}
         className={cn(
           "relative flex h-full min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-button px-1 text-[0.6875rem] leading-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus",

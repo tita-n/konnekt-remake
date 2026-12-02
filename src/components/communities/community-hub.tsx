@@ -11,6 +11,7 @@ import type {
 } from "@/lib/communities/types";
 import { COMMUNITY_CATEGORIES, type CommunityCategory } from "@/lib/domain/community";
 import { ApiError, apiDelete, apiGet, apiPost } from "@/lib/posts/client";
+import { clientCacheFresh, readClientCache, syncViewerScope, writeClientCache } from "@/lib/offline/store";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Chip, TextField } from "@/components/ui/form-controls";
 import { EmptyState } from "@/components/ui/feedback";
@@ -44,9 +45,15 @@ function DiscoverSkeleton() {
 export function CommunityHub({
   mine,
   discover,
+  viewerId,
+  universityId,
+  scopeVersion,
 }: {
   mine: CommunityMinePayload;
   discover: CommunityDiscoverPayload;
+  viewerId: string;
+  universityId: string;
+  scopeVersion: string;
 }) {
   const [view, setView] = useState<HubView>(mine.active.length + mine.rest.length > 0 ? "mine" : "discover");
   const [query, setQuery] = useState("");
@@ -61,12 +68,23 @@ export function CommunityHub({
   const { toast } = useToast();
 
   useEffect(() => {
+    void syncViewerScope(viewerId, universityId, scopeVersion);
+  }, [viewerId, universityId, scopeVersion]);
+
+  useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
       return;
     }
     const timer = window.setTimeout(async () => {
       const current = ++requestId.current;
+      const variant = `${query.trim().toLowerCase()}:${category ?? "all"}`;
+      const cached = await readClientCache<CommunityDiscoverPayload>(viewerId, universityId, "communities", variant, scopeVersion);
+      if (cached && clientCacheFresh(cached)) {
+        setPayload({ ...cached.data, trending: [], suggested: [] });
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
       try {
@@ -74,7 +92,10 @@ export function CommunityHub({
         if (query.trim()) params.set("q", query.trim());
         if (category) params.set("category", category);
         const { data } = await apiGet<CommunityDiscoverPayload>(`/api/communities?${params.toString()}`);
-        if (current === requestId.current) setPayload({ ...data, trending: [], suggested: [] });
+        if (current === requestId.current) {
+          setPayload({ ...data, trending: [], suggested: [] });
+          await writeClientCache(viewerId, universityId, "communities", variant, data, scopeVersion);
+        }
       } catch (err) {
         if (current === requestId.current) setError(err instanceof Error ? err.message : "Couldn't search communities.");
       } finally {
@@ -82,7 +103,7 @@ export function CommunityHub({
       }
     }, 260);
     return () => window.clearTimeout(timer);
-  }, [query, category]);
+  }, [query, category, viewerId, universityId, scopeVersion]);
 
   async function loadMore() {
     if (!payload.nextCursor || loadingMore) return;

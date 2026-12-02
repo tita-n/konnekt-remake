@@ -350,12 +350,29 @@ export async function listEvents(viewer: SocialViewer, options: EventListOptions
   };
 
   const cursorFilter = cursorWhere(options.cursor);
-  const rows = await db.event.findMany({
-    where: cursorFilter ? { AND: [where, cursorFilter] } : where,
-    orderBy: [{ startsAt: "asc" }, { id: "asc" }],
-    take: limit + 1,
-    select: eventSelect,
-  });
+  // The page and the "happening now" carousel are independent reads. Loading
+  // them together removes one sequential wave.
+  const [rows, happeningRows] = await Promise.all([
+    db.event.findMany({
+      where: cursorFilter ? { AND: [where, cursorFilter] } : where,
+      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      take: limit + 1,
+      relationLoadStrategy: "join",
+      select: eventSelect,
+    }),
+    db.event.findMany({
+      where: {
+        ...base,
+        startsAt: { lte: now },
+        endsAt: { gt: now },
+        ...(options.category ? { category: options.category } : {}),
+      },
+      orderBy: [{ startsAt: "asc" }],
+      take: 6,
+      relationLoadStrategy: "join",
+      select: eventSelect,
+    }),
+  ]);
   const page = rows.slice(0, limit);
   const candidates = page.filter((row) => {
     if (row.status === "REMOVED") return false;
@@ -366,39 +383,36 @@ export async function listEvents(viewer: SocialViewer, options: EventListOptions
     if (row.audienceKind === "COMMUNITY") return true;
     return canSeeEvent(viewer.studentPath, row);
   });
+  const candidateIds = candidates.map((row) => row.id);
 
-  const communityAccess = await loadCommunityAccessMap(
-    db,
-    viewer.userId,
-    candidates.map((row) => row.communityId).filter((id): id is string => Boolean(id)),
-  );
+  // Membership, RSVP/ticket state and attendee previews all depend only on the
+  // rows above, so they share one wave. Previews for rows later rejected by
+  // community access are never attached to the response.
+  const [communityAccess, statuses, tickets, previewRows] = await Promise.all([
+    loadCommunityAccessMap(
+      db,
+      viewer.userId,
+      [...page, ...happeningRows]
+        .map((row) => row.communityId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+    rsvpStateFor(db, viewer.userId, candidateIds),
+    ticketStateFor(db, viewer.userId, candidateIds),
+    candidateIds.length > 0
+      ? db.eventRsvp.findMany({
+          where: { eventId: { in: candidateIds }, status: "GOING", showPublicly: true },
+          orderBy: { createdAt: "asc" },
+          take: 150,
+          select: { eventId: true, userId: true, user: { select: { id: true, username: true, fullName: true, photoUrl: true } } },
+        })
+      : Promise.resolve([]),
+  ]);
   const finalRows = candidates.filter((row) =>
     viewerCanSeeRow(viewer, row, { relationships, communityAccess }),
   );
-  const eventIds = finalRows.map((row) => row.id);
-  const [statuses, tickets] = await Promise.all([
-    rsvpStateFor(db, viewer.userId, eventIds),
-    ticketStateFor(db, viewer.userId, eventIds),
-  ]);
 
-  const happeningRows = await db.event.findMany({
-    where: {
-      ...base,
-      startsAt: { lte: now },
-      endsAt: { gt: now },
-      ...(options.category ? { category: options.category } : {}),
-    },
-    orderBy: [{ startsAt: "asc" }],
-    take: 6,
-    select: eventSelect,
-  });
-  const happeningAccess = await loadCommunityAccessMap(
-    db,
-    viewer.userId,
-    happeningRows.map((row) => row.communityId).filter((id): id is string => Boolean(id)),
-  );
   const happeningNow = happeningRows
-    .filter((row) => viewerCanSeeRow(viewer, row, { relationships, communityAccess: happeningAccess }))
+    .filter((row) => viewerCanSeeRow(viewer, row, { relationships, communityAccess }))
     .map(serializeEvent);
 
   const viewerState: Record<string, EventViewerState> = {};
@@ -409,15 +423,6 @@ export async function listEvents(viewer: SocialViewer, options: EventListOptions
       staffRole: null,
     };
   }
-  const previewRows =
-    eventIds.length > 0
-      ? await db.eventRsvp.findMany({
-          where: { eventId: { in: eventIds }, status: "GOING", showPublicly: true },
-          orderBy: { createdAt: "asc" },
-          take: 150,
-          select: { eventId: true, userId: true, user: { select: { id: true, username: true, fullName: true, photoUrl: true } } },
-        })
-      : [];
   const previewByEvent = new Map<string, Array<{ id: string; username: string; fullName: string; photoUrl: string | null }>>();
   for (const entry of previewRows) {
     if (isHiddenAuthor(relationships, entry.userId, viewer.userId)) continue;

@@ -60,6 +60,10 @@ export function UniversityPicker({ universities }: { universities: PublicUnivers
             <li key={university.id}>
               <Link
                 href={`/signup/${university.slug}`}
+                onClick={() => {
+                  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+                  document.cookie = `konnekt_last_campus=${encodeURIComponent(university.slug)}; Max-Age=31536000; Path=/; SameSite=Lax${secure}`;
+                }}
                 className="flex min-h-[62px] items-center gap-3 px-3.5 py-2.5 transition hover:bg-surface-2 focus-visible:bg-surface-2"
               >
                 {university.logoUrl ? (

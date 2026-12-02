@@ -222,29 +222,40 @@ function serializePost(
   };
 }
 
+type ViewerPostState = Awaited<ReturnType<typeof viewerPostState>>;
+type PollVoteRow = { pollId: string; optionId: string };
+type PreloadedSerialization = {
+  state?: ViewerPostState;
+  pollVotes?: PollVoteRow[];
+  access?: Map<string, CommunityAccess>;
+};
+
 async function serializeRows(
   db: TenantClient,
   viewer: SocialViewer,
   rows: PostRow[],
   relationshipsInput?: RelationshipSets,
+  preloaded?: PreloadedSerialization,
 ): Promise<PostView[]> {
   const communityIds = rows.flatMap((row) => [
     ...(row.communityId ? [row.communityId] : []),
     ...(row.repostOf?.communityId ? [row.repostOf.communityId] : []),
   ]);
   const [state, pollVotes, access, relationships] = await Promise.all([
-    viewerPostState(
-      db,
-      viewer.userId,
-      rows.map((row) => row.id),
-    ),
-    rows.some((row) => row.poll)
-      ? db.pollVote.findMany({
-          where: { userId: viewer.userId, pollId: { in: rows.flatMap((row) => (row.poll ? [row.poll.id] : [])) } },
-          select: { pollId: true, optionId: true },
-        })
-      : Promise.resolve([]),
-    loadCommunityAccessMap(db, viewer.userId, communityIds),
+    preloaded?.state ??
+      viewerPostState(
+        db,
+        viewer.userId,
+        rows.map((row) => row.id),
+      ),
+    preloaded?.pollVotes ??
+      (rows.some((row) => row.poll)
+        ? db.pollVote.findMany({
+            where: { userId: viewer.userId, pollId: { in: rows.flatMap((row) => (row.poll ? [row.poll.id] : [])) } },
+            select: { pollId: true, optionId: true },
+          })
+        : Promise.resolve([])),
+    preloaded?.access ?? loadCommunityAccessMap(db, viewer.userId, communityIds),
     relationshipsInput ? Promise.resolve(relationshipsInput) : loadRelationships(db, viewer.userId),
   ]);
   const votes = new Map(pollVotes.map((vote) => [vote.pollId, vote.optionId]));
@@ -474,17 +485,45 @@ export async function getFeed(
     where,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: pageSize + 1,
+    relationLoadStrategy: "join",
     select: postSelect,
   });
 
-  const access = await loadCommunityAccessMap(db, viewer.userId, rows.flatMap((row) => (row.communityId ? [row.communityId] : [])));
+  // Everything after the page read is independent of the visibility filter:
+  // membership, reactions/bookmarks/reposts and poll votes can all be loaded
+  // in one parallel wave, then serialization is pure. This keeps the service
+  // at three sequential database waves without widening visibility.
+  const [access, state, pollVotes] = await Promise.all([
+    loadCommunityAccessMap(
+      db,
+      viewer.userId,
+      rows.flatMap((row) => [
+        ...(row.communityId ? [row.communityId] : []),
+        ...(row.repostOf?.communityId ? [row.repostOf.communityId] : []),
+      ]),
+    ),
+    viewerPostState(
+      db,
+      viewer.userId,
+      rows.map((row) => row.id),
+    ),
+    rows.some((row) => row.poll)
+      ? db.pollVote.findMany({
+          where: {
+            userId: viewer.userId,
+            pollId: { in: rows.flatMap((row) => (row.poll ? [row.poll.id] : [])) },
+          },
+          select: { pollId: true, optionId: true },
+        })
+      : Promise.resolve([]),
+  ]);
   const visibleRows = rows
     .filter((row) => canSeePostInCommunity(viewer.studentPath, row, row.communityId ? access.get(row.communityId) : null))
     .slice(0, pageSize);
   const hasMore = rows.length > pageSize;
   const last = visibleRows[visibleRows.length - 1];
   return {
-    posts: await serializeRows(db, viewer, visibleRows),
+    posts: await serializeRows(db, viewer, visibleRows, relationships, { access, state, pollVotes }),
     nextCursor: hasMore && last ? encodeTimeCursor(last.createdAt, last.id) : null,
     hasMore,
   };
@@ -512,7 +551,11 @@ export async function getPostDetail(
 ): Promise<PostDetailPayload | null> {
   const db = tenantDb(viewer.universityId);
   const relationships = await loadRelationships(db, viewer.userId);
-  const row = await db.post.findFirst({ where: { id: postId }, select: postSelect });
+  const row = await db.post.findFirst({
+    where: { id: postId },
+    relationLoadStrategy: "join",
+    select: postSelect,
+  });
   if (!row) return null;
   if (row.status === "DELETED") return null;
   const access = row.communityId
@@ -656,6 +699,17 @@ async function getComments(
   return sortedTops.slice(0, COMMENT_PAGE_SIZE).map(attach);
 }
 
+function contentLimitError(kind: "post" | "comment" | "repost", resetSeconds: number): SocialError {
+  const minutes = Math.max(1, Math.ceil(resetSeconds / 60));
+  const wait = resetSeconds < 60 ? `${resetSeconds} seconds` : `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  return new SocialError(
+    `You've ${kind === "post" ? "posted" : kind === "comment" ? "commented" : "reposted"} a lot recently. You can ${kind === "post" ? "post" : kind === "comment" ? "comment" : "repost"} again in ${wait}.`,
+    429,
+    "rate_limited",
+    resetSeconds,
+  );
+}
+
 export async function createComment(input: {
   viewer: SocialViewer;
   postId: string;
@@ -664,10 +718,20 @@ export async function createComment(input: {
 }): Promise<{ id: string; flagged: boolean }> {
   const viewer = input.viewer;
   const young = viewer.accountAgeHours < 24;
-  const minute = await rateLimit(young ? "commentCreateYoung" : "commentCreate", viewer.userId);
-  if (!minute.success) throw new SocialError("You're commenting quickly. Take a breath and try again in a minute.", 429);
-  const hourly = await rateLimit(young ? "commentCreateHourlyYoung" : "commentCreateHourly", viewer.userId);
-  if (!hourly.success) throw new SocialError("You've reached the comment limit for this hour. Try again later.", 429);
+  if (!viewer.contentLimitExempt) {
+    const minute = await rateLimit(young ? "commentCreateYoung" : "commentCreate", viewer.userId, {
+      multiplier: viewer.contentLimitMultiplier,
+    });
+    if (!minute.success) throw contentLimitError("comment", minute.resetSeconds);
+    const hourly = await rateLimit(young ? "commentCreateHourlyYoung" : "commentCreateHourly", viewer.userId, {
+      multiplier: viewer.contentLimitMultiplier,
+    });
+    if (!hourly.success) throw contentLimitError("comment", hourly.resetSeconds);
+    const daily = await rateLimit(young ? "commentCreateDailyYoung" : "commentCreateDaily", viewer.userId, {
+      multiplier: viewer.contentLimitMultiplier,
+    });
+    if (!daily.success) throw contentLimitError("comment", daily.resetSeconds);
+  }
 
   const body = input.body.trim();
   if (!body) throw new SocialError("Write a comment first.");
@@ -1213,9 +1277,16 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
   if (input.type === "REPOST") {
     return repostPost(viewer, input.repostOfId ?? "", input.body, input.idempotencyKey);
   }
-  const limit = await rateLimit(viewer.accountAgeHours < 24 ? "postCreateYoung" : "postCreate", viewer.userId);
-  if (!limit.success) {
-    throw new SocialError("You've reached the posting limit for now. Your next post can go out soon.", 429);
+  if (!viewer.contentLimitExempt) {
+    const young = viewer.accountAgeHours < 24;
+    const limit = await rateLimit(young ? "postCreateYoung" : "postCreate", viewer.userId, {
+      multiplier: viewer.contentLimitMultiplier,
+    });
+    if (!limit.success) throw contentLimitError("post", limit.resetSeconds);
+    const daily = await rateLimit(young ? "postCreateDailyYoung" : "postCreateDaily", viewer.userId, {
+      multiplier: viewer.contentLimitMultiplier,
+    });
+    if (!daily.success) throw contentLimitError("post", daily.resetSeconds);
   }
   if (input.idempotencyKey) {
     const existing = await tenantDb(viewer.universityId).post.findFirst({
@@ -1437,9 +1508,9 @@ export async function repostPost(
   bodyInput = "",
   idempotencyKey?: string,
 ): Promise<{ id: string; flagged: boolean }> {
-  const limit = await rateLimit("repost", viewer.userId);
-  if (!limit.success) {
-    throw new SocialError("You've reached the repost limit for this hour. Try again later.", 429);
+  if (!viewer.contentLimitExempt) {
+    const limit = await rateLimit("repost", viewer.userId, { multiplier: viewer.contentLimitMultiplier });
+    if (!limit.success) throw contentLimitError("repost", limit.resetSeconds);
   }
   const db = tenantDb(viewer.universityId);
   if (idempotencyKey) {

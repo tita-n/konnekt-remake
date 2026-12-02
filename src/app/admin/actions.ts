@@ -64,6 +64,7 @@ const studentStatusSchema = z.object({
   userId: z.string().min(1),
   target: z.enum(["SUSPENDED", "VERIFIED", "ALUMNI"]),
   reason: z.string().trim().max(300).optional(),
+  until: z.string().trim().max(40).optional(),
 });
 
 export async function studentStatusAction(prev: FormState, formData: FormData): Promise<FormState> {
@@ -72,6 +73,7 @@ export async function studentStatusAction(prev: FormState, formData: FormData): 
     userId: formData.get("userId"),
     target: formData.get("target"),
     reason: (formData.get("reason") as string | null) ?? undefined,
+    until: (formData.get("until") as string | null) ?? undefined,
   });
   if (!parsed.success) return { error: "Check the form and try again." };
 
@@ -81,6 +83,7 @@ export async function studentStatusAction(prev: FormState, formData: FormData): 
     userId: parsed.data.userId,
     target: parsed.data.target,
     reason: parsed.data.reason,
+    until: parsed.data.until,
   });
   if (!result.ok) return { error: result.error };
 

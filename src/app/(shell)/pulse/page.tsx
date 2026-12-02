@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth/guards";
@@ -14,6 +15,27 @@ export const dynamic = "force-dynamic";
 
 export default async function PulsePage() {
   const user = await requireStudent("/pulse");
+  return (
+    <Suspense fallback={<PulseSkeleton />}>
+      <PulseContent user={user} />
+    </Suspense>
+  );
+}
+
+function PulseSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading Pulse">
+      <div className="h-28 animate-pulse rounded-card bg-surface" />
+      <div className="mt-3 space-y-3">
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="h-40 animate-pulse rounded-card bg-surface" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+async function PulseContent({ user }: { user: Awaited<ReturnType<typeof requireStudent>> }) {
   const viewer = await loadSocialViewer(user);
   if (!viewer) redirect("/onboarding");
 
@@ -42,6 +64,8 @@ export default async function PulsePage() {
       />
       <PulseFeed
         viewerId={viewer.userId}
+        universityId={viewer.universityId}
+        scopeVersion={user.scopeVersion}
         initialFeed={feed}
         initialTrending={trending}
         filters={filters}

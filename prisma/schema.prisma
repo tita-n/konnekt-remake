@@ -3,7 +3,8 @@
 // the tenant-scoped client in src/lib/db/tenant.ts.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
@@ -1178,6 +1179,24 @@ model WaitlistEntry {
 
   @@index([kind, createdAt])
   @@index([email])
+}
+
+/// Aggregate-only real-user performance. One row per route template, metric,
+/// hour and connection class. `buckets` maps a fixed bucket index to a count;
+/// no user, session, URL, IP or free text is stored.
+model PerformanceAggregate {
+  id              String   @id @default(cuid())
+  routeTemplate   String
+  metric          String
+  hour            DateTime
+  connectionClass String
+  region          String   @default("unknown")
+  buckets         Json     @default("{}")
+  updatedAt       DateTime @updatedAt
+
+  @@unique([routeTemplate, metric, hour, connectionClass, region])
+  @@index([hour])
+  @@index([routeTemplate, metric, hour])
 }
 
 model AuditLog {

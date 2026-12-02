@@ -214,10 +214,12 @@ async function main() {
     email: string;
     username: string;
     fullName: string;
-    status: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED" | "ALUMNI";
+    status: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED" | "ALUMNI" | "DELETED_PENDING";
     departmentKey?: string;
     level?: number;
     matric?: string;
+    deletedRequestedAt?: Date;
+    purgeAfter?: Date;
     bio?: string;
     interests?: string[];
     isPostgraduate?: boolean;
@@ -240,6 +242,8 @@ async function main() {
       interests: input.interests ?? [],
       consentPolicyVersion: "2026-01-01",
       consentAcceptedAt: new Date(),
+      deletedRequestedAt: input.deletedRequestedAt ?? null,
+      purgeAfter: input.purgeAfter ?? null,
       createdAt: demoAccountCreatedAt,
       verifiedAt: input.status === "VERIFIED" || input.status === "ALUMNI" ? new Date() : null,
       onboardingCompletedAt:
@@ -262,6 +266,8 @@ async function main() {
         onboardingCompletedAt: data.onboardingCompletedAt,
         passwordHash: hashValue,
         emailVerified: true,
+        deletedRequestedAt: data.deletedRequestedAt,
+        purgeAfter: data.purgeAfter,
       },
       create: data,
     });
@@ -417,6 +423,18 @@ async function main() {
     level: 500,
     matric: "LAW/2020/8801",
     bio: "Law alumna. Still checking Nova campus updates.",
+  });
+
+  await upsertUser({
+    email: "deleted@nova.edu.ng",
+    username: "deleted_nova",
+    fullName: "Ifeoma Eze",
+    status: "DELETED_PENDING",
+    departmentKey: "dept-accounting",
+    level: 200,
+    matric: "ACC/2024/7710",
+    deletedRequestedAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+    purgeAfter: new Date(Date.now() + 29 * 24 * 60 * 60 * 1000),
   });
 
   await upsertUser({

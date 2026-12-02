@@ -102,3 +102,34 @@ The app must never become a total outage because a quota ran out.
   Active CPU; re-measure before choosing the paid tier.
 - Named image widths and `f_auto` are in place; the delivered-bandwidth estimate
   still assumes 120 KB per image and needs a real measurement from staging.
+
+## Local measured capacity (29 November 2026)
+
+The model above is an estimate. As a sanity check, one production build was run
+on this VPS (`next start`, one Node process, local PostgreSQL, no injected
+latency) and `/api/feed?filter=all` was held at 20 concurrent requests for 20
+seconds:
+
+| Metric | Measured |
+| --- | --- |
+| Requests | 1,585 |
+| Throughput | **79 req/s** |
+| Errors | 0 |
+| p50 | 241.6 ms |
+| p95 | 348.6 ms |
+| p99 | 615.2 ms |
+
+This is a **single-process local measurement**, not a Vercel/Neon capacity
+claim. It says the application can sustain roughly 79 feed reads/second on this
+machine before queueing dominates; it does not include the 91 ms Atlantic RTT
+or cold starts that staging showed. The monthly free-tier breakpoints in the
+model above are still the planning numbers.
+
+## Per-request wire cost (1 December 2026)
+
+The ledger measures 18-21 Postgres replies for a warm Pulse or events request,
+19-22 for post detail and ~40 for Communities at 60 ms. That is the new planning
+unit: at 3,000 active students and ~20 requests/day, 20 replies/request is
+60,000 replies/day, not 60,000 requests. The capacity breakpoints in the model
+above are unchanged; this section records the cost that must be reduced before
+raising them.

@@ -31,6 +31,23 @@ async function createAccount(page: Page, options: { fullName: string; username: 
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
+test.describe("campus-branded login", () => {
+  test("shows the campus from the query and falls back neutrally for unknown slugs", async ({ page, context }) => {
+    await page.goto("/login?campus=nova-university", { waitUntil: "networkidle" });
+    await expect(page.getByText("Nova University").first()).toBeVisible();
+    await expect(page.getByText("Campus login")).toBeVisible();
+
+    await page.goto("/login?campus=not-a-real-campus", { waitUntil: "networkidle" });
+    await expect(page.getByText("Nova University")).toHaveCount(0);
+    await expect(page.getByText("Log in to your campus space.")).toBeVisible();
+
+    await page.goto("/signup", { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: /Nova University/ }).first().click();
+    const campus = (await context.cookies()).find((cookie) => cookie.name === "konnekt_last_campus");
+    expect(campus?.value).toBe("nova-university");
+  });
+});
+
 test.describe("student signup journeys", () => {
   test("student email domain verifies automatically and goes straight to onboarding", async ({ page }) => {
     test.setTimeout(120_000);

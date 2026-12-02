@@ -29,11 +29,14 @@ export const POLICIES = {
   waitlist: { limit: 5, windowSeconds: 60 * 60 },
   adminMutation: { limit: 120, windowSeconds: 60 },
   dataExport: { limit: 3, windowSeconds: 24 * 60 * 60 },
-  postCreate: { limit: 10, windowSeconds: 60 * 60 },
-  repost: { limit: 30, windowSeconds: 60 * 60 },
+  perfIngest: { limit: 60, windowSeconds: 60 },
+  postCreate: { limit: 20, windowSeconds: 60 * 60 },
+  postCreateDaily: { limit: 100, windowSeconds: 24 * 60 * 60 },
+  repost: { limit: 60, windowSeconds: 60 * 60 },
   draftSave: { limit: 120, windowSeconds: 60 * 60 },
-  commentCreate: { limit: 5, windowSeconds: 60 },
-  commentCreateHourly: { limit: 60, windowSeconds: 60 * 60 },
+  commentCreate: { limit: 10, windowSeconds: 60 },
+  commentCreateHourly: { limit: 120, windowSeconds: 60 * 60 },
+  commentCreateDaily: { limit: 500, windowSeconds: 24 * 60 * 60 },
   reaction: { limit: 120, windowSeconds: 60 },
   report: { limit: 20, windowSeconds: 24 * 60 * 60 },
   pollVote: { limit: 60, windowSeconds: 60 * 60 },
@@ -48,8 +51,10 @@ export const POLICIES = {
   // Accounts younger than 24 hours get a reduced budget under a separate key,
   // so the stricter window can never inherit a cached looser limiter.
   postCreateYoung: { limit: 5, windowSeconds: 60 * 60 },
-  commentCreateYoung: { limit: 3, windowSeconds: 60 },
-  commentCreateHourlyYoung: { limit: 20, windowSeconds: 60 * 60 },
+  postCreateDailyYoung: { limit: 20, windowSeconds: 24 * 60 * 60 },
+  commentCreateYoung: { limit: 5, windowSeconds: 60 },
+  commentCreateHourlyYoung: { limit: 60, windowSeconds: 60 * 60 },
+  commentCreateDailyYoung: { limit: 200, windowSeconds: 24 * 60 * 60 },
   reactionYoung: { limit: 60, windowSeconds: 60 },
   reportYoung: { limit: 5, windowSeconds: 24 * 60 * 60 },
   pollVoteYoung: { limit: 30, windowSeconds: 60 * 60 },
@@ -76,6 +81,33 @@ export interface LimitResult {
   resetSeconds: number;
 }
 
+export interface LimitOptions {
+  /** Staff get a larger content budget. Authentication limits never use this. */
+  multiplier?: number;
+  /** Short bursts stay in the per-instance memory layer and skip Redis. */
+  memoryOnly?: boolean;
+}
+
+/**
+ * Content policies use the local bucket for minute windows so normal typing and
+ * reactions do not spend Redis commands. Hourly and daily windows still use the
+ * shared store, which is what stops a bot spread across instances.
+ */
+const MEMORY_ONLY_POLICIES = new Set<PolicyName>([
+  "commentCreate",
+  "commentCreateYoung",
+  "reaction",
+  "reactionYoung",
+  "communityNameCheck",
+  "mentionSearch",
+  "usernameCheck",
+  "adminMutation",
+]);
+
+function scaled(policy: Policy, multiplier: number): Policy {
+  return { ...policy, limit: Math.max(1, Math.floor(policy.limit * multiplier)) };
+}
+
 const memory = new Map<string, number[]>();
 
 function memoryLimit(key: string, policy: Policy): LimitResult {
@@ -100,6 +132,31 @@ function memoryLimit(key: string, policy: Policy): LimitResult {
 
 let redis: Redis | null = null;
 const limiters = new Map<string, Ratelimit>();
+
+// If Redis is unhealthy, stop hammering it on every request. The breaker is
+// per instance and only changes how fast a failing store is retried; the
+// failure policy stays fail-closed in production.
+const BREAKER_FAILURES = 3;
+const BREAKER_MS = 5_000;
+let redisFailures = 0;
+let redisOpenUntil = 0;
+
+function breakerOpen(): boolean {
+  return Date.now() < redisOpenUntil;
+}
+
+function recordRedisFailure(): void {
+  redisFailures += 1;
+  if (redisFailures >= BREAKER_FAILURES) {
+    redisOpenUntil = Date.now() + BREAKER_MS;
+    redisFailures = 0;
+  }
+}
+
+function recordRedisSuccess(): void {
+  redisFailures = 0;
+  redisOpenUntil = 0;
+}
 
 function limiterFor(name: PolicyName, policy: Policy): Ratelimit | null {
   if (!hasRedis) return null;
@@ -128,11 +185,27 @@ export async function rateLimitWithPolicy(
   return limitInternal(name, policy, identifier);
 }
 
-export async function rateLimit(name: PolicyName, identifier: string): Promise<LimitResult> {
-  return limitInternal(name, POLICIES[name], identifier);
+export async function rateLimit(
+  name: PolicyName,
+  identifier: string,
+  options: LimitOptions = {},
+): Promise<LimitResult> {
+  const multiplier = (options.multiplier ?? 1) * (env.RATE_LIMIT_MULTIPLIER ?? 1);
+  return limitInternal(
+    name,
+    scaled(POLICIES[name], multiplier),
+    identifier,
+    options.memoryOnly || MEMORY_ONLY_POLICIES.has(name),
+  );
 }
 
-async function limitInternal(name: PolicyName, policy: Policy, identifier: string): Promise<LimitResult> {
+async function limitInternal(
+  name: PolicyName,
+  policy: Policy,
+  identifier: string,
+  memoryOnly = false,
+): Promise<LimitResult> {
+  if (memoryOnly) return memoryLimit(`${name}:${identifier}`, policy);
   const limiter = limiterFor(name, policy);
   if (!limiter) {
     if (isProduction) {
@@ -142,16 +215,27 @@ async function limitInternal(name: PolicyName, policy: Policy, identifier: strin
     }
     return memoryLimit(`${name}:${identifier}`, policy);
   }
+  // Local burst layer: it can only deny earlier than Redis, never allow more.
+  // Abusive traffic stops reaching Redis once this instance's bucket is full.
+  const local = memoryLimit(`${name}:${identifier}`, policy);
+  if (!local.success) return local;
+  if (breakerOpen()) {
+    console.error("[security] rate limiter circuit open; denying request");
+    return { success: false, remaining: 0, resetSeconds: Math.ceil((redisOpenUntil - Date.now()) / 1000) || 1 };
+  }
   try {
     const start = process.hrtime.bigint();
     const result = await limiter.limit(identifier);
-    recordRedisCommand(Number(process.hrtime.bigint() - start) / 1_000_000);
+    const end = process.hrtime.bigint();
+    recordRedisSuccess();
+    recordRedisCommand(Number(end - start) / 1_000_000, Number(start) / 1_000_000);
     return {
       success: result.success,
       remaining: result.remaining,
       resetSeconds: Math.max(1, Math.ceil((result.reset - Date.now()) / 1000)),
     };
   } catch (error) {
+    recordRedisFailure();
     console.error("[security] rate limiter error", error instanceof Error ? error.message : "unknown");
     return isProduction
       ? { success: false, remaining: 0, resetSeconds: 60 }
@@ -166,7 +250,10 @@ export async function resetRateLimit(name: PolicyName, identifier: string): Prom
     const start = process.hrtime.bigint();
     await limiter.resetUsedTokens(identifier)
       .catch(() => undefined)
-      .finally(() => recordRedisCommand(Number(process.hrtime.bigint() - start) / 1_000_000));
+      .finally(() => {
+        const end = process.hrtime.bigint();
+        recordRedisCommand(Number(end - start) / 1_000_000, Number(start) / 1_000_000);
+      });
   } else {
     memory.delete(`${name}:${identifier}`);
   }

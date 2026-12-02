@@ -454,3 +454,176 @@ reports `migrationReady: false` with the expected and applied names (never
 credentials). This makes the smoke test fail when `migrate deploy` did not run,
 ran against another database, or left the schema behind, instead of shipping a
 deployment that only fails on its first request.
+
+## Performance series (November 2026)
+
+### Functions move to Frankfurt before Redis does
+
+The staging diagnostic measured the function in Vercel's default `iad1` while
+Neon was in `eu-central-1`: a warm database round trip was 91.6 ms and a warm
+Redis ping 97.6 ms. Those are Atlantic crossings, so the first region change is
+to put functions in `fra1` via `vercel.json`. Cape Town (`cpt1`) is available on
+Vercel and Upstash, but Neon has no African region, so it would add a
+transcontinental database hop to every query. `fra1` keeps functions, Postgres
+and Redis in one datacentre; the last mile to campus remains, but no request
+crosses an ocean. Hobby supports one function region, which is enough here.
+
+Redis must be recreated in `eu-central-1` and its URL/token updated in the
+staging and production environments; rate-limit keys are ephemeral, so this
+loses no durable data. No Neon migration is required.
+
+### Feed filter values are parsed in one place
+
+The Pulse chips include Communities, but `/api/feed` had its own whitelist that
+omitted it and fell back to `all`. Selecting Communities therefore showed
+academic posts instead of joined-community posts. `parseFeedFilter` in
+`src/lib/domain/posts.ts` is now the only parser, and an integration matrix
+checks every chip against every audience kind. Unknown values still fall back to
+`all`, so old links keep working.
+
+### Announcement option follows the actual permission
+
+The Create sheet used to offer "Post an announcement" for a bare `OFFICIAL`
+role, a community `MODERATOR`, or an assigned official account. `/official/compose`
+only accepts platform/university admins and official-account staff, so the
+other two roles got a 404. `canAnnounce` now mirrors the page guard and is
+unit-tested independently of the component.
+
+### Latency and depth are measured, not inferred
+
+`npm run perf:latency` starts a fresh production server for each of 0, 60, 120
+and 200 ms of injected Postgres latency (and Redis REST latency when configured)
+and records median TTFB, query count and maximum in-flight query depth. Depth is
+computed from the instrumentation intervals; sequential awaits do not inflate
+it. The test prints a table and writes the raw runs to `perf/`.
+
+### Reads are grouped by dependency, not by service
+
+`getFeed` now loads relationships and joined communities, then the page, then
+membership/reaction/bookmark/repost/poll state in one parallel wave. Serializing
+the rows is pure and no longer re-queries the access map. `listEvents` loads the
+page and the happening-now carousel together, then membership, RSVP/ticket state
+and attendee previews in one wave. `listDiscoverCommunities` starts trending and
+suggested alongside its viewer lookups. The query budget test measures
+`sequentialRounds` from the same instrumentation as the trace, so a parallel
+`Promise.all` does not count as several round trips.
+
+The feed still issues 11 queries (down from 15) and communities 22 (down from
+24). Collapsing those to three queries needs a joined read model or raw SQL;
+that is not claimed here.
+
+### Session resolution is one indexed read
+
+`getSession` used to read the session row and then the user row, adding a
+database wave to every request. It now selects the session, user, roles,
+university and department node in one Prisma read. The hourly `lastSeenAt` touch
+is fired without awaiting, so it cannot delay the response. `loadSocialViewer`
+uses the department already attached to the session and only loads the academic
+tree (cached for 60 s) when the cache is cold. Middleware still performs no
+database work.
+
+### Rate limiting has a local burst layer and a Redis circuit breaker
+
+Every policy now checks a per-instance memory bucket before calling Upstash.
+The local bucket can only deny earlier than the global sliding window, never
+allow more, so a single instance cannot be used to bypass the shared limit.
+Abusive traffic stops reaching Redis once the local bucket is full. If Redis
+fails three times in a row, a five-second per-instance breaker opens and
+requests fail closed without hammering the store. In development the existing
+in-memory store remains the fallback; production without Redis still denies
+because env validation should have prevented that state.
+
+No shared read cache was added. The measured database cost is dominated by
+query count and protocol round trips, and a cache would have to solve
+per-viewer visibility, blocking, community membership and stale revocation at
+the same time. That is a larger correctness surface than this pass can verify,
+so the decision is to keep request-scoped loading.
+
+### The client Router Cache is not used for account pages
+
+A 20-second `experimental.staleTimes.dynamic` window was prototyped and removed.
+It reduced tab-switch fetches, but the Playwright suite showed that RSC payloads
+are keyed by URL, not session. A context that swapped session cookies without a
+login action could receive the previous account's cached Pulse/events payload.
+`revalidatePath` on login/logout fixes the normal flow but not every possible
+session transition, so the tradeoff is not safe on a shared phone. The existing
+per-account IndexedDB feed/outbox cache and optimistic posting remain; no shared
+Router Cache is enabled.
+
+### Session resolution uses one simple-protocol statement
+
+The session read used to join user, roles, department and university through
+Prisma and cost five wire replies. It is now one `$queryRaw` JSON statement.
+The query is platform-level by token hash and deliberately does not use
+`tenantDb`; it returns one session and is covered by the same session tests and
+E2E shared-device checks. Dates are rehydrated in TypeScript.
+
+Relation loading on feed, event and community pages uses
+`relationLoadStrategy: "join"` (Prisma `relationJoins` preview). It reduced query
+counts but not every extended-protocol wait, so it is not claimed as the whole
+fix. The remaining gap is recorded in `docs/PERFORMANCE-LEDGER.md`.
+
+## Campus login and review-time hints (December 2026)
+
+### `/login?campus=<slug>` brands the form; the last campus is a slug-only cookie
+
+The login page reads a validated slug from the query first, then from the
+first-party `konnekt_last_campus` cookie (one year, Secure in production,
+SameSite=Lax, not HttpOnly so the picker can set it before sign-in). It renders
+only fields already public in the university directory and a status line.
+Unknown or invalid slugs render the neutral login. A successful login writes the
+cookie from the server.
+
+### Review-time hints need ten recent decisions
+
+The public directory exposes `reviewTimeHint` only when a university has at
+least ten approved/rejected verification decisions in the last 30 days. The hint
+is a coarse median bucket (hours/day/2–3 days), never a per-request estimate.
+`PublicUniversity.status` is exposed so signup and login can explain a campus
+that is on the waitlist or switched off without inventing another status source.
+## Tab cache scope (December 2026)
+
+### The cache key carries a viewer-scope token, not just the account id
+
+Memberships, blocks, mutes and roles can change while the account stays the
+same. The session read adds a cheap `scopeVersion` composed from the user row,
+community-membership count/latest update, block and mute counts, and role
+assignments. The Events and Communities caches include it in the key; a change
+purges the account's cached tab payloads and misses the old entries. A
+successful mutation clears every tab payload so blocks, leaves and removals
+show on the next read. The Next.js Router Cache is still not used.
+## Real-user monitoring (December 2026)
+
+### Aggregate histograms, never raw events
+
+Lab timings cannot see a phone's network, cold starts or Frankfurt distance. The
+browser sends a strict, template-only payload at most once a minute to a
+rate-limited endpoint. Events live in instance memory and are merged into fixed
+histograms at most once a minute, one row per route template, metric, hour,
+connection class and region. Storing raw events would create a PII surface and
+a much larger database for little analytical gain. Percentiles are therefore
+bucket estimates, which is enough to find a route regression.
+
+### Data saver is a hard skip
+
+A sampled session is not measured at all when `saveData` is set, when offline,
+or when the browser lacks `PerformanceObserver`/`sendBeacon`. The client never
+retries or queues a failed beacon.
+## Admin safety (December 2026)
+
+### Platform recovery is a workflow, not a console action
+
+A locked-out platform admin cannot approve their own recovery, and no web role
+may grant `PLATFORM_ADMIN`. Recovery is a `workflow_dispatch` job bound to the
+protected `staging` Environment with a required reviewer. It restores an
+existing account only, never creates or resets credentials, is idempotent and
+audits the reason. A web "recovery" endpoint would have to be either
+unauthenticated or self-authorising, both worse.
+
+### Platform account changes go through one service
+
+The platform people screen reuses the strict rank/scope decision and adds the
+database-backed last-platform-admin guard. Role changes revoke the target's
+sessions. Suspending a platform admin deliberately keeps their sessions so the
+platform console remains reachable; the shared app API rejects suspended
+sessions.

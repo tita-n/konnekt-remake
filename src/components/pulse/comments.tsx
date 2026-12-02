@@ -230,6 +230,7 @@ export function CommentSection({
         </div>
         <button
           type="submit"
+          data-rum-tap="comment"
           disabled={sending || !body.trim()}
           aria-label="Send comment"
           className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg transition disabled:opacity-40"

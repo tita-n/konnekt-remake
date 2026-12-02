@@ -28,6 +28,9 @@ export interface SocialViewer {
   isUniversityStaff: boolean;
   isUniversityAdmin: boolean;
   isUniversityModerator: boolean;
+  /** Platform admins are exempt; university staff and official staff get 3x. */
+  contentLimitExempt?: boolean;
+  contentLimitMultiplier?: number;
   timezone: string;
   showEventAttendance: boolean;
 }
@@ -51,10 +54,12 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
   const cached = academicTreeCache.get(user.universityId);
   const fresh = cached && Date.now() - cached.at < ACADEMIC_TREE_TTL_MS;
   const [department, nodes] = await Promise.all([
-    db.academicNode.findFirst({
-      where: { id: user.departmentNodeId },
-      select: { id: true, path: true, type: true },
-    }),
+    user.department
+      ? Promise.resolve(user.department)
+      : db.academicNode.findFirst({
+          where: { id: user.departmentNodeId },
+          select: { id: true, path: true, type: true },
+        }),
     fresh
       ? Promise.resolve(cached.nodes)
       : db.academicNode.findMany({
@@ -94,6 +99,16 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
     isUniversityModerator: user.roles.some(
       (role) => role.universityId === user.universityId && role.role === "MODERATOR",
     ),
+    contentLimitExempt: user.roles.some(
+      (role) => role.role === "PLATFORM_ADMIN" && role.universityId === null,
+    ),
+    contentLimitMultiplier: user.roles.some(
+      (role) =>
+        role.universityId === user.universityId &&
+        ["UNIVERSITY_ADMIN", "MODERATOR", "REVIEWER", "OFFICIAL"].includes(role.role),
+    )
+      ? 3
+      : 1,
     timezone: user.university.timezone ?? "Africa/Lagos",
     showEventAttendance: user.showEventAttendance,
   };

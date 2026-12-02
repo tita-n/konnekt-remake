@@ -173,3 +173,36 @@ Events and announcements are shown under the official account or community name.
 Serializers never include the creating/posting user, even for admin lists, so a
 staff member's name cannot leak through an API payload. The staff identity stays
 server-side for permission checks and the audit trail.
+
+## Stabilization follow-up (November 2026)
+
+### Content limits are generous, tiered and staff-aware
+
+Normal posting is 20 per hour and 100 per day; comments are 10 per minute,
+120 per hour and 500 per day; reposts are 60 per hour. Accounts under 24 hours
+keep a stricter 5 posts per hour and 20 per day. University staff and official
+staff get 3x these budgets; platform admins are exempt from content limits but
+not authentication limits. `RATE_LIMIT_MULTIPLIER` (1–10) can raise every
+content budget for a staging beta, but defaults to 1 and is validated.
+
+Minute windows stay in the per-instance memory bucket so ordinary typing and
+reactions do not spend Redis commands. Hourly and daily windows use Redis. A
+429 carries `Retry-After` and a message with the wait, and the composer/outbox
+keep the draft. Exact duplicate text within ten minutes is rejected, and phone
+numbers, emails and repeated links are flagged for review rather than blocked.
+
+### Administrative actions follow a strict rank
+
+PLATFORM_ADMIN > UNIVERSITY_ADMIN > MODERATOR/REVIEWER/OFFICIAL > STUDENT. An
+actor may change another account only when their highest role is strictly
+higher and the target is in their scope; nobody can change themselves. Platform
+admins can be suspended or demoted only by another platform admin. A database
+trigger with an advisory transaction lock refuses removal, demotion or
+suspension of the last active platform admin, including concurrent attempts.
+The platform console checks the platform role, not student membership, so a
+university-level suspension cannot lock a platform admin out of `/platform`.
+
+Suspensions record a reason, optional end date and actor in the audit log. A
+suspended student sees the reason and date, can appeal (an audited case visible
+on the student's admin page), export their data and sign out. The appeal
+endpoint is rate-limited once per day.

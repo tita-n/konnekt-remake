@@ -10,11 +10,12 @@ import { csrfToken } from "@/lib/posts/client";
  * leaking one student's feed to the next.
  */
 const DB_NAME = "konnekt-offline";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const FEED_STORE = "feeds";
 const OUTBOX_STORE = "outbox";
 const CHECKIN_STORE = "checkins";
 const DRAFT_STORE = "drafts";
+const CLIENT_CACHE_STORE = "client-cache";
 
 export interface CachedFeed {
   userId: string;
@@ -78,6 +79,9 @@ function openDb(): Promise<IDBDatabase | null> {
       if (!db.objectStoreNames.contains(OUTBOX_STORE)) db.createObjectStore(OUTBOX_STORE, { keyPath: "id" });
       if (!db.objectStoreNames.contains(CHECKIN_STORE)) db.createObjectStore(CHECKIN_STORE, { keyPath: "id" });
       if (!db.objectStoreNames.contains(DRAFT_STORE)) db.createObjectStore(DRAFT_STORE, { keyPath: "key" });
+      if (!db.objectStoreNames.contains(CLIENT_CACHE_STORE)) {
+        db.createObjectStore(CLIENT_CACHE_STORE, { keyPath: "key" });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => resolve(null);
@@ -98,6 +102,114 @@ async function withStore<T>(
     request.onerror = () => resolve(null);
     transaction.oncomplete = () => db.close();
   });
+}
+
+export interface ClientCacheEntry<T = unknown> {
+  key: string;
+  userId: string;
+  universityId: string;
+  schemaVersion: number;
+  savedAt: string;
+  data: T;
+}
+
+export const CLIENT_CACHE_SCHEMA = 1;
+
+/**
+ * Account-scoped tab cache. The key always includes the account and university,
+ * so a shared browser cannot read another account's entry even before logout
+ * clears storage. `variant` is the tab/filter.
+ */
+export function clientCacheKey(
+  userId: string,
+  universityId: string,
+  resource: string,
+  variant = "default",
+  scopeVersion = "",
+): string {
+  return `v${CLIENT_CACHE_SCHEMA}:${userId}:${universityId}:${resource}:${variant}:${scopeVersion}`;
+}
+
+export async function readClientCache<T>(
+  userId: string,
+  universityId: string,
+  resource: string,
+  variant = "default",
+  scopeVersion = "",
+): Promise<ClientCacheEntry<T> | null> {
+  const key = clientCacheKey(userId, universityId, resource, variant, scopeVersion);
+  const row = await withStore<ClientCacheEntry<T> | undefined>(CLIENT_CACHE_STORE, "readonly", (store) =>
+    store.get(key),
+  );
+  if (!row || row.userId !== userId || row.universityId !== universityId) return null;
+  if (row.schemaVersion !== CLIENT_CACHE_SCHEMA) return null;
+  return row;
+}
+
+export async function writeClientCache<T>(
+  userId: string,
+  universityId: string,
+  resource: string,
+  variant: string,
+  data: T,
+  scopeVersion = "",
+): Promise<void> {
+  await withStore<IDBValidKey>(CLIENT_CACHE_STORE, "readwrite", (store) =>
+    store.put({
+      key: clientCacheKey(userId, universityId, resource, variant, scopeVersion),
+      userId,
+      universityId,
+      schemaVersion: CLIENT_CACHE_SCHEMA,
+      savedAt: new Date().toISOString(),
+      data,
+    } satisfies ClientCacheEntry<T>),
+  );
+}
+
+export function clientCacheFresh(entry: ClientCacheEntry, maxAgeMs = 30_000): boolean {
+  return Date.now() - new Date(entry.savedAt).getTime() <= maxAgeMs;
+}
+
+/** A successful mutation invalidates every tab payload; the next read refetches. */
+export async function purgeAllClientCache(): Promise<void> {
+  await withStore<undefined>(CLIENT_CACHE_STORE, "readwrite", (store) => store.clear());
+}
+
+/** Delete every cached tab payload for one account, leaving its outbox untouched. */
+export async function purgeClientCache(userId: string, universityId: string): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    const transaction = db.transaction(CLIENT_CACHE_STORE, "readwrite");
+    const request = transaction.objectStore(CLIENT_CACHE_STORE).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const row = cursor.value as ClientCacheEntry;
+      if (row.userId === userId && row.universityId === universityId) cursor.delete();
+      cursor.continue();
+    };
+    transaction.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    transaction.onerror = () => {
+      db.close();
+      resolve();
+    };
+  });
+}
+
+/** Purge when memberships, blocks, mutes or roles changed since the last visit. */
+export async function syncViewerScope(userId: string, universityId: string, scopeVersion: string): Promise<void> {
+  try {
+    const key = `konnekt_scope_${userId}`;
+    const previous = localStorage.getItem(key);
+    if (previous && previous !== scopeVersion) await purgeClientCache(userId, universityId);
+    localStorage.setItem(key, scopeVersion);
+  } catch {
+    // Private mode may refuse storage; the cache key still changes.
+  }
 }
 
 export async function cacheFeed(userId: string, filter: string, posts: PostView[]): Promise<void> {

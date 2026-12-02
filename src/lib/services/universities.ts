@@ -14,6 +14,9 @@ export interface PublicUniversity {
   slug: string;
   logoUrl: string | null;
   accentColor: string;
+  status: "ACTIVE" | "WAITLIST" | "OFF";
+  /** Coarse bucket only; absent when fewer than 10 reviews exist in 30 days. */
+  reviewTimeHint: string | null;
   labels: LayerLabels;
   idCardEnabled: boolean;
   vouchingEnabled: boolean;
@@ -50,7 +53,21 @@ export function parseFeatureFlags(value: unknown): Record<string, boolean> {
   );
 }
 
-function toPublic(university: University): PublicUniversity {
+export type ReviewTimeHint = "within a few hours" | "within a day" | "within 2 to 3 days";
+
+/** Minimum sample before a university gets a public review-time hint. */
+export const REVIEW_HINT_MIN_SAMPLE = 10;
+
+export function reviewTimeHint(durationsMs: readonly number[]): ReviewTimeHint | null {
+  if (durationsMs.length < REVIEW_HINT_MIN_SAMPLE) return null;
+  const sorted = [...durationsMs].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+  if (median <= 6 * 60 * 60 * 1000) return "within a few hours";
+  if (median <= 24 * 60 * 60 * 1000) return "within a day";
+  return "within 2 to 3 days";
+}
+
+function toPublic(university: University, hint: ReviewTimeHint | null = null): PublicUniversity {
   return {
     id: university.id,
     name: university.name,
@@ -58,6 +75,8 @@ function toPublic(university: University): PublicUniversity {
     slug: university.slug,
     logoUrl: university.logoUrl,
     accentColor: university.accentColor,
+    status: university.status,
+    reviewTimeHint: hint,
     labels: parseLabels(university.labels),
     idCardEnabled: university.idCardEnabled,
     vouchingEnabled: university.vouchingEnabled,
@@ -68,7 +87,9 @@ function toPublic(university: University): PublicUniversity {
 }
 
 export async function listActiveUniversities(): Promise<PublicUniversity[]> {
-  const rows = await platformDb.university.findMany({
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const [rows, decisions] = await Promise.all([
+    platformDb.university.findMany({
     where: { status: "ACTIVE" },
     orderBy: { name: "asc" },
     take: 500,
@@ -90,14 +111,34 @@ export async function listActiveUniversities(): Promise<PublicUniversity[]> {
       createdAt: true,
       updatedAt: true,
     },
-  });
-  return rows.map((row) => toPublic(row as University));
+    }),
+    platformDb.verificationRequest.findMany({
+      where: { status: { in: ["APPROVED", "REJECTED"] }, decidedAt: { gte: since } },
+      select: { universityId: true, createdAt: true, decidedAt: true },
+      take: 20_000,
+    }),
+  ]);
+  const durations = new Map<string, number[]>();
+  for (const decision of decisions) {
+    if (!decision.decidedAt) continue;
+    const list = durations.get(decision.universityId) ?? [];
+    list.push(Math.max(0, decision.decidedAt.getTime() - decision.createdAt.getTime()));
+    durations.set(decision.universityId, list);
+  }
+  return rows.map((row) => toPublic(row as University, reviewTimeHint(durations.get(row.id) ?? [])));
 }
 
 export async function findActiveUniversityBySlug(slug: string): Promise<PublicUniversity | null> {
   const row = await platformDb.university.findFirst({
     where: { slug, status: "ACTIVE" },
   });
+  return row ? toPublic(row) : null;
+}
+
+/** Login branding only: never exposes more than the public directory fields. */
+export async function findUniversityBrandingBySlug(slug: string): Promise<PublicUniversity | null> {
+  if (!/^[a-z0-9-]{1,80}$/.test(slug)) return null;
+  const row = await platformDb.university.findFirst({ where: { slug } });
   return row ? toPublic(row) : null;
 }
 

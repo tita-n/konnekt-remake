@@ -29,6 +29,7 @@ export const envSchema = z
     ),
     AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
     SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+    RATE_LIMIT_MULTIPLIER: z.coerce.number().min(1).max(10).default(1),
     TURNSTILE_BYPASS: z
       .enum(["0", "1"])
       .default("0")

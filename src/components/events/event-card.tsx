@@ -228,7 +228,7 @@ function EventCardState({
     );
   }
   return (
-    <Link href={`/events/${event.id}`} className={cn(base, "bg-accent text-accent-fg hover:bg-accent-hover")}>
+    <Link href={`/events/${event.id}`} data-rum-tap="rsvp" className={cn(base, "bg-accent text-accent-fg hover:bg-accent-hover")}>
       RSVP
     </Link>
   );

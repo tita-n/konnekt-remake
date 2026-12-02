@@ -6,7 +6,17 @@ import { ArrowUp, Check, Clock, CloudOff, Loader2, Plus, RefreshCw, TrendingUp, 
 import type { DraftView, FeedFilter, FeedFilterOption, FeedPage, TrendingTag } from "@/lib/posts/types";
 import { formatCompactCount } from "@/lib/domain/card-presentation";
 import { apiGet } from "@/lib/posts/client";
-import { cacheFeed, flushOutbox, listOutbox, readCachedFeed, type OutboxItem } from "@/lib/offline/store";
+import {
+  cacheFeed,
+  clientCacheFresh,
+  flushOutbox,
+  listOutbox,
+  readCachedFeed,
+  readClientCache,
+  syncViewerScope,
+  writeClientCache,
+  type OutboxItem,
+} from "@/lib/offline/store";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton, SkeletonText } from "@/components/ui/display";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
@@ -28,12 +38,16 @@ function useDataSaver(): boolean {
 
 export function PulseFeed({
   viewerId,
+  universityId,
+  scopeVersion,
   initialFeed,
   initialTrending,
   filters,
   continueDraft = null,
 }: {
   viewerId: string;
+  universityId: string;
+  scopeVersion: string;
   initialFeed: FeedPage;
   initialTrending: TrendingTag[];
   filters: FeedFilterOption[];
@@ -64,6 +78,12 @@ export function PulseFeed({
 
   const loadFirst = useCallback(
     async (nextFilter: FeedFilter, options: { quietly?: boolean } = {}) => {
+      const cached = await readClientCache<FeedPage>(viewerId, universityId, "feed", nextFilter, scopeVersion);
+      if (!options.quietly && cached && clientCacheFresh(cached)) {
+        setFeed(cached.data);
+        setLoading(false);
+        return;
+      }
       if (!options.quietly) setLoading(true);
       setError(null);
       try {
@@ -72,6 +92,7 @@ export function PulseFeed({
         setNewCount(0);
         etag.current = null;
         await cacheFeed(viewerId, nextFilter, data.posts);
+        await writeClientCache(viewerId, universityId, "feed", nextFilter, data, scopeVersion);
         if (!options.quietly) window.scrollTo({ top: 0, behavior: "smooth" });
       } catch (err) {
         if (!options.quietly) setError(err instanceof Error ? err.message : "Couldn't load your Pulse.");
@@ -79,12 +100,13 @@ export function PulseFeed({
         if (!options.quietly) setLoading(false);
       }
     },
-    [viewerId],
+    [viewerId, universityId, scopeVersion],
   );
 
   useEffect(() => {
     void cacheFeed(viewerId, "all", initialFeed.posts);
-  }, [viewerId, initialFeed]);
+    void syncViewerScope(viewerId, universityId, scopeVersion);
+  }, [viewerId, universityId, scopeVersion, initialFeed]);
 
   useEffect(() => {
     setOnline(navigator.onLine);

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { authenticate } from "@/lib/services/login";
 import { createSession, revokeCurrentSession } from "@/lib/auth/session";
+import { LAST_CAMPUS_COOKIE, campusCookieOptions } from "@/lib/auth/campus-cookie";
+import { cookies } from "next/headers";
 import { landingPath, safeNextPath } from "@/lib/auth/landing";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { requestContext, turnstileToken } from "@/lib/security/request";
@@ -68,6 +70,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   // Session rotation: any existing session on this browser is destroyed first.
   await revokeCurrentSession().catch(() => undefined);
   await createSession(result.user.id, result.user.universityId);
+  (await cookies()).set(LAST_CAMPUS_COOKIE, result.user.universitySlug, campusCookieOptions());
 
   await writeAudit({
     actorId: result.user.id,

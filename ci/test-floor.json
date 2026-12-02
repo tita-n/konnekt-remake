@@ -1,6 +1,6 @@
 {
-  "unit": 232,
-  "integration": 70,
-  "e2e": 51,
+  "unit": 286,
+  "integration": 83,
+  "e2e": 58,
   "note": "Raising a floor is allowed with new tests. Lowering it requires explicit PR justification."
 }

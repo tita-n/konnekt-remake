@@ -34,6 +34,10 @@ export interface SessionUser {
   deletedRequestedAt: Date | null;
   purgeAfter: Date | null;
   roles: Array<{ role: string; universityId: string | null }>;
+  /** Cheap viewer-scope token: memberships, blocks, mutes and roles. */
+  scopeVersion: string;
+  /** Loaded with the session so the viewer does not re-query its own node. */
+  department?: { id: string; path: string | null; type: string } | null;
   university: {
     id: string;
     name: string;
@@ -51,6 +55,11 @@ export interface SessionUser {
     policyVersion: string;
     timezone: string;
   };
+}
+
+/** Suspended and deleting accounts may read the suspended/deletion screen, not the app APIs. */
+export function sessionMayUseApp(user: Pick<SessionUser, "status">): boolean {
+  return user.status !== "SUSPENDED" && user.status !== "DELETED_PENDING";
 }
 
 export interface SessionRecord {
@@ -141,73 +150,100 @@ export async function revokeSession(userId: string, sessionId: string): Promise<
   return result.count === 1;
 }
 
+/**
+ * Resolve a session token against the session and user tables only. Exported
+ * separately from the cookie reader so integration tests can prove revoked,
+ * expired, deleted and cross-tenant sessions fail without a browser.
+ */
+export async function loadSessionByToken(token: string): Promise<{ session: SessionRecord; user: SessionUser } | null> {
+  // One simple-protocol statement. A Prisma model read with nested relations
+  // made several extended-protocol waits; this returns the same shape in one
+  // reply. JSON dates are converted back to Date below.
+  const rows = await platformDb.$queryRaw<Array<{
+    id: string;
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+    revokedAt: Date | null;
+    lastSeenAt: Date | null;
+    user: Record<string, unknown>;
+  }>>`
+    SELECT s.id, s."userId", s."tokenHash", s."expiresAt", s."revokedAt", s."lastSeenAt",
+      json_build_object(
+        'id', u.id,
+        'universityId', u."universityId",
+        'email', u.email,
+        'emailVerified', u."emailVerified",
+        'username', u.username,
+        'fullName', u."fullName",
+        'photoUrl', u."photoUrl",
+        'bio', u.bio,
+        'status', u.status,
+        'matricNumber', u."matricNumber",
+        'departmentNodeId', u."departmentNodeId",
+        'level', u.level,
+        'isPostgraduate', u."isPostgraduate",
+        'interests', u.interests,
+        'departmentVisibility', u."departmentVisibility",
+        'levelVisibility', u."levelVisibility",
+        'showEventAttendance', u."showEventAttendance",
+        'createdAt', u."createdAt",
+        'onboardingCompletedAt', u."onboardingCompletedAt",
+        'deletedRequestedAt', u."deletedRequestedAt",
+        'purgeAfter', u."purgeAfter",
+        'roles', COALESCE((SELECT json_agg(json_build_object('role', r.role, 'universityId', r."universityId")) FROM "RoleAssignment" r WHERE r."userId" = u.id), '[]'::json),
+        'scopeVersion', concat_ws(':', u."updatedAt",
+          (SELECT count(*)::text || COALESCE(max(cm."updatedAt")::text, '') FROM "CommunityMember" cm WHERE cm."userId" = u.id),
+          (SELECT count(*)::text || COALESCE(max(b."createdAt")::text, '') FROM "Block" b WHERE b."userId" = u.id),
+          (SELECT count(*)::text || COALESCE(max(m."createdAt")::text, '') FROM "Mute" m WHERE m."userId" = u.id),
+          (SELECT count(*)::text || COALESCE(max(ra."createdAt")::text, '') FROM "RoleAssignment" ra WHERE ra."userId" = u.id)
+        ),
+        'department', CASE WHEN d.id IS NULL THEN NULL ELSE json_build_object('id', d.id, 'path', d.path, 'type', d.type) END,
+        'university', json_build_object(
+          'id', un.id, 'name', un.name, 'shortName', un."shortName", 'slug', un.slug,
+          'logoUrl', un."logoUrl", 'accentColor', un."accentColor", 'status', un.status,
+          'labels', un.labels, 'featureFlags', un."featureFlags", 'idCardEnabled', un."idCardEnabled",
+          'vouchingEnabled', un."vouchingEnabled", 'studentEmailDomains', un."studentEmailDomains",
+          'matricPattern', un."matricPattern", 'policyVersion', un."policyVersion", 'timezone', un.timezone
+        )
+      ) AS user
+    FROM "Session" s
+    JOIN "User" u ON u.id = s."userId" AND s."universityId" = u."universityId"
+    JOIN "University" un ON un.id = u."universityId"
+    LEFT JOIN "AcademicNode" d ON d.id = u."departmentNodeId"
+    WHERE s."tokenHash" = ${sha256(token)} AND s."revokedAt" IS NULL AND s."expiresAt" > NOW()
+    LIMIT 1`;
+  const record = rows[0];
+  if (!record?.user) return null;
+  const rawUser = record.user as Record<string, unknown>;
+  for (const key of ["createdAt", "onboardingCompletedAt", "deletedRequestedAt", "purgeAfter"] as const) {
+    if (typeof rawUser[key] === "string") rawUser[key] = new Date(rawUser[key] as string);
+  }
+  const user = rawUser as unknown as SessionUser;
+  const session: SessionRecord = {
+    id: record.id,
+    userId: record.userId,
+    tokenHash: record.tokenHash,
+    expiresAt: record.expiresAt,
+    revokedAt: record.revokedAt,
+  };
+
+  // Touch lastSeen at most once an hour per session to avoid write amplification.
+  // It must not block the request: the read above is the only auth round trip.
+  const lastSeenCutoff = new Date(Date.now() - 60 * 60 * 1000);
+  void platformDb.session
+    .updateMany({ where: { id: session.id, lastSeenAt: { lt: lastSeenCutoff } }, data: { lastSeenAt: new Date() } })
+    .catch(() => undefined);
+
+  return { session, user };
+}
+
 /** Resolve the current session, or null. Never throws for a stale cookie. */
 export async function getSession(): Promise<{ session: SessionRecord; user: SessionUser } | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-
-  const session = await platformDb.session.findFirst({
-    where: { tokenHash: sha256(token), revokedAt: null, expiresAt: { gt: new Date() } },
-    select: { id: true, userId: true, tokenHash: true, expiresAt: true, revokedAt: true },
-  });
-  if (!session) return null;
-
-  const user = await platformDb.user.findUnique({
-    where: { id: session.userId },
-    select: {
-      id: true,
-      universityId: true,
-      email: true,
-      emailVerified: true,
-      username: true,
-      fullName: true,
-      photoUrl: true,
-      bio: true,
-      status: true,
-      matricNumber: true,
-      departmentNodeId: true,
-      level: true,
-      isPostgraduate: true,
-      interests: true,
-      departmentVisibility: true,
-      levelVisibility: true,
-      showEventAttendance: true,
-      createdAt: true,
-      onboardingCompletedAt: true,
-      deletedRequestedAt: true,
-      purgeAfter: true,
-      roles: { select: { role: true, universityId: true } },
-      university: {
-        select: {
-          id: true,
-          name: true,
-          shortName: true,
-          slug: true,
-          logoUrl: true,
-          accentColor: true,
-          status: true,
-          labels: true,
-          featureFlags: true,
-          idCardEnabled: true,
-          vouchingEnabled: true,
-          studentEmailDomains: true,
-          matricPattern: true,
-          policyVersion: true,
-          timezone: true,
-        },
-      },
-    },
-  });
-  if (!user) return null;
-
-  // Touch lastSeen at most once an hour per session to avoid write amplification.
-  const lastSeenCutoff = new Date(Date.now() - 60 * 60 * 1000);
-  await platformDb.session
-    .updateMany({ where: { id: session.id, lastSeenAt: { lt: lastSeenCutoff } }, data: { lastSeenAt: new Date() } })
-    .catch(() => undefined);
-
-  return { session, user };
+  return loadSessionByToken(token);
 }
 
 /**

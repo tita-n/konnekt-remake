@@ -190,14 +190,17 @@ function withRecentActivity(lookup: ViewerLookup, text: string | null): ViewerLo
 
 export async function listMyCommunities(viewer: SocialViewer): Promise<CommunityMinePayload> {
   const db = tenantDb(viewer.universityId);
-  const memberships = await db.communityMember.findMany({
-    where: {
-      userId: viewer.userId,
-      status: "ACTIVE",
-      community: { status: { in: ["ACTIVE", "ARCHIVED"] } },
-    },
-    select: { communityId: true, lastSeenAt: true },
-  });
+  const [memberships, invitations] = await Promise.all([
+    db.communityMember.findMany({
+      where: {
+        userId: viewer.userId,
+        status: "ACTIVE",
+        community: { status: { in: ["ACTIVE", "ARCHIVED"] } },
+      },
+      select: { communityId: true, lastSeenAt: true },
+    }),
+    listPendingInvitations(viewer),
+  ]);
   const seenByCommunity = new Map(memberships.map((row) => [row.communityId, row.lastSeenAt]));
   const rows = memberships.length
     ? await db.community.findMany({
@@ -206,23 +209,24 @@ export async function listMyCommunities(viewer: SocialViewer): Promise<Community
       })
     : [];
 
+  const conditions = rows.map((row) => ({
+    communityId: row.id,
+    createdAt: { gt: seenByCommunity.get(row.id) ?? new Date(0) },
+  }));
+  const [grouped, lookups] = await Promise.all([
+    rows.length > 0
+      ? db.post.groupBy({
+          by: ["communityId"],
+          where: { status: "ACTIVE", OR: conditions },
+          _count: { _all: true },
+        })
+      : Promise.resolve([]),
+    loadViewerLookups(db, viewer.userId, rows),
+  ]);
   const newCounts = new Map<string, number>();
-  if (rows.length > 0) {
-    const conditions = rows.map((row) => ({
-      communityId: row.id,
-      createdAt: { gt: seenByCommunity.get(row.id) ?? new Date(0) },
-    }));
-    const grouped = await db.post.groupBy({
-      by: ["communityId"],
-      where: { status: "ACTIVE", OR: conditions },
-      _count: { _all: true },
-    });
-    for (const row of grouped) {
-      if (row.communityId) newCounts.set(row.communityId, row._count._all);
-    }
+  for (const row of grouped) {
+    if (row.communityId) newCounts.set(row.communityId, row._count._all);
   }
-
-  const lookups = await loadViewerLookups(db, viewer.userId, rows);
   const cards = rows
     .map((row) => {
       const lookup = lookups.get(row.id);
@@ -252,7 +256,6 @@ export async function listMyCommunities(viewer: SocialViewer): Promise<Community
           : b.memberCount - a.memberCount;
     });
 
-  const invitations = await listPendingInvitations(viewer);
   return {
     active: cards.filter((card) => card.status === "ACTIVE").slice(0, 6),
     rest: cards.filter((card) => card.status !== "ACTIVE" || cards.indexOf(card) >= 6),
@@ -266,7 +269,10 @@ export async function listDiscoverCommunities(
 ): Promise<CommunityDiscoverPayload> {
   const db = tenantDb(viewer.universityId);
   const q = options.q?.trim() ?? "";
-  const [relationships, banned] = await Promise.all([
+  const discovery = !q && !options.category;
+  // Trending and suggested do not depend on the search page. Start them in the
+  // same wave as the viewer lookups instead of after the page has rendered.
+  const [relationships, banned, trending, suggested] = await Promise.all([
     db.block.findMany({
       where: { OR: [{ userId: viewer.userId }, { blockedUserId: viewer.userId }] },
       select: { userId: true, blockedUserId: true },
@@ -275,6 +281,8 @@ export async function listDiscoverCommunities(
       where: { userId: viewer.userId, status: "BANNED" },
       select: { communityId: true },
     }),
+    discovery ? listTrendingCommunities(viewer) : Promise.resolve([]),
+    discovery ? listSuggestedCommunities(viewer) : Promise.resolve([]),
   ]);
   const hiddenUserIds = [
     ...new Set(
@@ -307,6 +315,7 @@ export async function listDiscoverCommunities(
     where,
     orderBy: [{ lastActivityAt: "desc" }, { id: "desc" }],
     take: COMMUNITY_PAGE_SIZE + 1,
+    relationLoadStrategy: "join",
     select: communityCardSelect,
   });
   const hasMore = rows.length > COMMUNITY_PAGE_SIZE;
@@ -317,9 +326,6 @@ export async function listDiscoverCommunities(
     return lookup ? [toCard(row, lookup)] : [];
   });
 
-  const [trending, suggested] = q || options.category
-    ? [[], []]
-    : await Promise.all([listTrendingCommunities(viewer), listSuggestedCommunities(viewer)]);
   const lastPageRow = pageRows[pageRows.length - 1];
 
   return {
@@ -351,6 +357,7 @@ async function communityRowsByIds(
   const db = tenantDb(viewer.universityId);
   const rows = await db.community.findMany({
     where: { id: { in: ids }, status: "ACTIVE", privacy: { in: ["PUBLIC", "REQUEST"] } },
+    relationLoadStrategy: "join",
     select: communityCardSelect,
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -1642,18 +1649,19 @@ export async function listPendingInvitations(viewer: SocialViewer): Promise<Pend
           iconPublicId: true,
           isOfficial: true,
           memberCount: true,
+          // Include the viewer's own membership in the same read instead of a
+          // second round trip to filter out invites for communities joined since.
+          members: {
+            where: { userId: viewer.userId, status: "ACTIVE" },
+            select: { communityId: true },
+          },
         },
       },
       createdBy: { select: { username: true, fullName: true } },
     },
   });
-  const memberIds = await db.communityMember.findMany({
-    where: { userId: viewer.userId, status: "ACTIVE", communityId: { in: rows.map((row) => row.community.id) } },
-    select: { communityId: true },
-  });
-  const joined = new Set(memberIds.map((row) => row.communityId));
   return rows
-    .filter((row) => !joined.has(row.community.id) && inviteIsUsable(row, now))
+    .filter((row) => row.community.members.length === 0 && inviteIsUsable(row, now))
     .map((row) => ({
       id: row.id,
       community: {
