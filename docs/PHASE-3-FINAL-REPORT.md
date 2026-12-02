@@ -101,7 +101,7 @@ scope in cache keys; campus slug cookie; ten-decision review-hint minimum.
 - Baseline `main` at `8774a0f`: typecheck, lint, migrations, invariants,
   277 unit, 77 integration and 51 e2e.
 - PR A CI: unit 282, integration 83, e2e 55.
-- PR F floor after the final merge: unit 286, integration 83, e2e 58.
+- Final `main` after PR F: **291 unit, 84 integration, 58 e2e** discovered, 0 skipped. The checked floor is 286/83/58.
 - PR B adds RUM unit/integration tests and reuses the raised floor after A.
 - PR C adds the viewer-scope unit test and two cache browser tests.
 - PR F adds campus/review-hint tests, one login browser test and the deletion
