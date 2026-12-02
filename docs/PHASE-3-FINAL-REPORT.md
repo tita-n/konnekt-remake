@@ -7,11 +7,11 @@ security control, tenancy invariant, test, threshold or baseline was lowered.
 
 | PR | Branch | What shipped | State |
 | --- | --- | --- | --- |
-| A | `feat/pr-a-admin-safety` | Guarded recovery, platform people directory, authority matrix, session/app gate | See merge log |
-| B | `feat/pr-b-real-user-monitoring` | Aggregate-only RUM, platform dashboard/CSV, privacy version | See merge log |
-| C | `feat/pr-c-tab-cache` | Viewer-scoped tab cache for Pulse, Events and Communities | See merge log |
+| A | `feat/pr-a-admin-safety` | Guarded recovery, platform people directory, authority matrix, session/app gate | Merged `ca8a1f8` (#43) |
+| B | `feat/pr-b-real-user-monitoring` | Aggregate-only RUM, platform dashboard/CSV, privacy version | Merged `493811f` (#44) |
+| C | `feat/pr-c-tab-cache` | Viewer-scoped tab cache for Pulse, Events and Communities | Merged `ec69dbe` (#45) |
 | D | — | Raw-SQL loaders for Communities, community page and profile | **Not implemented** |
-| F | `feat/pr-f-ui-handoffs` | Campus login, review-time hints, audit seed, copy fix | See merge log |
+| F | `feat/pr-f-ui-handoffs` | Campus login, review-time hints, audit seed, copy fix | Merged `7198c21` (#46) |
 | E | `feat/pr-e-cold-start` | Cold-start measurement, this report | Docs only |
 
 ## Admin safety (PR A)
@@ -100,7 +100,8 @@ scope in cache keys; campus slug cookie; ten-decision review-hint minimum.
 
 - Baseline `main` at `8774a0f`: typecheck, lint, migrations, invariants,
   277 unit, 77 integration and 51 e2e.
-- PR A latest CI: unit 282, integration 83, e2e 55.
+- PR A CI: unit 282, integration 83, e2e 55.
+- PR F floor after the final merge: unit 286, integration 83, e2e 58.
 - PR B adds RUM unit/integration tests and reuses the raised floor after A.
 - PR C adds the viewer-scope unit test and two cache browser tests.
 - PR F adds campus/review-hint tests, one login browser test and the deletion
