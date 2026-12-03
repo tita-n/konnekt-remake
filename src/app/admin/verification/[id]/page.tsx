@@ -26,7 +26,7 @@ export default async function VerificationDetailPage({ params }: { params: Promi
 
   return (
     <div className="space-y-5">
-      <Link href="/admin/verification" className="inline-flex min-h-10 items-center gap-1.5 text-small font-semibold text-fg-muted hover:text-fg">
+      <Link href="/admin/verification" className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-fg-muted hover:text-fg min-w-11">
         <ArrowLeft aria-hidden="true" className="size-4" /> Queue
       </Link>
 
@@ -40,7 +40,7 @@ export default async function VerificationDetailPage({ params }: { params: Promi
         <RubberStamp status={stampStatus} />
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.1fr_1fr]">
         <Card className="overflow-hidden">
           <div className="border-b border-border px-4 py-3">
             <h2 className="text-h3 text-fg">Submitted document</h2>

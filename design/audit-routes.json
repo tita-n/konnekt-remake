@@ -1,9 +1,12 @@
 {
   "version": 1,
-  "description": "Live Konnekt screens audited by CI. Tokens in braces resolve against the demo seed at runtime; click actions reach client-only tabs and chips.",
+  "description": "Live Konnekt screens audited by CI. Tokens in braces resolve against the demo seed at runtime; click actions reach client-only tabs and chips. A session-gated screen carries the role whose account actually sees that state, so an entry can never quietly measure the login page instead.",
   "roles": {
     "anonymous": null,
     "student": "student@nova.edu.ng",
+    "student-pending": "pending@nova.edu.ng",
+    "student-rejected": "rejected@nova.edu.ng",
+    "student-suspended": "suspended@nova.edu.ng",
     "admin": "admin@nova.edu.ng",
     "platform": "admin@konnekt.ng",
     "deleted": "deleted@nova.edu.ng"
@@ -118,96 +121,22 @@
       "id": "public",
       "label": "Public and auth",
       "routes": [
-        {
-          "id": "welcome",
-          "path": "/",
-          "role": "anonymous",
-          "state": "welcome"
-        },
-        {
-          "id": "find-university",
-          "path": "/signup",
-          "role": "anonymous",
-          "state": "find university"
-        },
-        {
-          "id": "signup-methods",
-          "path": "/signup/nova-university",
-          "role": "anonymous",
-          "state": "verification methods"
-        },
-        {
-          "id": "signup-email",
-          "path": "/signup/nova-university/email",
-          "role": "anonymous",
-          "state": "student email"
-        },
-        {
-          "id": "signup-id",
-          "path": "/signup/nova-university/id",
-          "role": "anonymous",
-          "state": "ID card"
-        },
-        {
-          "id": "signup-vouch",
-          "path": "/signup/nova-university/vouch",
-          "role": "anonymous",
-          "state": "vouch"
-        },
-        {
-          "id": "login",
-          "path": "/login",
-          "role": "anonymous",
-          "state": "login"
-        },
-        {
-          "id": "forgot-password",
-          "path": "/forgot-password",
-          "role": "anonymous",
-          "state": "forgot password"
-        },
-        {
-          "id": "reset-password",
-          "path": "/reset-password?token=demo-invalid",
-          "role": "anonymous",
-          "state": "invalid reset token"
-        },
-        {
-          "id": "legal-terms",
-          "path": "/legal/terms",
-          "role": "anonymous",
-          "state": "terms"
-        },
-        {
-          "id": "legal-privacy",
-          "path": "/legal/privacy",
-          "role": "anonymous",
-          "state": "privacy"
-        },
-        {
-          "id": "install",
-          "path": "/install",
-          "role": "anonymous",
-          "state": "install"
-        },
-        {
-          "id": "public-post",
-          "path": "/p/{postId}",
-          "role": "anonymous",
-          "state": "public post preview"
-        },
-        {
-          "id": "public-event",
-          "path": "/e/{eventUpcomingId}",
-          "role": "anonymous",
-          "state": "public event preview"
-        },
-        {
-          "id": "invalid-invite",
-          "path": "/invite/not-a-real-invite",
-          "role": "anonymous",
-          "state": "invalid invite"
-        }
+        { "id": "welcome", "path": "/", "role": "anonymous", "state": "welcome", "evidence": true },
+        { "id": "find-university", "path": "/signup", "role": "anonymous", "state": "find university" },
+        { "id": "signup-methods", "path": "/signup/nova-university", "role": "anonymous", "state": "verification methods", "evidence": true },
+        { "id": "signup-email", "path": "/signup/nova-university/email", "role": "anonymous", "state": "student email", "evidence": true },
+        { "id": "signup-id", "path": "/signup/nova-university/id", "role": "anonymous", "state": "ID card", "evidence": true },
+        { "id": "signup-vouch", "path": "/signup/nova-university/vouch", "role": "anonymous", "state": "vouch", "evidence": true },
+        { "id": "login", "path": "/login", "role": "anonymous", "state": "login", "evidence": true },
+        { "id": "login-campus", "path": "/login?campus=nova-university", "role": "anonymous", "state": "campus-branded login", "evidence": true },
+        { "id": "forgot-password", "path": "/forgot-password", "role": "anonymous", "state": "forgot password" },
+        { "id": "reset-password", "path": "/reset-password?token=demo-invalid", "role": "anonymous", "state": "invalid reset token", "evidence": true },
+        { "id": "legal-terms", "path": "/legal/terms", "role": "anonymous", "state": "terms" },
+        { "id": "legal-privacy", "path": "/legal/privacy", "role": "anonymous", "state": "privacy" },
+        { "id": "install", "path": "/install", "role": "anonymous", "state": "install" },
+        { "id": "public-post", "path": "/p/{postId}", "role": "anonymous", "state": "public post preview" },
+        { "id": "public-event", "path": "/e/{eventUpcomingId}", "role": "anonymous", "state": "public event preview" },
+        { "id": "invalid-invite", "path": "/invite/not-a-real-invite", "role": "anonymous", "state": "invalid invite" }
       ]
     },
     {
@@ -838,43 +767,13 @@
       "id": "system",
       "label": "System states",
       "routes": [
-        {
-          "id": "offline",
-          "path": "/offline",
-          "role": "anonymous",
-          "state": "offline"
-        },
-        {
-          "id": "status",
-          "path": "/status",
-          "role": "anonymous",
-          "state": "status"
-        },
-        {
-          "id": "status-resubmit",
-          "path": "/status/resubmit",
-          "role": "anonymous",
-          "state": "resubmit"
-        },
-        {
-          "id": "suspended",
-          "path": "/suspended",
-          "role": "anonymous",
-          "state": "suspended"
-        },
-        {
-          "id": "account-deleted",
-          "path": "/account/deleted",
-          "role": "deleted",
-          "state": "deleted"
-        },
-        {
-          "id": "not-found",
-          "path": "/events/not-a-real-event",
-          "role": "student",
-          "state": "not found",
-          "expectedStatus": 404
-        }
+        { "id": "offline", "path": "/offline", "role": "anonymous", "state": "offline" },
+        { "id": "onboarding", "path": "/onboarding", "role": "student-pending", "state": "finish profile wizard", "evidence": true },
+        { "id": "status", "path": "/status", "role": "student-pending", "state": "awaiting review", "evidence": true },
+        { "id": "status-resubmit", "path": "/status/resubmit", "role": "student-rejected", "state": "resubmit" },
+        { "id": "suspended", "path": "/suspended", "role": "student-suspended", "state": "suspended", "evidence": true },
+        { "id": "account-deleted", "path": "/account/deleted", "role": "deleted", "state": "deleted", "evidence": true },
+        { "id": "not-found", "path": "/events/not-a-real-event", "role": "student", "state": "not found", "expectedStatus": 404 }
       ]
     }
   ]

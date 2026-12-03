@@ -209,15 +209,22 @@ export function CommunityConsole({ initial, isAdmin }: { initial: CommunityAdmin
           {payload.rows.map((row) => (
             <li key={row.id} className="px-4 py-3">
               <div className="flex items-start gap-3 md:grid md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,0.7fr))_auto] md:items-center">
-                <div className="min-w-0 flex-1">
-                  <Link href={`/c/${row.slug}`} className="truncate text-small font-bold text-fg hover:text-accent-ink">
-                    {row.name}
+                <div className="min-w-0 flex-1 pr-2">
+                  {/* A `truncate` link has to be a block to clip at all, and a 20px-tall
+                      block is a text line the audit rightly calls a 20px target. So the
+                      link is the 44px row it needs to be and the inner span does the
+                      clipping; `-my-2.5` gives the height back to the row. */}
+                  <Link
+                    href={`/c/${row.slug}`}
+                    className="-my-2.5 flex min-h-11 items-center text-fg hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    <span className="min-w-0 truncate text-small font-bold">{row.name}</span>
                   </Link>
-                  <p className="truncate text-tiny text-fg-muted">
+                  <p className="line-clamp-2 text-tiny text-fg-muted">
                     {COMMUNITY_PRIVACY_LABELS[row.privacy]} · {CATEGORY_LABELS.get(row.category) ?? row.category}
                     {row.isOfficial ? " · official" : ""}
                   </p>
-                  <div className="mt-1 flex flex-wrap gap-1 md:hidden">
+                  <div className="mt-1 flex flex-wrap gap-2 md:hidden">
                     <StatusPill status={row.status} />
                     <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[0.625rem] text-fg-muted">{row.memberCount} members</span>
                     {row.reportCount > 0 ? (
@@ -235,14 +242,14 @@ export function CommunityConsole({ initial, isAdmin }: { initial: CommunityAdmin
                 <span className={row.reportCount > 0 ? "hidden text-small font-semibold text-danger md:block" : "hidden text-small text-fg-muted md:block"}>
                   {row.reportCount}
                 </span>
-                <span className="hidden truncate text-tiny text-fg-muted md:block">
+                <span className="hidden text-tiny text-fg-muted md:block">
                   {row.owner ? `@${row.owner.username}` : "No owner"}
                 </span>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-2 pl-1">
                   <Link
                     href={`/c/${row.slug}`}
                     aria-label={`Open ${row.name}`}
-                    className="flex size-9 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                    className="flex size-11 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
                   >
                     <ArrowUpRight aria-hidden="true" className="size-4" />
                   </Link>

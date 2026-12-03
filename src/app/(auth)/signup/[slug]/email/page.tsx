@@ -17,13 +17,15 @@ export default async function StudentEmailPage({ params }: { params: Promise<{ s
   return (
     <div style={accentCssVars(university.accentColor) as React.CSSProperties}>
       <div className="mb-6">
-        <Stepper steps={["Verify", "Account", "Profile"]} current={0} />
+        <Stepper compact steps={["Verify", "Account", "Profile"]} current={0} />
       </div>
       <AuthShell
         title="Use your student email"
-        description="This is the fastest way to prove you're a student. No document review, no waiting."
+        university={university}
+        estimate="About a minute, plus the code that lands in your inbox"
+        description="This is the fastest way to prove you're a student: the code goes only to your university's own email domain. No document review, no waiting."
         backHref={`/signup/${slug}`}
-        backLabel={university.name}
+        backLabel={`Change ${university.shortName}`}
       >
         <StudentEmailForm slug={slug} shortName={university.shortName} domains={university.studentEmailDomains} />
       </AuthShell>

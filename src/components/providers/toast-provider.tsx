@@ -110,7 +110,7 @@ function ToastItem({
             toast.onAction?.();
             onDismiss();
           }}
-          className="min-h-8 shrink-0 rounded-button px-2.5 text-small font-semibold text-accent-ink transition hover:bg-surface-3"
+          className="min-h-11 shrink-0 rounded-button px-2.5 text-small font-semibold text-accent-ink transition hover:bg-surface-3"
         >
           {toast.actionLabel}
         </button>

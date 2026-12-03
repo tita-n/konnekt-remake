@@ -174,7 +174,7 @@ export function OrganiserDashboard({
           {canExport ? (
             <a
               href={`/api/events/${event.id}/attendees/export`}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-button border border-border px-3 text-tiny font-semibold text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-button border border-border px-3 text-tiny font-semibold text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus min-w-11"
             >
               <Download aria-hidden="true" className="size-4" />
               Export CSV
@@ -201,7 +201,7 @@ export function OrganiserDashboard({
               type="button"
               onClick={() => setStatus(filter.value)}
               aria-pressed={status === filter.value}
-              className={`min-h-9 shrink-0 rounded-chip border px-3 text-tiny font-semibold ${
+              className={`min-h-11 min-w-11 shrink-0 rounded-chip border px-3 text-tiny font-semibold ${
                 status === filter.value ? "border-accent bg-accent-soft text-accent-soft-fg" : "border-border text-fg-muted"
               }`}
             >
@@ -217,8 +217,8 @@ export function OrganiserDashboard({
               <li key={attendee.userId} className="flex min-h-16 items-center gap-3 px-3 py-2.5">
                 <Avatar name={attendee.fullName} src={attendee.photoUrl} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-small font-semibold text-fg">{attendee.fullName}</p>
-                  <p className="truncate text-tiny text-fg-muted">
+                  <p className="truncate text-small font-semibold text-fg" title={attendee.fullName}>{attendee.fullName}</p>
+                  <p className="truncate text-tiny text-fg-muted" title={`@${attendee.username}`}>
                     @{attendee.username}
                     {attendee.department ? ` · ${attendee.department}` : ""}
                     {attendee.level ? ` · ${attendee.level} level` : ""}
@@ -296,13 +296,13 @@ export function OrganiserDashboard({
       </section>
 
       <div className="flex items-center gap-2">
-        <Link href={`/events/${event.id}`} className="text-small font-semibold text-accent-ink underline underline-offset-4">
+        <Link href={`/events/${event.id}`} className="inline-flex min-h-11 items-center px-1 text-small font-semibold text-accent-ink underline underline-offset-4">
           View public event
         </Link>
         <span className="text-fg-subtle" aria-hidden="true">
           ·
         </span>
-        <Link href={`/e/${event.id}`} className="text-small font-semibold text-accent-ink underline underline-offset-4">
+        <Link href={`/e/${event.id}`} className="inline-flex min-h-11 items-center px-1 text-small font-semibold text-accent-ink underline underline-offset-4">
           Share card preview
         </Link>
       </div>
@@ -331,7 +331,7 @@ export function OrganiserDashboard({
                 <Avatar name={candidate.fullName} src={candidate.photoUrl} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-small font-semibold text-fg">{candidate.fullName}</p>
-                  <p className="truncate text-tiny text-fg-muted">@{candidate.username}</p>
+                  <p className="truncate text-tiny text-fg-muted" title={`@${candidate.username}`}>@{candidate.username}</p>
                 </div>
                 <Button size="sm" variant="secondary" onClick={() => void addStaff(candidate, "CHECKIN")} loading={busy}>
                   Check-in

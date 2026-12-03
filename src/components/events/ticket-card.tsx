@@ -143,7 +143,7 @@ export function TicketCard({ meta, attendee }: { meta: TicketMeta; attendee?: Ti
 
       <div className="flex items-center justify-center gap-2 text-tiny text-fg-muted">
         <CalendarDays aria-hidden="true" className="size-4" />
-        <a href={`/api/events/${meta.event.id}/ics`} className="font-semibold underline underline-offset-4">
+        <a href={`/api/events/${meta.event.id}/ics`} className="inline-flex min-h-11 items-center px-1 font-semibold underline underline-offset-4">
           Add to calendar
         </a>
       </div>

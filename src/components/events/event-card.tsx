@@ -56,7 +56,17 @@ export function EventCard({
         </p>
       ) : null}
 
-      <Link href={`/events/${event.id}`} className="group block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      {/* The cover is a second pointer for the same destination the title link already
+          carries, so it is not a second tab stop: `tabIndex={-1}` matches what the
+          community card does for its icon link. Naming it as well would give the card
+          two links with the same accessible name, which is what broke e2e run 103/104
+          (getByRole strict mode resolved both) — an unnamed duplicate tab stop is the
+          actual a11y problem, and axe never flags a non-focusable one. */}
+      <Link
+        href={`/events/${event.id}`}
+        tabIndex={-1}
+        className="group block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
         <div className="relative aspect-[16/9] w-full overflow-hidden bg-surface-3">
           {event.coverUrl ? (
             // Covers are re-encoded by the upload pipeline.
@@ -102,18 +112,18 @@ export function EventCard({
           <span className="nums font-display text-[1.375rem] font-bold leading-[1.19] text-fg">{day}</span>
         </div>
         <div className="min-w-0 flex-1">
-          <Link href={`/events/${event.id}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+          <Link href={`/events/${event.id}`} className="block min-h-11 -my-2 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
             <h2 id={`event-${event.id}-title`} className="line-clamp-2 font-display text-[1.0625rem] font-semibold leading-6 text-fg">
               {event.title}
             </h2>
           </Link>
           <p className="mt-1 flex items-center gap-1.5 text-small leading-5 text-fg-muted">
             <MapPin aria-hidden="true" className="size-4 shrink-0" />
-            <span className="truncate">{event.venueName}</span>
+            <span className="line-clamp-2">{event.venueName}</span>
           </p>
           <p className="mt-0.5 flex items-center gap-1.5 text-small leading-5 text-fg-muted">
             <CalendarDays aria-hidden="true" className="size-4 shrink-0" />
-            <span className="nums truncate">
+            <span className="nums line-clamp-2">
               {formatEventTime(event.startsAt, event.timezone)}
               {event.endsAt ? ` – ${formatEventTime(event.endsAt, event.timezone)}` : ""}
             </span>
@@ -141,7 +151,7 @@ export function EventCard({
           ) : (
             <Ticket aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />
           )}
-          <span className="truncate text-[0.8125rem] leading-[1.375rem] nums text-fg-muted">
+          <span className="truncate text-[0.8125rem] leading-[1.375rem] nums text-fg-muted" title={`${event.goingCount > 0 ? `${event.goingCount} going` : "Be the first to go"}${event.waitlistCount > 0 ? ` · ${event.waitlistCount} waitlisted` : ""}`}>
             {event.goingCount > 0 ? `${event.goingCount} going` : "Be the first to go"}
             {event.waitlistCount > 0 ? ` · ${event.waitlistCount} waitlisted` : ""}
           </span>
@@ -168,7 +178,7 @@ function EventCardState({
   isFull: boolean;
 }) {
   const base =
-    "inline-flex h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-button px-3 text-tiny font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+    "inline-flex min-h-11 -my-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-button px-3 text-tiny font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
   const cancelled = event.status === "CANCELLED";
   const ended = Boolean(event.ended);
 

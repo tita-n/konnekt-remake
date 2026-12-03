@@ -77,14 +77,18 @@ function CalendarGrid({
     const next = new Date(Date.UTC(year, month - 1 + delta, 1));
     onMonthChange(next.getUTCFullYear(), next.getUTCMonth() + 1);
   };
+  // Two deliberate bleeds: `-mx-1` under 360px brings the card to a 12px gutter because a
+  // seven-column month grid cannot fit 44px cells inside 16px, and the grid then bleeds the
+  // card’s own padding below 430px so the day cells stay at least 40px wide. The audit's
+  // documented exception (`data-ui-audit="calendar-days"`) is what keeps that honest, not silent.
   return (
-    <div className="rounded-card border border-border bg-surface p-3">
+    <div className="-mx-1 rounded-card border border-border bg-surface p-1.5 min-[430px]:mx-0 min-[430px]:p-3">
       <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={() => move(-1)}
           aria-label="Previous month"
-          className="inline-flex size-10 items-center justify-center rounded-full text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="inline-flex size-11 items-center justify-center rounded-full text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <ChevronLeft aria-hidden="true" className="size-5" />
         </button>
@@ -95,14 +99,17 @@ function CalendarGrid({
           type="button"
           onClick={() => move(1)}
           aria-label="Next month"
-          className="inline-flex size-10 items-center justify-center rounded-full text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="inline-flex size-11 items-center justify-center rounded-full text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <ChevronRight aria-hidden="true" className="size-5" />
         </button>
       </div>
-      <div className="mt-2 grid grid-cols-7 gap-1 text-center">
+      <div
+        data-ui-audit="calendar-days"
+        className="mt-2 -mx-2 grid grid-cols-7 gap-0 px-2 text-center min-[430px]:mx-0 min-[430px]:gap-1 min-[430px]:px-0"
+      >
         {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => (
-          <span key={`${day}-${index}`} className="py-1 text-[0.625rem] font-bold uppercase text-fg-subtle" aria-hidden="true">
+          <span key={`${day}-${index}`} className="py-1 pb-2 text-[0.625rem] font-bold uppercase text-fg-subtle" aria-hidden="true">
             {day}
           </span>
         ))}
@@ -114,17 +121,21 @@ function CalendarGrid({
               onClick={() => onSelectDay(selectedDay === cell.key ? null : cell.key)}
               aria-pressed={selectedDay === cell.key}
               aria-label={`${cell.day}, ${byDay.get(cell.key) ?? 0} events`}
-              className={cn(
-                "relative flex aspect-square flex-col items-center justify-center rounded-button text-small font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-                selectedDay === cell.key ? "bg-accent text-accent-fg" : "text-fg hover:bg-surface-2",
-              )}
+              className="group relative flex h-11 min-h-11 w-full flex-col items-center justify-center rounded-button text-small font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              {cell.day}
+              {/* The painted circle stays 34px so the month view keeps its density; the
+                  button behind it is the whole column and 44px tall, which is what a
+                  thumb has to land on. */}
+              <span
+                className={cn(
+                  "flex size-[34px] items-center justify-center rounded-full transition-colors",
+                  selectedDay === cell.key ? "bg-accent text-accent-fg" : "text-fg group-hover:bg-surface-2",
+                )}
+              >
+                {cell.day}
+              </span>
               {byDay.get(cell.key) ? (
-                <span
-                  className={cn("mt-0.5 size-[5px] rounded-full", selectedDay === cell.key ? "bg-accent-fg" : "bg-accent-ink")}
-                  aria-hidden="true"
-                />
+                <span className="mt-0.5 size-[5px] rounded-full bg-accent-ink" aria-hidden="true" />
               ) : null}
             </button>
           ) : (
@@ -234,7 +245,7 @@ export function EventsHub({
           onClick={() => setCategory(null)}
           aria-pressed={category === null}
           className={cn(
-            "min-h-9 shrink-0 rounded-chip border px-3 text-small font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+            "min-h-11 min-w-11 shrink-0 rounded-chip border px-3 text-small font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
             category === null ? "border-accent bg-accent-soft text-accent-soft-fg" : "border-border text-fg-muted hover:bg-surface-2",
           )}
         >
@@ -247,7 +258,7 @@ export function EventsHub({
             onClick={() => setCategory(category === entry.value ? null : entry.value)}
             aria-pressed={category === entry.value}
             className={cn(
-              "min-h-9 shrink-0 rounded-chip border px-3 text-small font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+              "min-h-11 min-w-11 shrink-0 rounded-chip border px-3 text-small font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
               category === entry.value
                 ? "border-accent bg-accent-soft text-accent-soft-fg"
                 : "border-border text-fg-muted hover:bg-surface-2",

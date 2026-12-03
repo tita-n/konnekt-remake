@@ -82,7 +82,7 @@ export function StudentEmailForm({
               name="intent"
               value="send"
               disabled={pending || cooldown > 0}
-              className="font-semibold text-accent-ink underline-offset-2 hover:underline disabled:text-fg-subtle disabled:no-underline"
+              className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline disabled:text-fg-subtle disabled:no-underline"
             >
               {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
             </button>
@@ -121,7 +121,7 @@ export function StudentEmailForm({
             Can&apos;t get into your school email?{" "}
             <Link
               href={`/signup/${slug}/id`}
-              className="font-semibold text-accent-ink underline-offset-2 hover:underline"
+              className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline"
             >
               Use your ID card instead
             </Link>
