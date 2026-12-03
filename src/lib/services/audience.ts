@@ -51,7 +51,7 @@ async function levelsInScope(
 ): Promise<number[]> {
   const nodes = await db.academicNode.findMany({
     where: { isActive: true },
-    select: { id: true, type: true, levels: true },
+    select: { id: true, type: true, levels: true, path: true, parentPath: true },
   });
   if (isPublicScope(scopePath)) {
     const levels = new Set<number>();
@@ -59,11 +59,19 @@ async function levelsInScope(
     return [...levels].sort((a, b) => a - b);
   }
   const nodeId = scopePath[scopePath.length - 1];
+  if (!nodeId) return [];
   const node = nodes.find((candidate) => candidate.id === nodeId);
   if (!node) return [];
   if (node.type === "DEPARTMENT") return [...node.levels].sort((a, b) => a - b);
+  // A college or faculty offers only the levels of departments beneath it.
+  // Levels from a sibling branch are not in this scope and must not validate.
   const levels = new Set<number>();
-  for (const candidate of nodes) if (candidate.type === "DEPARTMENT") for (const level of candidate.levels) levels.add(level);
+  for (const candidate of nodes) {
+    if (candidate.type !== "DEPARTMENT") continue;
+    const ancestors = (candidate.path || candidate.parentPath || "").split("/").filter(Boolean);
+    if (candidate.id !== nodeId && !ancestors.includes(nodeId)) continue;
+    for (const level of candidate.levels) levels.add(level);
+  }
   if (levels.size === 0) {
     const own = Number(viewerPath[viewerPath.length - 1]);
     if (Number.isInteger(own)) levels.add(own);

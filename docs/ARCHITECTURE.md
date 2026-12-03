@@ -219,3 +219,7 @@ a flush. No raw event is stored.
 p50/p75/p95 for 24 hours or 7 days, split by connection class and colour-coded
 against Core Web Vitals thresholds. The CSV export uses the same query. The
 performance page is deliberately outside any university tenant scope.
+
+## Audience targeting
+
+`src/lib/domain/audience.ts` owns the audience type, kind derivation, labels, `canSeeAudience` and `visibleAudienceFilter`. `src/lib/domain/audience-permissions.ts` decides who may choose which scope and level set per surface. `src/lib/services/audience.ts` wraps that decision for the server, audits denials and estimates reach; `src/lib/services/officers.ts` owns scoped officer lifecycle. The post, event and announcement composers feed `audiencePath` plus `audienceLevels` to the same services, and `/admin/officers` is the only place assignments are made.

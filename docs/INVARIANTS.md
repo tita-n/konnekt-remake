@@ -69,3 +69,15 @@
 | Last active platform admin cannot be removed or suspended | `tests/integration/tenant-isolation.test.ts` | `refuses equal-rank changes and protects the last platform admin in the database` |
 | Content limits are generous and multiplier-aware | `tests/unit/rate-limit-policy.test.ts` | `uses generous hourly and daily windows for posts, comments and reposts`; `multiplies staff content budgets without touching auth limits`; `honours the deployment multiplier in the allowed range` |
 | Rate-limit multiplier stays inside 1 to 10 | `tests/unit/env-validation.test.ts` | `accepts a staging rate-limit multiplier only inside 1 to 10` |
+
+### Audience scope and levels
+
+| Invariant | Test file | Named test(s) |
+| --- | --- | --- |
+| The shared rule matches the pre-change visible set for every viewer and audience | `tests/integration/audience-differential.test.ts` | `posts match the pre-change rule for …`; `events match the pre-change rule for …` |
+| Legacy `LEVEL` rows rewrite once to scope plus level and reruns are idempotent | `tests/integration/audience-differential.test.ts` | `rewrites a legacy LEVEL row once and is idempotent` |
+| Level is evaluated at read time, so promotion closes old targets | `tests/unit/audience.test.ts` | `evaluates the level at read time, so promotion closes old targets` |
+| A student's forged advanced request is 403, audited and writes nothing | `tests/integration/audience-permissions.test.ts` | `rejects a student's advanced request with 403 and audits it before any write` |
+| Officers are assigned/removed with a reason and audited | `tests/integration/audience-permissions.test.ts` | `assigns and removes a scoped officer with an audit reason` |
+| Officers reach only their node and descendants | `tests/integration/audience-permissions.test.ts` | `lets an officer target the college's 100 level and only those students see it` |
+| Advanced targeting has a separate 10-per-day budget | `tests/integration/audience-permissions.test.ts` | `enforces the separate 10-per-day budget for broad officer posts` |

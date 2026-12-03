@@ -206,3 +206,29 @@ Suspensions record a reason, optional end date and actor in the audit log. A
 suspended student sees the reason and date, can appeal (an audited case visible
 on the student's admin page), export their data and sign out. The appeal
 endpoint is rate-limited once per day.
+
+## Audience scope and levels (December 2026)
+
+### An audience is a scope node plus an optional level set
+
+`audiencePath` is now a pure node path; a level is never a path segment. `audienceLevels` is an empty (all levels) or sorted set of class years, and it is evaluated against the viewer's level at read time. The old `LEVEL` preset is stored as the department path plus that level, so a promotion closes old targets without rewriting rows. Any combination other than the four everyday presets stores `CUSTOM`, while legacy kinds stay on legacy rows.
+
+### One shared rule for posts, events and announcements
+
+`canSeeAudience` and `visibleAudienceFilter` in `src/lib/domain/audience.ts` are the only read rules. Feed queries put the level predicate in the same clause as the path so the ranking index still starts the scan; the per-row recheck remains the second line of defence. The exact-vs-legacy differential suite pins the prior visible set for every viewer and audience.
+
+### Officers are scoped, reasoned and audited
+
+`OFFICER` sits at rank 30, the same tier as moderator/reviewer/official, and stores its one academic node in `RoleAssignment.scopeNodeId`. University admins of that university and platform admins may assign or remove one, with a 3–300 character reason and an audit event; removal revokes the target's sessions. An officer may target their node or any descendant at any level in it, never the whole university.
+
+### Official staff get advanced events and announcements, never posts
+
+Official staff may target any node in their university for events and announcements they author. They never gain wider post audiences; the server enforces this by surface, not by which UI they open.
+
+### Advanced targeting has its own budget
+
+Broad officer/staff targeted posts draw from a separate 10-per-day `advancedAudiencePost` budget. Student posting budgets are unchanged.
+
+### Forged requests fail before writes
+
+Every composer and API parses the scope and levels and calls `audienceTargeting` before any write. A student request for an advanced audience receives 403 with an `audience.violation` audit row and no post, event or announcement side effect.
