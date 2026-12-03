@@ -96,39 +96,69 @@ export function SegmentedControl<T extends string>({
   );
 }
 
+/**
+ * The step indicator for every multi-step flow.
+ *
+ * `compact` is the auth/onboarding treatment (Direction A) and is **off by
+ * default**, so the design gallery and the screen previews keep the geometry PR 1
+ * audited. It does two things:
+ *
+ * - labels appear from `md`, not `sm`. The auth column is `max-w-md` — 448px —
+ *   at every viewport width, so an `sm` breakpoint drops three labels and their
+ *   connectors into the same narrow row a phone gets, now beside wider dot
+ *   boxes. `md` is where the labels stop competing for those pixels. Nothing
+ *   is hidden from a reader who asks: the sr-only line below already says
+ *   "Step n of m: name" at every width.
+ * - the dot gets a 44px box around its unchanged 24px paint. The audit measures
+ *   the box, so shrinking the indicator was never an option; the painted circle
+ *   stays at the size the style map asks for.
+ */
 export function Stepper({
   steps,
   current,
   label = "Progress",
+  compact = false,
 }: {
   steps: string[];
   current: number;
   label?: string;
+  compact?: boolean;
 }) {
   return (
-    <div aria-label={label} className="flex items-center gap-2">
+    <div
+      aria-label={label}
+      className={cn("flex items-center gap-2", compact && "mx-auto w-full max-w-[30rem]")}
+    >
       {steps.map((step, index) => {
         const active = index === current;
         const done = index < current;
         return (
-          <div key={step} className="flex flex-1 items-center gap-2">
+          <div key={step} className="flex min-w-0 flex-1 items-center gap-2">
+            <span className={cn("flex shrink-0 items-center justify-center", compact ? "size-11" : "size-6")}>
+              <span
+                className={cn(
+                  "flex size-6 shrink-0 items-center justify-center rounded-full border text-[0.6875rem] font-bold transition-colors",
+                  active
+                    ? "border-accent bg-accent text-accent-fg"
+                    : done
+                      ? "border-accent bg-accent-soft text-accent-soft-fg"
+                      : "border-border bg-surface text-fg-subtle",
+                )}
+                aria-current={active ? "step" : undefined}
+              >
+                {index + 1}
+              </span>
+            </span>
             <span
               className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-full border text-[0.6875rem] font-bold transition-colors",
-                active
-                  ? "border-accent bg-accent text-accent-fg"
-                  : done
-                    ? "border-accent bg-accent-soft text-accent-soft-fg"
-                    : "border-border bg-surface text-fg-subtle",
+                "min-w-0 truncate",
+                compact ? "hidden text-tiny md:block" : "hidden text-small sm:block",
+                active ? "font-semibold text-fg" : "text-fg-subtle",
               )}
-              aria-current={active ? "step" : undefined}
             >
-              {index + 1}
-            </span>
-            <span className={cn("hidden text-small sm:block", active ? "font-semibold text-fg" : "text-fg-subtle")}>
               {step}
             </span>
-            {index < steps.length - 1 ? <span className="h-px flex-1 bg-border" aria-hidden="true" /> : null}
+            {index < steps.length - 1 ? <span className="h-px min-w-3 flex-1 bg-border" aria-hidden="true" /> : null}
           </div>
         );
       })}

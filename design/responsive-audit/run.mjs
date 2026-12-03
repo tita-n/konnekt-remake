@@ -65,6 +65,16 @@ const MAX_DEFECT_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_SHOTS ?? "120"
 const MAX_SHOTS_PER_GROUP_THEME = Number.parseInt(process.env.UI_AUDIT_SHOTS_PER_GROUP ?? "10", 10);
 const MAX_OVERVIEW_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_OVERVIEWS ?? "40", 10);
 const OVERVIEW_WIDTHS = [390, 1280];
+/** Evidence shots: one opt-in screenshot per flagged route at the reading width, in
+ *  both themes. See the capture site for why they exist. */
+// Budget note: 36 group overviews plus 24 evidence frames is the ceiling the
+// audit comment advertises ("max 60 per run" — a label in
+// `scripts/lib/ui-audit.mjs`, not something the runner enforces, which is why
+// this cap exists at all). Eleven flagged routes in both themes fits under it
+// with one route to spare; a bigger number here would quietly grow the results
+// branch instead of truncating it.
+const MAX_EVIDENCE_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_EVIDENCE ?? "24", 10);
+const EVIDENCE_WIDTHS = [390];
 /** Per-page reporting caps, per rule. Caps bound output size, never detection:
  *  the cap reached is recorded so a run can tell "12 findings" from "12+ findings". */
 const CAPS = {
@@ -1031,6 +1041,7 @@ async function run() {
   const screenshots = [];
   let defectShotCount = 0;
   let overviewShotCount = 0;
+  let evidenceShotCount = 0;
   let routeStates = 0;
   const overviewDone = new Set();
   const routesForExceptions = [];
@@ -1150,6 +1161,29 @@ async function run() {
                 }
               }
             }
+            // An **opt-in per-route evidence shot**, published for any route in
+            // `design/audit-routes.json` that carries `"evidence": true`. Without it, a
+            // zero-defect run publishes one arbitrary overview per group per width and
+            // theme and whichever lane reaches the group first names it — so a reviewer
+            // who came to check a specific screen is handed a picture of someone else's
+            // page, and the branch has no CI evidence for the screen under change at
+            // all. This decides what gets published, never what gets measured: no rule,
+            // threshold or cap moves, and the shot is taken after the route's actions,
+            // from the same state the audit scored.
+            if (
+              route.evidence === true &&
+              EVIDENCE_WIDTHS.includes(width) &&
+              evidenceShotCount < MAX_EVIDENCE_SHOTS
+            ) {
+              const name = `shots/evidence-${route.id}-${width}-${task.theme}.jpg`;
+              if (!shotKeys.has(name)) {
+                shotKeys.add(name);
+                await captureJpeg(page, path.join(outDir, name));
+                screenshots.push(name);
+                evidenceShotCount += 1;
+              }
+            }
+
             const overviewKey = `${route.group}-${width}-${task.theme}`;
             if (
               overviewShotCount < MAX_OVERVIEW_SHOTS &&

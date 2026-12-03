@@ -21,13 +21,14 @@ export default async function VouchPage({ params }: { params: Promise<{ slug: st
     return (
       <div style={accentCssVars(university.accentColor) as React.CSSProperties}>
         <div className="mb-6">
-          <Stepper steps={["Verify", "Account", "Profile"]} current={0} />
+          <Stepper compact steps={["Verify", "Account", "Profile"]} current={0} />
         </div>
         <AuthShell
           title="No vouchers listed yet"
+          university={university}
           description={`${university.name} allows vouching, but has not listed a course rep or reviewer. Ask your department, or verify another way.`}
           backHref={`/signup/${slug}`}
-          backLabel={university.name}
+          backLabel={`Change ${university.shortName}`}
         >
           <p className="rounded-card border border-border bg-surface-2 px-3.5 py-3 text-small text-fg-muted">
             Vouching opens as soon as a reviewer or official is listed. Your student email or ID card works now.
@@ -40,13 +41,15 @@ export default async function VouchPage({ params }: { params: Promise<{ slug: st
   return (
     <div style={accentCssVars(university.accentColor) as React.CSSProperties}>
       <div className="mb-6">
-        <Stepper steps={["Verify", "Account", "Profile"]} current={0} />
+        <Stepper compact steps={["Verify", "Account", "Profile"]} current={0} />
       </div>
       <AuthShell
         title="Ask someone to vouch"
+        university={university}
+        estimate="About a minute, then it is their turn"
         description="Pick a course rep or reviewer listed by your university who can confirm you're a student."
         backHref={`/signup/${slug}`}
-        backLabel={university.name}
+        backLabel={`Change ${university.shortName}`}
       >
         <VouchForm slug={slug} vouchers={vouchers} matricExample="CSC/2022/1041" />
       </AuthShell>

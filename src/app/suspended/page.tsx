@@ -4,8 +4,10 @@ import { AlertTriangle, Mail } from "lucide-react";
 import { getSession } from "@/lib/auth/session";
 import { landingPath } from "@/lib/auth/landing";
 import { tenantDb } from "@/lib/db/tenant";
+import { accentCssVars } from "@/lib/domain/color";
 import { signOutAction } from "@/app/actions/auth";
 import { SuspensionAppeal } from "@/components/app/suspension-appeal";
+import { AuthBrand } from "@/components/auth/auth-brand";
 
 export const metadata: Metadata = { title: "Account suspended" };
 
@@ -28,8 +30,21 @@ export default async function SuspendedPage() {
   const until = typeof metadata.until === "string" && metadata.until ? metadata.until : null;
 
   return (
-    <main id="main" className="flex min-h-dvh flex-col items-center justify-center px-5 py-12">
+    <main
+      id="main"
+      style={accentCssVars(user.university.accentColor) as React.CSSProperties}
+      className="flex min-h-dvh flex-col items-center justify-center px-5 py-12"
+    >
       <div className="w-full max-w-md text-center">
+        {/* The suspension is a campus decision, so the campus is named up front. */}
+        <AuthBrand
+          university={{
+            name: user.university.name,
+            shortName: user.university.shortName,
+            logoUrl: user.university.logoUrl,
+          }}
+          className="mb-5"
+        />
         <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-danger-soft">
           <AlertTriangle aria-hidden="true" className="size-7 text-danger" />
         </span>

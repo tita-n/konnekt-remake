@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
  * Button class recipes live outside the client component so server components
  * can use `buttonStyles` for links without importing client code.
  */
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive" | "create";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive" | "create" | "brutal";
 export type ButtonSize = "sm" | "md" | "lg";
 
 export const buttonBase =
@@ -17,6 +17,12 @@ export const buttonVariants: Record<ButtonVariant, string> = {
   destructive: "bg-danger-btn text-danger-fg hover:brightness-95 active:brightness-90",
   // Skeuomorphic treatment reserved for the raised Create trigger.
   create: "bg-accent text-accent-fg shadow-create active:translate-y-[2px] active:shadow-none",
+  // The hard-edged treatment borrowed for ONE surface: the Welcome call to
+  // action (Direction A keeps B's button). `.neo-brutal` already carries the
+  // 2px ink border and 4px offset shadow from tokens and swaps the ink to
+  // `--border-strong` in dark mode, so nothing here may name a colour.
+  brutal:
+    "neo-brutal bg-accent text-accent-fg hover:bg-accent-hover active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
 };
 
 /**

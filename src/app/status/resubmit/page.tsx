@@ -6,7 +6,7 @@ import { listVouchers } from "@/lib/services/vouchers";
 import { accentCssVars } from "@/lib/domain/color";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { ResubmitForms } from "@/components/student/resubmit-forms";
-import { LogoMark } from "@/components/brand/logo";
+import { AuthBrand } from "@/components/auth/auth-brand";
 
 export const metadata: Metadata = { title: "Try verification again" };
 
@@ -26,13 +26,22 @@ export default async function ResubmitPage() {
 
   return (
     <div style={accentCssVars(user.university.accentColor) as React.CSSProperties} className="min-h-dvh bg-bg">
-      <header className="mx-auto w-full max-w-md px-5 pt-6">
-        <LogoMark className="size-9 text-accent" />
+      <header className="sticky top-0 z-20 mx-auto flex w-full max-w-md items-center justify-between border-b border-border/60 glass px-5 py-3 sm:py-4">
+        {/* A: the campus brand appears once a campus is actually in play — here the
+            session carries it, so the screen says which campus is reviewing you. */}
+        <AuthBrand
+          university={{
+            name: user.university.name,
+            shortName: user.university.shortName,
+            logoUrl: user.university.logoUrl,
+          }}
+        />
       </header>
       <main id="main" className="mx-auto w-full max-w-md px-5 pb-12 pt-6">
         <AuthShell
           title="Try verification again"
           description={`You have ${MAX_RESUBMISSIONS_PER_24H - attempts} attempts left in the next 24 hours. A clearer document usually fixes it.`}
+          estimate="About 2 minutes"
           backHref="/status"
           backLabel="Back to status"
         >

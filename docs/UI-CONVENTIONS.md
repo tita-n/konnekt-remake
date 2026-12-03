@@ -120,8 +120,11 @@ rules are for presentation changes only.
 - Event cards use a **ticket shape**: a 16:9 cover, a date block, then a dashed
   perforation above the RSVP stub with two circular notches cut into the card
   edge. This is the only card shape that deviates from the standard 16px card.
-- The RSVP confirmation is the only **neo-brutalist** surface (3px border, hard
-  offset shadow). It is not reused for panels or buttons.
+- The **neo-brutalist** treatment (2px ink border, hard offset shadow) is
+  reserved for two surfaces: the RSVP confirmation and the Welcome call to
+  action. Nothing else gets it — no panels, no other buttons. Both use the
+  `.neo-brutal` class or the `brutal` button variant, which carry the ink from
+  `--fg` and `--border-strong` so the dark theme is handled in one place.
 - Critical notices use the amber highlight tokens and always sit above the feed
   or channel list. Normal official banners are a single quiet row and are not
   sticky.
@@ -129,3 +132,56 @@ rules are for presentation changes only.
   photo still looks intentional and never falls back to a grey placeholder.
 - The floating **Create event** button follows the same raised `create` button
   treatment as the composer trigger and respects the bottom safe area.
+
+## Sign-in and sign-up frames (Direction A)
+
+These are the only screens where a university identity may appear, and they
+follow one rule set. `src/components/auth/directions/` holds the three
+directions under review; **Direction A** is the one applied here.
+
+- **Brand, by data.** `AuthBrand` has two states and picks between them from the
+  data, never from the screen: no university yet (Welcome, Find your university,
+  Log in, Forgot and Reset password) shows the Konnekt wordmark; a university in
+  play (any `/<slug>` step, onboarding, status, resubmit, suspended) shows that
+  campus's logo, short name and accent, with a monogram tile when `logoUrl` is
+  null. Platform-level pages never wear a campus identity, and a campus page
+  never wears the platform's as a stand-in for missing data. The tile is
+  `alt=""` because the name is printed next to it; only a lone logo gets
+  `"<short> logo"` as its accessible name.
+- **One promise line, in the tint.** `AuthShell` renders `description` in an
+  `bg-accent-soft` panel under the title — that panel is where "a real person
+  reviews it", "deleted after the review" and "we don't confirm whether an
+  account exists" live. Say the reassurance once per screen, not once per card.
+  The page that explains why it needs an ID card must say what happens to the
+  photo.
+- **Step indicator and time estimate.** Multi-step flows keep `Stepper` above
+  the title and pass a plain-language `estimate` ("About a minute, plus the code
+  that lands in your inbox"). An estimate is a duration the reader can verify,
+  not a statistic: never invent "9 out of 10 students" or a testimonial.
+  `Stepper` takes `compact` for these flows and is **off by default** so the
+  gallery and the screen previews keep the geometry CI audited. In compact mode
+  labels come back at `md`, not `sm`: the auth column is `max-w-md` at every
+  width, so `sm` would crowd three labels and their connectors into 448px next
+  to the wider dot boxes. The dot's 44px hit box wraps an unchanged 24px paint.
+- **Vouching is gated on the flag, not on the design.** The vouch card renders
+  only when `university.vouchingEnabled`, and the vouch page handles
+  "enabled, but nobody listed" as its own state. Any capability that depends on
+  university data renders from that data, with the fallback written out.
+- **A raised card is a choice, not a default.** `AuthShell card` is on where the
+  form is bare (account, code entry, log in, reset) and off where the step
+  already brings panels (method choice, email, ID, vouch). One card per screen.
+
+A route may opt into `"evidence": true` to get one CI screenshot at 390px in
+both themes even when the run finds nothing. Without it a zero-defect run
+publishes one arbitrary overview per group, so the screens a reviewer came for
+are never published at all — and a claim about a screen nobody has looked at is
+not evidence.
+
+`design/audit-routes.json` carries the auth screens and the state screens. A
+session-gated entry names the role whose account actually sees that state — the
+wizard, awaiting-review, resubmit and suspended screens are each audited as
+their own user, so no entry can quietly measure the login page instead. Two
+steps still cannot be reached from CI: `/signup/<slug>/account` and
+`/signup/<slug>/account/verify` need the signup-draft cookie the email step
+sets, and the audit config only navigates and clicks. They are reviewed in code
+until an audit action can seed that draft.

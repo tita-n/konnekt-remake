@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { Camera, Loader2 } from "lucide-react";
+import { Camera, Clock, Loader2 } from "lucide-react";
 import type { DepartmentChoice } from "@/lib/services/academic";
 import { finishOnboardingStep, saveInterestsStep, saveProfileStep } from "@/app/onboarding/actions";
 import type { CommunityCardView } from "@/lib/communities/types";
@@ -110,7 +110,11 @@ export function OnboardingWizard({
 
   return (
     <div>
-      <Stepper steps={["Profile", "Interests", "Communities"]} current={step} />
+      <p className="mb-2.5 inline-flex items-center gap-1 text-tiny font-medium text-fg-muted">
+        <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+        About 3 minutes
+      </p>
+      <Stepper compact steps={["Profile", "Interests", "Communities"]} current={step} />
       <h1 className="mt-6 text-h1 text-fg">
         {step === 0 ? "Make your profile yours" : step === 1 ? "What are you into?" : "Find your people"}
       </h1>

@@ -24,6 +24,17 @@ declare global {
 }
 
 /**
+ * Cloudflare's minimum width for the `flexible` widget. Below it the widget
+ * cannot be rendered narrower than 300px, and a card that is 240px wide on a
+ * 320px phone (the page's `px-5` plus the auth card's padding) makes the
+ * verification band stick out past the viewport — the 320px audit pass measured
+ * exactly that as a horizontal overflow on `<html>`, with no element of ours to
+ * blame. So the component asks for the compact size instead of overflowing:
+ * 130px wide, the size Cloudflare documents for narrow containers.
+ */
+const FLEXIBLE_MIN_WIDTH = 300;
+
+/**
  * Cloudflare Turnstile. Tokens are single-use; `resetKey` changing resets the
  * widget after a failed submission.
  */
@@ -41,18 +52,35 @@ export function Turnstile({
   const container = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [size, setSize] = useState<"flexible" | "compact">("flexible");
+
+  // Measure the slot we were given, not the viewport: the widget's only real
+  // constraint is the width its container can hold.
+  useEffect(() => {
+    const host = container.current;
+    if (!host) return;
+    const measure = () => setSize(host.clientWidth >= FLEXIBLE_MIN_WIDTH ? "flexible" : "compact");
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
 
   const render = useCallback(() => {
-    if (!window.turnstile || !container.current || widgetId.current) return;
+    if (!window.turnstile || !container.current) return;
+    // Re-rendering (a resize crossing the 300px floor) replaces the widget, and
+    // the token it held is dropped with it — `onToken(null)` below.
+    if (widgetId.current) window.turnstile.remove(widgetId.current);
     widgetId.current = window.turnstile.render(container.current, {
       sitekey: siteKey,
       theme,
-      size: "flexible",
+      size,
       callback: (token) => onToken(token),
       "error-callback": () => onToken(null),
       "expired-callback": () => onToken(null),
     });
-  }, [onToken, siteKey, theme]);
+  }, [onToken, siteKey, theme, size]);
 
   useEffect(() => {
     if (ready) render();

@@ -25,6 +25,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
   return (
     <AuthShell
       title="Choose a new password"
+      card
       description="Use at least 10 characters with upper and lower case letters and a number."
       backHref="/login"
       backLabel="Back to log in"

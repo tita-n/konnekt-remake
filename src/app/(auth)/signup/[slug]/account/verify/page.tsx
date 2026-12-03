@@ -24,10 +24,12 @@ export default async function VerifyAccountPage({ params }: { params: Promise<{ 
   return (
     <div style={accentCssVars(university.accentColor) as React.CSSProperties}>
       <div className="mb-6">
-        <Stepper steps={["Verify", "Account", "Profile"]} current={1} />
+        <Stepper compact steps={["Verify", "Account", "Profile"]} current={1} />
       </div>
       <AuthShell
         title="Check your email"
+        university={university}
+        card
         description={
           <>
             We sent a 6-digit code to <span className="font-semibold text-fg">{maskEmail(draft.pendingEmail)}</span>. Enter it
