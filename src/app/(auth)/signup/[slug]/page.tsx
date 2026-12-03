@@ -63,7 +63,7 @@ export default async function ChooseVerificationPage({ params }: { params: Promi
                 href={`/signup/${university.slug}/id`}
                 icon={<CreditCard aria-hidden="true" className="size-5" />}
                 title="Upload your student ID"
-                description="Use your ID card or course registration slip. A reviewer checks it, usually within a day."
+                description={`Use your ID card or course registration slip. A reviewer checks it, ${university.reviewTimeHint ?? "usually within a day"}.`}
               />
             ) : null}
 

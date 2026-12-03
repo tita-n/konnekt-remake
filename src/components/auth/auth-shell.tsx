@@ -11,6 +11,7 @@ export function AuthShell({
   backLabel = "Back",
   eyebrow,
   university,
+  brandCaption,
   estimate,
   card = false,
 }: {
@@ -22,6 +23,10 @@ export function AuthShell({
   eyebrow?: string;
   /** Null until a university is chosen — see `auth-brand.tsx` for the two states. */
   university?: AuthUniversity | null;
+  /** State label on the brand row, e.g. "Campus login". Only the frames that
+      read the campus before signing in need it; the sign-up steps are already
+      inside a chosen campus, so a status line there would be noise. */
+  brandCaption?: React.ReactNode;
   /** How long this step usually takes, shown beside the eyebrow. Never a statistic. */
   estimate?: string;
   /** A's one raised card around the form. Off where the form already brings its own panels. */
@@ -41,6 +46,7 @@ export function AuthShell({
           <AuthBrand
             university={university}
             subtitle={university.shortName === university.name ? undefined : university.name}
+            caption={brandCaption}
           />
           {estimate ? <Estimate text={estimate} /> : null}
         </div>

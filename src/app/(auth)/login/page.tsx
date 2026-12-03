@@ -9,6 +9,7 @@ import { landingPath, safeNextPath } from "@/lib/auth/landing";
 import { turnstileSiteKey } from "@/lib/security/turnstile";
 import { accentCssVars } from "@/lib/domain/color";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { campusStatusCaption } from "@/components/auth/auth-brand";
 import { LoginForm } from "@/components/auth/login-form";
 import { CheckCircle2 } from "lucide-react";
 
@@ -32,6 +33,7 @@ export default async function LoginPage({
         title="Welcome back"
         card
         university={brand ?? undefined}
+        brandCaption={brand ? campusStatusCaption(brand.status) : undefined}
         description={brand ? `Log in to ${brand.shortName} on Konnekt.` : "Log in to your campus space."}
         backHref="/"
         backLabel="Home"

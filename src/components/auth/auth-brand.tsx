@@ -18,7 +18,22 @@ export type AuthUniversity = {
   name: string;
   shortName: string;
   logoUrl?: string | null;
+  status?: string;
 };
+
+/**
+ * What the campus record says about itself, in the words the sign-in frame
+ * needs. Kept here because the caption is a presentation choice — the data is
+ * just `University.status` — and because `e2e/signup.spec.ts` asserts the exact
+ * "Campus login" string on `/login?campus=<slug>`. Not a status widget: a
+ * WAITLIST campus has to explain itself before a student types a password.
+ */
+export function campusStatusCaption(status: string | undefined): string | undefined {
+  if (status === "ACTIVE") return "Campus login";
+  if (status === "WAITLIST") return "Verification is not open yet";
+  if (status === "OFF") return "This campus is switched off";
+  return undefined;
+}
 
 /** Two letters of the short name, ignoring punctuation — "FUPREMT-warri" → "FU". */
 function monogram(shortName: string): string {
@@ -33,11 +48,14 @@ export function AuthBrand({
   university,
   size = "md",
   subtitle,
+  caption,
   className,
 }: {
   university?: AuthUniversity | null;
   size?: keyof typeof TILE;
   subtitle?: React.ReactNode;
+  /** Short state label on the name line — see `campusStatusCaption`. */
+  caption?: React.ReactNode;
   className?: string;
 }) {
   if (!university) {
@@ -73,7 +91,12 @@ export function AuthBrand({
         </span>
       )}
       <span className="min-w-0">
-        <span className={cn("block truncate font-semibold leading-tight text-fg", NAME[size])}>{university.shortName}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={cn("min-w-0 truncate font-semibold leading-tight text-fg", NAME[size])}>{university.shortName}</span>
+          {caption ? (
+            <span className="shrink-0 rounded-chip bg-surface-2 px-2 py-0.5 text-tiny font-semibold text-fg-muted">{caption}</span>
+          ) : null}
+        </span>
         {subtitle ? <span className="mt-0.5 block truncate text-tiny text-fg-subtle">{subtitle}</span> : null}
       </span>
     </span>
