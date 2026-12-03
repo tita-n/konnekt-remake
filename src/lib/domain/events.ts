@@ -132,6 +132,10 @@ export function canSeeEvent(viewerPath: StudentPath, event: EventAudienceShape):
   if (event.status === "REMOVED") return false;
   if (event.audienceKind === "COMMUNITY") return false;
   if (event.communityId) return false;
+  // A legacy narrow kind can never carry the university token without levels.
+  if (event.audienceKind !== "PUBLIC" && isPublicScope(event.audiencePath) && (event.audienceLevels ?? []).length === 0) {
+    return false;
+  }
   if (event.audienceKind === "PUBLIC") {
     return (
       event.audiencePath.length === 1 &&
@@ -140,9 +144,6 @@ export function canSeeEvent(viewerPath: StudentPath, event: EventAudienceShape):
     );
   }
   if (event.audiencePath.length === 0) return false;
-  if (event.audienceKind !== "PUBLIC" && isPublicScope(event.audiencePath) && (event.audienceLevels ?? []).length === 0) {
-    return false;
-  }
   return canSeeAudience(viewerPath, {
     path: event.audiencePath,
     levels: event.audienceLevels ?? [],

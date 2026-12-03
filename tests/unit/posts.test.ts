@@ -131,7 +131,11 @@ describe("audience visibility", () => {
 
   it("exhaustively agrees between the in-memory check and the SQL filter", () => {
     const viewer = path(300);
-    const posts: Array<{ audiencePath: Array<string | number>; audienceKind: Parameters<typeof canSeePost>[1]["audienceKind"] }> = [];
+    const posts: Array<{
+      audiencePath: Array<string | number>;
+      audienceLevels?: number[];
+      audienceKind: Parameters<typeof canSeePost>[1]["audienceKind"];
+    }> = [];
     const kinds = ["PUBLIC", "COLLEGE", "FACULTY", "DEPARTMENT", "LEVEL"] as const;
     for (const kind of kinds) {
       for (const candidate of visibleAudiencePaths(viewer)) {

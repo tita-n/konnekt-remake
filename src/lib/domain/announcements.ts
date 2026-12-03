@@ -79,11 +79,7 @@ export function canSeeAnnouncement(
     );
   }
   if (announcement.audiencePath.length === 0) return false;
-  if (
-    announcement.audienceKind !== "PUBLIC" &&
-    isPublicScope(announcement.audiencePath) &&
-    (announcement.audienceLevels ?? []).length === 0
-  ) {
+  if (isPublicScope(announcement.audiencePath) && (announcement.audienceLevels ?? []).length === 0) {
     return false;
   }
   return canSeeAudience(viewerPath, {
