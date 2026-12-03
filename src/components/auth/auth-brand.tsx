@@ -91,10 +91,18 @@ export function AuthBrand({
         </span>
       )}
       <span className="min-w-0">
-        <span className="flex min-w-0 items-center gap-1.5">
+        {/* No `shrink-0` on the chip: at 320px the tile, the name and
+            "Campus login" do not fit on one line, and a chip that refuses to
+            shrink gets clipped to `Campus logi…` while its neighbour truncates
+            too. The state label now drops to its own line under the name, which
+            keeps both strings whole and is the order a student reads them
+            anyway. (The 337px document this route measured in the audit was not
+            this row — it was the verification widget's width floor, fixed in
+            `turnstile.tsx`.) */}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <span className={cn("min-w-0 truncate font-semibold leading-tight text-fg", NAME[size])}>{university.shortName}</span>
           {caption ? (
-            <span className="shrink-0 rounded-chip bg-surface-2 px-2 py-0.5 text-tiny font-semibold text-fg-muted">{caption}</span>
+            <span className="min-w-0 rounded-chip bg-surface-2 px-2 py-0.5 text-tiny font-semibold text-fg-muted">{caption}</span>
           ) : null}
         </span>
         {subtitle ? <span className="mt-0.5 block truncate text-tiny text-fg-subtle">{subtitle}</span> : null}
