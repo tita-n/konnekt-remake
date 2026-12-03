@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarClock, FileText, Paperclip, Trash2 } from "lucide-react";
+import { Chip } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/auth-shell";
 import { apiPatch, apiPost, csrfToken } from "@/lib/posts/client";
@@ -264,10 +265,9 @@ export function AnnouncementComposer({
                   {advancedScope.levels.map((level) => {
                     const selected = advancedLevels.includes(level);
                     return (
-                      <button
+                      <Chip
                         key={level}
-                        type="button"
-                        aria-pressed={selected}
+                        selected={selected}
                         onClick={() =>
                           setAdvancedLevels((current) =>
                             current.includes(level)
@@ -275,12 +275,9 @@ export function AnnouncementComposer({
                               : [...current, level].sort((a, b) => a - b),
                           )
                         }
-                        className={`rounded-full border px-2.5 py-1 text-tiny ${
-                          selected ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface text-fg"
-                        }`}
                       >
                         {level}
-                      </button>
+                      </Chip>
                     );
                   })}
                 </div>

@@ -36,6 +36,7 @@ import {
 import { Avatar, VerifiedTick } from "@/components/ui/display";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/overlays";
+import { Chip, TextField } from "@/components/ui/form-controls";
 import { useToast } from "@/components/providers/toast-provider";
 import { cn } from "@/lib/utils";
 import { createDebouncedTask } from "@/lib/client/debounce";
@@ -1106,15 +1107,12 @@ export function Composer({
       >
         <div className="space-y-4 pb-2">
           <div>
-            <label htmlFor="scope-search" className="block text-small font-medium text-fg-muted">
-              Scope
-            </label>
-            <input
+            <TextField
               id="scope-search"
+              label="Scope"
               value={scopeSearch}
               onChange={(event) => setScopeSearch(event.target.value)}
               placeholder="Search colleges, faculties and departments"
-              className="mt-1.5 h-10 w-full rounded-[12px] border border-border bg-surface px-3 text-small text-fg placeholder:text-fg-subtle focus:border-accent"
             />
             <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1">
               {(advancedScopes ?? [])
@@ -1131,7 +1129,7 @@ export function Composer({
                         setAdvancedLevels([]);
                       }}
                       className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-[10px] border px-3 py-2 text-left text-small",
+                        "flex min-h-11 w-full items-center justify-between gap-2 rounded-button border px-3 text-left text-small",
                         selected ? "border-accent/40 bg-accent-soft font-semibold" : "border-border bg-surface hover:bg-surface-2",
                       )}
                     >
@@ -1146,45 +1144,26 @@ export function Composer({
           <div>
             <div className="flex items-center justify-between">
               <p className="text-small font-medium text-fg-muted">Levels</p>
-              <button
-                type="button"
-                onClick={() => setAdvancedLevels([viewer.level])}
-                className="rounded-full bg-surface-2 px-3 py-1 text-tiny font-semibold text-fg"
-              >
-                My level ({viewer.level})
-              </button>
+              <Chip onClick={() => setAdvancedLevels([viewer.level])}>My level ({viewer.level})</Chip>
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                aria-pressed={advancedLevels.length === 0}
-                onClick={() => setAdvancedLevels([])}
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-small",
-                  advancedLevels.length === 0 ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface text-fg",
-                )}
-              >
+              <Chip selected={advancedLevels.length === 0} onClick={() => setAdvancedLevels([])}>
                 All levels
-              </button>
+              </Chip>
               {(selectedScope?.levels ?? []).map((level) => {
                 const selected = advancedLevels.includes(level);
                 return (
-                  <button
+                  <Chip
                     key={level}
-                    type="button"
-                    aria-pressed={selected}
+                    selected={selected}
                     onClick={() =>
                       setAdvancedLevels((current) =>
                         current.includes(level) ? current.filter((value) => value !== level) : [...current, level].sort((a, b) => a - b),
                       )
                     }
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-small",
-                      selected ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface text-fg",
-                    )}
                   >
                     {level}
-                  </button>
+                  </Chip>
                 );
               })}
             </div>

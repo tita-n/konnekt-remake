@@ -123,7 +123,7 @@ export function OfficerConsole({
                     required
                     minLength={3}
                     maxLength={300}
-                    className="mt-1 min-h-9 w-full rounded-button border border-border bg-surface px-2 text-tiny text-fg"
+                    className="mt-1 min-h-11 w-full rounded-button border border-border bg-surface px-3 text-small text-fg"
                   />
                 </div>
                 <Button type="submit" variant="secondary" disabled={removing}>
