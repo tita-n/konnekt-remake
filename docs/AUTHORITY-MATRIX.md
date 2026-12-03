@@ -18,6 +18,8 @@ with an advisory lock; the last university admin is protected in the service.
 | `account.logout_all` | server-action | `src/app/actions/auth.ts` · `signOutEverywhereAction` | Signed-in account | Self only | Revoke every session for the actor |
 | `account.password_change` | server-action | `src/app/(shell)/settings/account/actions.ts` · `changePasswordAction` | Signed-in account | Self only | Change the password and revoke every other session |
 | `account.revoke_session` | server-action | `src/app/(shell)/settings/account/actions.ts` · `revokeSessionAction` | Signed-in account | Own sessions only | Revoke one of the actor's own sessions |
+| `admin.officer_assign` | server-action | `src/app/admin/actions.ts` · `assignOfficerAction` | UNIVERSITY_ADMIN | Own university only; node must be in the university; OFFICER rank is lower | Assign a scoped officer role with a reason |
+| `admin.officer_remove` | server-action | `src/app/admin/actions.ts` · `removeOfficerAction` | UNIVERSITY_ADMIN | Own university only; target strictly lower; sessions revoked | Remove a scoped officer role with a reason |
 | `admin.official_staff_add` | api | `src/app/api/admin/official-accounts/[id]/staff/route.ts` · `POST` | UNIVERSITY_ADMIN | Own university only | Give another account staff access to an official account |
 | `admin.official_staff_remove` | api | `src/app/api/admin/official-accounts/[id]/staff/[userId]/route.ts` · `DELETE` | UNIVERSITY_ADMIN | Own university only | Remove another account's official-account access |
 | `admin.report_moderate` | server-action | `src/app/admin/reports/actions.ts` · `moderateReportAction` | UNIVERSITY_ADMIN, MODERATOR | Own university only | Remove content and optionally suspend the author |

@@ -4,7 +4,6 @@ import { writeAudit } from "@/lib/audit";
 import { tenantDb, withTenantTransaction, type TenantClient } from "@/lib/db/tenant";
 import { cloudinaryImageUrl } from "@/lib/media/image-url";
 import {
-  audienceIsOnViewerPath,
   canSeeEvent,
   canSeeEventInCommunity,
   capacityRemaining,
@@ -44,6 +43,7 @@ import { calendarMonthBounds, eventDateKey } from "@/lib/domain/event-time";
 import { SocialError } from "@/lib/posts/errors";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { loadCommunityAccessMap } from "./community-access";
+import { authorizeAudience } from "./audience";
 import { isHiddenAuthor, loadRelationships, type RelationshipSets, type SocialViewer } from "./social";
 
 /**
@@ -869,10 +869,25 @@ export async function createEvent(
   })) {
     throw new SocialError("Choose an audience for this event.");
   }
+  let resolvedAudience: { audiencePath: string[]; audienceLevels: number[]; audienceKind: EventAudienceKind } = {
+    audiencePath: input.audiencePath,
+    audienceLevels: input.audienceLevels ?? [],
+    audienceKind: input.audienceKind,
+  };
   if (organizer.organiserKind !== "COMMUNITY") {
-    if (!audienceIsOnViewerPath(viewer.studentPath, input.audienceKind, input.audiencePath)) {
-      throw new SocialError("You can only choose an audience on your own academic path.", 403, "forbidden");
-    }
+    const resolved = await authorizeAudience({
+      db,
+      viewer,
+      path: input.audiencePath,
+      levels: input.audienceLevels ?? [],
+      surface: "event",
+      officialStaff: organizer.organiserKind === "OFFICIAL",
+    });
+    resolvedAudience = {
+      audiencePath: resolved.audiencePath,
+      audienceLevels: resolved.audienceLevels,
+      audienceKind: resolved.audienceKind,
+    };
   }
   const placeId = await validatePlace(db, input.placeId);
   const coverPublicId = normalizeCover(input.coverPublicId);
@@ -907,9 +922,9 @@ export async function createEvent(
       organiserKind: organizer.organiserKind,
       communityId: organizer.communityId,
       officialAccountId: organizer.officialAccountId,
-      audienceKind: input.audienceKind,
-      audiencePath: input.audiencePath,
-      audienceLevels: input.audienceLevels ?? [],
+      audienceKind: resolvedAudience.audienceKind,
+      audiencePath: resolvedAudience.audiencePath,
+      audienceLevels: resolvedAudience.audienceLevels,
       title: input.title.trim(),
       description: input.description.trim(),
       category: input.category,

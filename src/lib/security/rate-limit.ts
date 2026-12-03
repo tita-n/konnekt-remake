@@ -32,6 +32,8 @@ export const POLICIES = {
   perfIngest: { limit: 60, windowSeconds: 60 },
   postCreate: { limit: 20, windowSeconds: 60 * 60 },
   postCreateDaily: { limit: 100, windowSeconds: 24 * 60 * 60 },
+  /** Officers and staff: broad level-targeted posts have their own budget. */
+  advancedAudiencePost: { limit: 10, windowSeconds: 24 * 60 * 60 },
   repost: { limit: 60, windowSeconds: 60 * 60 },
   draftSave: { limit: 120, windowSeconds: 60 * 60 },
   commentCreate: { limit: 10, windowSeconds: 60 },

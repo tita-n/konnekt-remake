@@ -9,7 +9,10 @@
       "role": "UNIVERSITY_ADMIN",
       "scope": "Own university only",
       "action": "Suspend, reinstate or mark alumni another account",
-      "enforcement": ["canChangeAccount", "writeAudit"]
+      "enforcement": [
+        "canChangeAccount",
+        "writeAudit"
+      ]
     },
     {
       "id": "admin.verification_decision",
@@ -19,7 +22,10 @@
       "role": "UNIVERSITY_ADMIN, REVIEWER",
       "scope": "Own university only",
       "action": "Approve/decline verification, changing the account status",
-      "enforcement": ["requireUniversityRole", "writeAudit"]
+      "enforcement": [
+        "requireUniversityRole",
+        "writeAudit"
+      ]
     },
     {
       "id": "admin.team_invite",
@@ -29,7 +35,10 @@
       "role": "UNIVERSITY_ADMIN, MODERATOR",
       "scope": "Own university only; role must be strictly lower",
       "action": "Invite another account into a staff role",
-      "enforcement": ["canGrantRole", "writeAudit"]
+      "enforcement": [
+        "canGrantRole",
+        "writeAudit"
+      ]
     },
     {
       "id": "admin.team_revoke",
@@ -39,7 +48,10 @@
       "role": "UNIVERSITY_ADMIN, MODERATOR",
       "scope": "Own university only; target strictly lower; last university admin kept",
       "action": "Remove a staff role and revoke that account's sessions",
-      "enforcement": ["canChangeAccount", "writeAudit"]
+      "enforcement": [
+        "canChangeAccount",
+        "writeAudit"
+      ]
     },
     {
       "id": "admin.report_moderate",
@@ -49,7 +61,11 @@
       "role": "UNIVERSITY_ADMIN, MODERATOR",
       "scope": "Own university only",
       "action": "Remove content and optionally suspend the author",
-      "enforcement": ["requireUniversityRole", "writeAudit", "session.updateMany"]
+      "enforcement": [
+        "requireUniversityRole",
+        "writeAudit",
+        "session.updateMany"
+      ]
     },
     {
       "id": "admin.report_reinstate",
@@ -59,7 +75,10 @@
       "role": "UNIVERSITY_ADMIN, MODERATOR",
       "scope": "Own university only",
       "action": "Reinstate a suspended account",
-      "enforcement": ["requireUniversityRole", "writeAudit"]
+      "enforcement": [
+        "requireUniversityRole",
+        "writeAudit"
+      ]
     },
     {
       "id": "platform.user_status",
@@ -69,7 +88,11 @@
       "role": "PLATFORM_ADMIN",
       "scope": "Any university; strictly higher rank; no self-action; last platform admin blocked",
       "action": "Suspend or reinstate any account",
-      "enforcement": ["canChangeAccount", "writeAudit", "isLastPlatformAdmin"]
+      "enforcement": [
+        "canChangeAccount",
+        "writeAudit",
+        "isLastPlatformAdmin"
+      ]
     },
     {
       "id": "platform.role_grant",
@@ -79,7 +102,11 @@
       "role": "PLATFORM_ADMIN",
       "scope": "Any university; target role strictly lower; target's own university",
       "action": "Grant a staff role and revoke that account's sessions",
-      "enforcement": ["canGrantRole", "writeAudit", "revokeAllSessions"]
+      "enforcement": [
+        "canGrantRole",
+        "writeAudit",
+        "revokeAllSessions"
+      ]
     },
     {
       "id": "platform.role_revoke",
@@ -89,7 +116,11 @@
       "role": "PLATFORM_ADMIN",
       "scope": "Any university; strictly higher rank; last university admin kept",
       "action": "Remove a staff role and revoke that account's sessions",
-      "enforcement": ["canChangeAccount", "writeAudit", "revokeAllSessions"]
+      "enforcement": [
+        "canChangeAccount",
+        "writeAudit",
+        "revokeAllSessions"
+      ]
     },
     {
       "id": "account.password_change",
@@ -99,7 +130,11 @@
       "role": "Signed-in account",
       "scope": "Self only",
       "action": "Change the password and revoke every other session",
-      "enforcement": ["requireStudent", "revokeAllSessions", "writeAudit"]
+      "enforcement": [
+        "requireStudent",
+        "revokeAllSessions",
+        "writeAudit"
+      ]
     },
     {
       "id": "account.revoke_session",
@@ -109,7 +144,10 @@
       "role": "Signed-in account",
       "scope": "Own sessions only",
       "action": "Revoke one of the actor's own sessions",
-      "enforcement": ["requireSessionUser", "revokeSession"]
+      "enforcement": [
+        "requireSessionUser",
+        "revokeSession"
+      ]
     },
     {
       "id": "account.delete",
@@ -119,7 +157,10 @@
       "role": "Signed-in account",
       "scope": "Self only",
       "action": "Request deletion of the actor's own account",
-      "enforcement": ["requireSessionUser", "writeAudit"]
+      "enforcement": [
+        "requireSessionUser",
+        "writeAudit"
+      ]
     },
     {
       "id": "account.logout_all",
@@ -129,7 +170,9 @@
       "role": "Signed-in account",
       "scope": "Self only",
       "action": "Revoke every session for the actor",
-      "enforcement": ["revokeAllSessions"]
+      "enforcement": [
+        "revokeAllSessions"
+      ]
     },
     {
       "id": "suspended.appeal",
@@ -139,7 +182,10 @@
       "role": "Suspended account",
       "scope": "Self only; only while suspended",
       "action": "Submit an appeal for the actor's own suspension",
-      "enforcement": ["getSession", "writeAudit"]
+      "enforcement": [
+        "getSession",
+        "writeAudit"
+      ]
     },
     {
       "id": "admin.official_staff_add",
@@ -149,7 +195,10 @@
       "role": "UNIVERSITY_ADMIN",
       "scope": "Own university only",
       "action": "Give another account staff access to an official account",
-      "enforcement": ["requireUniversityRole", "writeAudit"]
+      "enforcement": [
+        "requireUniversityRole",
+        "writeAudit"
+      ]
     },
     {
       "id": "admin.official_staff_remove",
@@ -159,7 +208,36 @@
       "role": "UNIVERSITY_ADMIN",
       "scope": "Own university only",
       "action": "Remove another account's official-account access",
-      "enforcement": ["requireUniversityRole", "writeAudit"]
+      "enforcement": [
+        "requireUniversityRole",
+        "writeAudit"
+      ]
+    },
+    {
+      "id": "admin.officer_assign",
+      "kind": "server-action",
+      "file": "src/app/admin/actions.ts",
+      "symbol": "assignOfficerAction",
+      "role": "UNIVERSITY_ADMIN",
+      "scope": "Own university only; node must be in the university; OFFICER rank is lower",
+      "action": "Assign a scoped officer role with a reason",
+      "enforcement": [
+        "requireUniversityRole",
+        "assignOfficer"
+      ]
+    },
+    {
+      "id": "admin.officer_remove",
+      "kind": "server-action",
+      "file": "src/app/admin/actions.ts",
+      "symbol": "removeOfficerAction",
+      "role": "UNIVERSITY_ADMIN",
+      "scope": "Own university only; target strictly lower; sessions revoked",
+      "action": "Remove a scoped officer role with a reason",
+      "enforcement": [
+        "requireUniversityRole",
+        "removeOfficer"
+      ]
     }
   ]
 }

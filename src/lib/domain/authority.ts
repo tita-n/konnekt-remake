@@ -8,6 +8,7 @@ export type AdminRole =
   | "PLATFORM_ADMIN"
   | "UNIVERSITY_ADMIN"
   | "MODERATOR"
+  | "OFFICER"
   | "REVIEWER"
   | "OFFICIAL"
   | "STUDENT";
@@ -16,6 +17,7 @@ const RANK: Record<AdminRole, number> = {
   PLATFORM_ADMIN: 50,
   UNIVERSITY_ADMIN: 40,
   MODERATOR: 30,
+  OFFICER: 30,
   REVIEWER: 30,
   OFFICIAL: 30,
   STUDENT: 10,

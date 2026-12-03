@@ -5,7 +5,7 @@ import { isEventCategory, type EventAudienceKind, type EventCategory } from "@/l
 import { createEvent, listEvents, type EventListTab } from "@/lib/services/events";
 import { withPerfTrace } from "@/lib/perf/trace";
 
-const AUDIENCE_KINDS: EventAudienceKind[] = ["PUBLIC", "COLLEGE", "FACULTY", "DEPARTMENT", "LEVEL", "COMMUNITY"];
+const AUDIENCE_KINDS: EventAudienceKind[] = ["PUBLIC", "COLLEGE", "FACULTY", "DEPARTMENT", "LEVEL", "CUSTOM", "COMMUNITY"];
 
 export function GET(request: NextRequest) {
   return withPerfTrace(request, () => eventsRoute(request));
@@ -45,6 +45,9 @@ export async function POST(request: NextRequest) {
     const audiencePath = Array.isArray(body.audiencePath)
       ? body.audiencePath.filter((value): value is string => typeof value === "string")
       : [];
+    const audienceLevels = Array.isArray(body.audienceLevels)
+      ? body.audienceLevels.map(Number).filter((value) => Number.isInteger(value))
+      : [];
     const startsAt = typeof body.startsAt === "string" ? new Date(body.startsAt) : new Date(Number.NaN);
     const endsAt = typeof body.endsAt === "string" ? new Date(body.endsAt) : new Date(Number.NaN);
     const capacity =
@@ -58,6 +61,7 @@ export async function POST(request: NextRequest) {
       category: categoryValue,
       audienceKind,
       audiencePath,
+      audienceLevels,
       startsAt,
       endsAt,
       venueName: typeof body.venueName === "string" ? body.venueName : "",

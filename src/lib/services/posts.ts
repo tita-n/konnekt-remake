@@ -70,6 +70,7 @@ import {
   type RelationshipSets,
   type SocialViewer,
 } from "./social";
+import { authorizeAudience } from "./audience";
 
 const FEED_PAGE_SIZE = 10;
 const COMMENT_PAGE_SIZE = 50;
@@ -1089,6 +1090,8 @@ export interface CreatePostInput {
   type: "POST" | "QUESTION" | "POLL" | "REPOST";
   body: string;
   audienceId: string;
+  /** Advanced audience (scope node plus level set) for authorised roles only. */
+  audience?: { path: string[]; levels: number[] };
   questionTitle?: string;
   topicTag?: string;
   pollOptions?: string[];
@@ -1331,6 +1334,25 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
     await resolveCommunityPost(viewer, input.communityId, "CREATE_POST");
     audience = { audiencePath: [], audienceLevels: [], audienceKind: "COMMUNITY" };
     communityId = input.communityId;
+  } else if (input.audience) {
+    const resolved = await authorizeAudience({
+      db,
+      viewer,
+      path: input.audience.path,
+      levels: input.audience.levels,
+      surface: "post",
+    });
+    if (resolved.advanced && !viewer.contentLimitExempt) {
+      const broad = await rateLimit("advancedAudiencePost", viewer.userId);
+      if (!broad.success) {
+        throw contentLimitError("post", broad.resetSeconds);
+      }
+    }
+    audience = {
+      audiencePath: resolved.audiencePath,
+      audienceLevels: resolved.audienceLevels,
+      audienceKind: resolved.audienceKind,
+    };
   } else {
     audience = resolveAudience(viewer, input.audienceId);
   }

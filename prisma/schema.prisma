@@ -39,6 +39,7 @@ enum Role {
   UNIVERSITY_ADMIN
   REVIEWER
   MODERATOR
+  OFFICER
   OFFICIAL
 }
 
@@ -388,6 +389,7 @@ model AcademicNode {
   parent     AcademicNode?  @relation("AcademicTree", fields: [parentId], references: [id], onDelete: Restrict)
   children   AcademicNode[] @relation("AcademicTree")
   users      User[]
+  officerScopes RoleAssignment[] @relation("OfficerScope")
   parentPath String         @default("") @map("parent_path")
 
   @@unique([universityId, parentPath, slug], map: "academic_node_unique_slug")
@@ -517,14 +519,19 @@ model RoleAssignment {
   userId       String
   universityId String?
   role         Role
+  /// Officer scope: exactly one academic node. Null for every other role.
+  scopeNodeId  String?
   grantedBy    String?
   createdAt    DateTime @default(now())
 
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  university University? @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  university University?   @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  scopeNode  AcademicNode? @relation("OfficerScope", fields: [scopeNodeId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([universityId, role])
+  @@index([universityId, role, scopeNodeId])
+  @@index([scopeNodeId])
 }
 
 /// Email invitation to hold a staff role. Tokens are single-use, hashed and
