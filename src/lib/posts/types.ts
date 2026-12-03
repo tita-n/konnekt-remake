@@ -3,7 +3,7 @@
  * no server imports, so client components can accept them directly.
  */
 export type PostTypeView = "POST" | "QUESTION" | "POLL" | "REPOST";
-export type AudienceKindView = "PUBLIC" | "COLLEGE" | "FACULTY" | "DEPARTMENT" | "LEVEL" | "COMMUNITY";
+export type AudienceKindView = "PUBLIC" | "COLLEGE" | "FACULTY" | "DEPARTMENT" | "LEVEL" | "CUSTOM" | "COMMUNITY";
 export type PostStatusView = "ACTIVE" | "REMOVED" | "DELETED";
 
 export interface PostAuthorView {

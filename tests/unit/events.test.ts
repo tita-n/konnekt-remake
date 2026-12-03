@@ -75,7 +75,22 @@ describe("event visibility", () => {
     expect(canSeeEvent(path, { audienceKind: "COLLEGE", audiencePath: [UNI, COLLEGE] })).toBe(true);
     expect(canSeeEvent(path, { audienceKind: "FACULTY", audiencePath: [UNI, COLLEGE, FACULTY] })).toBe(true);
     expect(canSeeEvent(path, { audienceKind: "DEPARTMENT", audiencePath: [UNI, COLLEGE, FACULTY, DEPT] })).toBe(true);
-    expect(canSeeEvent(path, { audienceKind: "LEVEL", audiencePath: [UNI, COLLEGE, FACULTY, DEPT, 400] })).toBe(false);
+    expect(canSeeEvent(path, { audienceKind: "LEVEL", audiencePath: [UNI, COLLEGE, FACULTY, DEPT], audienceLevels: [300] })).toBe(true);
+    expect(canSeeEvent(path, { audienceKind: "LEVEL", audiencePath: [UNI, COLLEGE, FACULTY, DEPT], audienceLevels: [400] })).toBe(false);
+    expect(
+      canSeeEvent(path, {
+        audienceKind: "CUSTOM",
+        audiencePath: [UNI, COLLEGE],
+        audienceLevels: [100, 300],
+      }),
+    ).toBe(true);
+    expect(
+      canSeeEvent(path, {
+        audienceKind: "CUSTOM",
+        audiencePath: [UNI, COLLEGE],
+        audienceLevels: [100, 200],
+      }),
+    ).toBe(false);
     expect(canSeeEvent(path, { audienceKind: "PUBLIC", audiencePath: [UNI, "PUBLIC"] })).toBe(false);
     expect(canSeeEvent(path, { audienceKind: "COMMUNITY", audiencePath: [] })).toBe(false);
   });
@@ -246,7 +261,9 @@ describe("announcement rules", () => {
     expect(canSeeAnnouncement(path, { ...base, status: "SCHEDULED" }, now)).toBe(false);
     expect(canSeeAnnouncement(path, { ...base, publishedAt: new Date("2026-11-26T09:00:00.000Z") }, now)).toBe(false);
     expect(canSeeAnnouncement(path, { ...base, audiencePath: [UNI, "other"] }, now)).toBe(false);
-    expect(visibleAnnouncementFilter(path, now).OR).toHaveLength(path.length);
+    // One public branch plus every non-level scope prefix twice: once for an
+    // empty level set and once for the viewer's current level.
+    expect(visibleAnnouncementFilter(path, now).OR).toHaveLength(1 + 2 * (path.length - 2));
   });
 
   it("validates schedules, critical limits and PDF attachments", () => {

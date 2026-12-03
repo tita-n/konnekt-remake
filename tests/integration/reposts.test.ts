@@ -87,14 +87,18 @@ async function makeUser(university: string, department: string, label: string) {
 
 async function makePost(authorId: string, audiencePath: string[], body = "Original post") {
   const db = tenantDb(universityId);
+  // Legacy level audiences ended in the level; the new model stores the
+  // department prefix plus a level set.
+  const legacyLevel = audiencePath[0] !== "PUBLIC" && /^\d{3}$/.test(audiencePath[audiencePath.length - 1] ?? "");
   return db.post.create({
     data: {
       universityId,
       authorId,
       type: "POST",
       body,
-      audiencePath,
-      audienceKind: audiencePath[0] === "PUBLIC" ? "PUBLIC" : "LEVEL",
+      audiencePath: legacyLevel ? audiencePath.slice(0, -1) : audiencePath,
+      audienceLevels: legacyLevel ? [Number(audiencePath[audiencePath.length - 1])] : [],
+      audienceKind: audiencePath[0] === "PUBLIC" ? "PUBLIC" : legacyLevel ? "LEVEL" : "DEPARTMENT",
     },
     select: { id: true },
   });

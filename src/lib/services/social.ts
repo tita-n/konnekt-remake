@@ -155,6 +155,7 @@ export const postSelect = {
   type: true,
   body: true,
   audiencePath: true,
+  audienceLevels: true,
   audienceKind: true,
   status: true,
   communityId: true,
@@ -215,6 +216,7 @@ export const postSelect = {
       createdAt: true,
       authorId: true,
       audiencePath: true,
+      audienceLevels: true,
       audienceKind: true,
       communityId: true,
       author: {

@@ -37,6 +37,7 @@ import {
   type EventRsvpStatus,
   type EventStaffRole,
   type EventStatus,
+  visibleEventAudienceFilter,
 } from "@/lib/domain/events";
 import { generateTicketCode, hashTicketCode, ticketCodeMatches } from "@/lib/domain/event-ticket";
 import { calendarMonthBounds, eventDateKey } from "@/lib/domain/event-time";
@@ -79,6 +80,7 @@ export const eventSelect = {
   checkedInCount: true,
   audienceKind: true,
   audiencePath: true,
+  audienceLevels: true,
   organiserKind: true,
   communityId: true,
   officialAccountId: true,
@@ -162,6 +164,7 @@ export function serializeEvent(row: EventRow) {
     checkedInCount: row.checkedInCount,
     audienceKind: row.audienceKind,
     audiencePath: row.audiencePath,
+    audienceLevels: row.audienceLevels,
     organiserKind: row.organiserKind,
     communityId: row.communityId,
     officialAccountId: row.officialAccountId,
@@ -241,18 +244,13 @@ export function visibleEventsWhere(
   relationships: RelationshipSets,
   communityIds: readonly string[],
 ): Prisma.EventWhereInput {
-  const prefixes: string[][] = [["PUBLIC"]];
-  for (let length = 2; length <= viewer.studentPath.length; length += 1) {
-    prefixes.push(viewer.studentPath.slice(0, length).map(String));
-  }
   const hidden = [
     ...new Set([...relationships.blocked, ...relationships.blockedBy]),
   ];
   return {
     status: { in: ["SCHEDULED", "CANCELLED"] },
     OR: [
-      { audienceKind: "PUBLIC" },
-      ...prefixes.slice(1).map((path) => ({ audiencePath: { equals: path } })),
+      visibleEventAudienceFilter(viewer.studentPath),
       ...(communityIds.length > 0
         ? [{ audienceKind: "COMMUNITY" as const, communityId: { in: [...communityIds] } }]
         : []),
@@ -758,6 +756,7 @@ export interface CreateEventInput {
   category: EventCategory;
   audienceKind: EventAudienceKind;
   audiencePath: string[];
+  audienceLevels?: number[];
   startsAt: Date;
   endsAt: Date;
   venueName: string;
@@ -910,6 +909,7 @@ export async function createEvent(
       officialAccountId: organizer.officialAccountId,
       audienceKind: input.audienceKind,
       audiencePath: input.audiencePath,
+      audienceLevels: input.audienceLevels ?? [],
       title: input.title.trim(),
       description: input.description.trim(),
       category: input.category,

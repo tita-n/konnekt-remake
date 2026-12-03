@@ -1,4 +1,5 @@
-import { canSee, type StudentPath } from "./academic";
+import type { StudentPath } from "./academic";
+import { canSeeAudience, isPublicScope, visibleAudienceFilter as sharedVisibleAudienceFilter } from "./audience";
 import type { EventAudienceKind } from "./events";
 
 /**
@@ -56,6 +57,7 @@ export interface AnnouncementVisibilityShape {
   status: AnnouncementStatus;
   audienceKind: EventAudienceKind;
   audiencePath: readonly (string | number)[];
+  audienceLevels?: readonly number[];
   publishedAt?: Date | string | null;
   publishAt?: Date | string | null;
 }
@@ -70,30 +72,32 @@ export function canSeeAnnouncement(
   const published = announcement.publishedAt ?? announcement.publishAt;
   if (!published || new Date(published).getTime() > now.getTime()) return false;
   if (announcement.audienceKind === "PUBLIC") {
-    return announcement.audiencePath.length === 1 && announcement.audiencePath[0] === "PUBLIC";
+    return (
+      announcement.audiencePath.length === 1 &&
+      announcement.audiencePath[0] === "PUBLIC" &&
+      (announcement.audienceLevels ?? []).length === 0
+    );
   }
   if (announcement.audiencePath.length === 0) return false;
-  return canSee(viewerPath, announcement.audiencePath);
+  if (
+    announcement.audienceKind !== "PUBLIC" &&
+    isPublicScope(announcement.audiencePath) &&
+    (announcement.audienceLevels ?? []).length === 0
+  ) {
+    return false;
+  }
+  return canSeeAudience(viewerPath, {
+    path: announcement.audiencePath,
+    levels: announcement.audienceLevels ?? [],
+  });
 }
 
 /** Prisma filter for the announcements a viewer may see. */
-export function visibleAnnouncementFilter(viewerPath: StudentPath, now = new Date()): {
-  status: "PUBLISHED";
-  publishedAt: { lte: Date };
-  OR: Array<{ audienceKind: "PUBLIC" } | { audiencePath: { equals: string[] } }>;
-} {
-  const paths: string[][] = [["PUBLIC"]];
-  for (let length = 2; length <= viewerPath.length; length += 1) {
-    paths.push(viewerPath.slice(0, length).map(String));
-  }
+export function visibleAnnouncementFilter(viewerPath: StudentPath, now = new Date()) {
   return {
-    status: "PUBLISHED",
+    status: "PUBLISHED" as const,
     publishedAt: { lte: now },
-    OR: paths.map((path) =>
-      path.length === 1 && path[0] === "PUBLIC"
-        ? { audienceKind: "PUBLIC" as const }
-        : { audiencePath: { equals: path } },
-    ),
+    ...sharedVisibleAudienceFilter(viewerPath),
   };
 }
 

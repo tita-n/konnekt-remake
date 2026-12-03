@@ -1,4 +1,5 @@
 import { canSee, type StudentPath } from "./academic";
+import { canSeeAudience, isPublicScope, visibleAudienceFilter as sharedVisibleAudienceFilter } from "./audience";
 import {
   canViewCommunityContent,
   type CommunityAccess,
@@ -30,6 +31,7 @@ export type EventAudienceKind =
   | "FACULTY"
   | "DEPARTMENT"
   | "LEVEL"
+  | "CUSTOM"
   | "COMMUNITY";
 
 export type EventStatus = "SCHEDULED" | "CANCELLED" | "REMOVED";
@@ -115,6 +117,7 @@ export function eventStatusLabel(value: EventStatus | string): string {
 export interface EventAudienceShape {
   audienceKind: EventAudienceKind;
   audiencePath: readonly (string | number)[];
+  audienceLevels?: readonly number[];
   communityId?: string | null;
   organiserKind?: EventOrganiserKind;
   createdById?: string;
@@ -130,11 +133,20 @@ export function canSeeEvent(viewerPath: StudentPath, event: EventAudienceShape):
   if (event.audienceKind === "COMMUNITY") return false;
   if (event.communityId) return false;
   if (event.audienceKind === "PUBLIC") {
-    return event.audiencePath.length === 1 && event.audiencePath[0] === "PUBLIC";
+    return (
+      event.audiencePath.length === 1 &&
+      event.audiencePath[0] === "PUBLIC" &&
+      (event.audienceLevels ?? []).length === 0
+    );
   }
   if (event.audiencePath.length === 0) return false;
-  if (event.audiencePath.length === 1 && event.audiencePath[0] === "PUBLIC") return false;
-  return canSee(viewerPath, event.audiencePath);
+  if (event.audienceKind !== "PUBLIC" && isPublicScope(event.audiencePath) && (event.audienceLevels ?? []).length === 0) {
+    return false;
+  }
+  return canSeeAudience(viewerPath, {
+    path: event.audiencePath,
+    levels: event.audienceLevels ?? [],
+  });
 }
 
 export function canSeeEventInCommunity(
@@ -152,22 +164,8 @@ export function canSeeEventInCommunity(
  * Prisma filter for academic/public events this viewer may see. Community
  * events are added separately from readable community ids.
  */
-export function visibleEventAudienceFilter(viewerPath: StudentPath): {
-  communityId: null;
-  OR: Array<{ audienceKind: "PUBLIC" } | { audiencePath: { equals: string[] } }>;
-} {
-  const paths: string[][] = [["PUBLIC"]];
-  for (let length = 2; length <= viewerPath.length; length += 1) {
-    paths.push(viewerPath.slice(0, length).map(String));
-  }
-  return {
-    communityId: null,
-    OR: paths.map((path) =>
-      path.length === 1 && path[0] === "PUBLIC"
-        ? { audienceKind: "PUBLIC" as const }
-        : { audiencePath: { equals: path } },
-    ),
-  };
+export function visibleEventAudienceFilter(viewerPath: StudentPath) {
+  return sharedVisibleAudienceFilter(viewerPath);
 }
 
 /** A community organiser always uses COMMUNITY audience; nobody else may. */
@@ -210,6 +208,7 @@ export function announcementAudienceIsAllowed(input: {
   viewerPath: StudentPath;
   audienceKind: EventAudienceKind;
   audiencePath: readonly (string | number)[];
+  audienceLevels?: readonly number[];
 }): boolean {
   if (input.audienceKind === "COMMUNITY") return false;
   if (input.isUniversityAdmin) {
@@ -247,6 +246,8 @@ export function eventAudienceLabel(
         : (labels.department ?? "My department");
     case "LEVEL":
       return "My level";
+    case "CUSTOM":
+      return "Selected students";
     case "COMMUNITY":
       return "Community members";
   }

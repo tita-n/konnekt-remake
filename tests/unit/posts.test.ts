@@ -55,7 +55,13 @@ describe("audience visibility", () => {
 
   it("matches level, department, faculty and college exactly", () => {
     const viewer = path(300);
-    expect(canSeePost(viewer, { audiencePath: path(300).map(String), audienceKind: "LEVEL" })).toBe(true);
+    expect(
+      canSeePost(viewer, {
+        audiencePath: [UNI, COLLEGE, FACULTY, DEPT],
+        audienceLevels: [300],
+        audienceKind: "LEVEL",
+      }),
+    ).toBe(true);
     expect(canSeePost(viewer, { audiencePath: [UNI, COLLEGE, FACULTY, DEPT], audienceKind: "DEPARTMENT" })).toBe(true);
     expect(canSeePost(viewer, { audiencePath: [UNI, COLLEGE, FACULTY], audienceKind: "FACULTY" })).toBe(true);
     expect(canSeePost(viewer, { audiencePath: [UNI, COLLEGE], audienceKind: "COLLEGE" })).toBe(true);
@@ -63,7 +69,13 @@ describe("audience visibility", () => {
 
   it("rejects a different level, department, faculty or college", () => {
     const viewer = path(300);
-    expect(canSeePost(viewer, { audiencePath: path(200).map(String), audienceKind: "LEVEL" })).toBe(false);
+    expect(
+      canSeePost(viewer, {
+        audiencePath: [UNI, COLLEGE, FACULTY, DEPT],
+        audienceLevels: [200],
+        audienceKind: "LEVEL",
+      }),
+    ).toBe(false);
     expect(canSeePost(viewer, { audiencePath: [UNI, COLLEGE, FACULTY, OTHER_DEPT], audienceKind: "DEPARTMENT" })).toBe(false);
     expect(canSeePost(viewer, { audiencePath: [UNI, COLLEGE, OTHER_FACULTY], audienceKind: "FACULTY" })).toBe(false);
     expect(canSeePost(viewer, { audiencePath: [UNI, OTHER_COLLEGE], audienceKind: "COLLEGE" })).toBe(false);
@@ -71,7 +83,13 @@ describe("audience visibility", () => {
 
   it("never crosses universities, even when node ids collide", () => {
     expect(canSeePost(path(300), { audiencePath: [OTHER_UNI], audienceKind: "COLLEGE" })).toBe(false);
-    expect(canSeePost(path(300), { audiencePath: [OTHER_UNI, COLLEGE, FACULTY, DEPT, 300], audienceKind: "LEVEL" })).toBe(false);
+    expect(
+      canSeePost(path(300), {
+        audiencePath: [OTHER_UNI, COLLEGE, FACULTY, DEPT],
+        audienceLevels: [300],
+        audienceKind: "LEVEL",
+      }),
+    ).toBe(false);
     expect(canSeePost(path(300), { audiencePath: ["PUBLIC"], audienceKind: "LEVEL" })).toBe(false);
     expect(canSeePost(path(300), { audiencePath: [], audienceKind: "PUBLIC" })).toBe(false);
   });
@@ -128,15 +146,22 @@ describe("audience visibility", () => {
     for (const post of posts) {
       const inMemory = canSeePost(viewer, post);
       const filter = visibleAudienceFilter(viewer);
-      const inFilter = filter.OR.some((clause) =>
-        "audienceKind" in clause
-          ? clause.audienceKind === post.audienceKind
-          : clause.audiencePath.equals.length === post.audiencePath.length &&
-            clause.audiencePath.equals.every((segment, index) => segment === post.audiencePath[index]),
-      );
-      // The SQL filter is intentionally a little broader than the pure check
-      // for path-shaped rows; every row is re-checked before leaving the API.
-      if (inMemory) expect(inFilter).toBe(true);
+      const inFilter = filter.OR.some((clause) => {
+        if ("audienceKind" in clause) {
+          return clause.audienceKind === post.audienceKind && clause.audienceLevels.equals.length === 0;
+        }
+        const pathMatches =
+          clause.audiencePath.equals.length === post.audiencePath.length &&
+          clause.audiencePath.equals.every((segment, index) => segment === post.audiencePath[index]);
+        if (!pathMatches) return false;
+        const levels = post.audienceLevels ?? [];
+        if ("has" in clause.audienceLevels) return levels.includes(clause.audienceLevels.has);
+        return clause.audienceLevels.equals.length === levels.length;
+      });
+      // The SQL filter must never be narrower than the pure check. It is
+      // deliberately a little broader for rows whose stored kind disagrees
+      // with their path; every row is still re-checked on read.
+      if (inMemory) expect(inFilter, JSON.stringify({ post, filter })).toBe(true);
       if (post.audienceKind === "PUBLIC") expect(inMemory).toBe(post.audiencePath[0] === "PUBLIC");
     }
   });
@@ -144,7 +169,7 @@ describe("audience visibility", () => {
   it("inherits the original audience on every repost", () => {
     const original = { audiencePath: [UNI, COLLEGE, FACULTY, DEPT], audienceKind: "DEPARTMENT" as const };
     const repost = inheritedRepostAudience(original);
-    expect(repost).toEqual({ audiencePath: original.audiencePath, audienceKind: "DEPARTMENT" });
+    expect(repost).toEqual({ audiencePath: original.audiencePath, audienceLevels: [], audienceKind: "DEPARTMENT" });
     // No caller-supplied widening survives: the audience is copied verbatim.
     expect(canSeePost(path(300), repost)).toBe(canSeePost(path(300), original));
     expect(canSeePost(path(300, { department: OTHER_DEPT }), repost)).toBe(false);
@@ -161,7 +186,11 @@ describe("repost audience rules matrix", () => {
     },
     {
       name: "level stays at the same level",
-      original: { audiencePath: [UNI, COLLEGE, FACULTY, DEPT, "300"], audienceKind: "LEVEL" as const },
+      original: {
+        audiencePath: [UNI, COLLEGE, FACULTY, DEPT],
+        audienceLevels: [300],
+        audienceKind: "LEVEL" as const,
+      },
       seen: [path(300)],
       unseen: [path(200), path(400), path(300, { department: OTHER_DEPT })],
     },

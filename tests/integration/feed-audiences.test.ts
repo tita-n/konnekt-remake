@@ -215,7 +215,8 @@ beforeAll(async () => {
     },
     {
       key: "level",
-      audiencePath: [universityId, college.id, faculty.id, department.id, "300"],
+      audiencePath: [universityId, college.id, faculty.id, department.id],
+      audienceLevels: [300],
       audienceKind: "LEVEL" as const,
       communityId: null,
     },
