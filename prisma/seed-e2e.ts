@@ -278,6 +278,39 @@ async function main() {
     level: 400,
     matric: "SWE/2022/1187",
   });
+  const fresher = await account({
+    email: "fresher@nova.edu.ng",
+    username: "fresher_nova",
+    fullName: "Freshman Ada",
+    status: "VERIFIED",
+    departmentKey: "swe",
+    level: 100,
+    matric: "SWE/2026/0001",
+  });
+  const officer = await account({
+    email: "officer@nova.edu.ng",
+    username: "college_officer",
+    fullName: "College Officer",
+    status: "VERIFIED",
+    departmentKey: "swe",
+    level: 300,
+    matric: "SWE/2023/0900",
+  });
+  const existingOfficerRole = await db.roleAssignment.findFirst({
+    where: { userId: officer.id, role: "OFFICER" },
+    select: { id: true },
+  });
+  if (!existingOfficerRole) {
+    await db.roleAssignment.create({
+      data: {
+        userId: officer.id,
+        universityId: university.id,
+        role: "OFFICER",
+        scopeNodeId: nodes.get("engineering")!.id,
+        grantedBy: admin.id,
+      },
+    });
+  }
   const otherCollege = await account({
     email: "othercollege@nova.edu.ng",
     username: "ibrahim_musa",
@@ -363,6 +396,22 @@ async function main() {
       audienceKind: "PUBLIC",
       status: "ACTIVE",
       idempotencyKey: "e2e-public-preview",
+    },
+  });
+
+  await db.post.upsert({
+    where: { idempotencyKey: "e2e-level-set-post" },
+    update: {},
+    create: {
+      universityId: university.id,
+      authorId: officer.id,
+      type: "POST",
+      body: "E2E college officer notice for 100 level Engineering students only. #NovaWelcome",
+      audiencePath: [university.id, nodes.get("engineering")!.id],
+      audienceLevels: [100],
+      audienceKind: "CUSTOM",
+      status: "ACTIVE",
+      idempotencyKey: "e2e-level-set-post",
     },
   });
 
@@ -663,6 +712,46 @@ async function main() {
       body: "Only Software Engineering students should see this notice.",
       audienceKind: "DEPARTMENT",
       audiencePath: swePath,
+      status: "PUBLISHED",
+      publishAt: new Date(Date.now() - 60 * 60 * 1000),
+      publishedAt: new Date(Date.now() - 60 * 60 * 1000),
+    },
+  });
+
+  await db.event.upsert({
+    where: { id: "e2e-event-freshers" },
+    update: {},
+    create: {
+      id: "e2e-event-freshers",
+      universityId: university.id,
+      createdById: officer.id,
+      organiserKind: "USER",
+      audienceKind: "CUSTOM",
+      audiencePath: [university.id, nodes.get("engineering")!.id],
+      audienceLevels: [100],
+      title: "E2E Freshers Orientation",
+      description: "Only 100 level Engineering students see this event.",
+      category: "ACADEMIC",
+      startsAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      endsAt: new Date(Date.now() + 27 * 60 * 60 * 1000),
+      timezone: "Africa/Lagos",
+      venueName: "E2E Main Hall",
+    },
+  });
+  await db.announcement.upsert({
+    where: { id: "e2e-announcement-level" },
+    update: {},
+    create: {
+      id: "e2e-announcement-level",
+      universityId: university.id,
+      officialAccountId: e2eOfficial.id,
+      authorId: admin.id,
+      category: "ACADEMIC",
+      title: "E2E 100 level orientation",
+      body: "Only 100 level students should see this announcement.",
+      audienceKind: "CUSTOM",
+      audiencePath: ["PUBLIC"],
+      audienceLevels: [100],
       status: "PUBLISHED",
       publishAt: new Date(Date.now() - 60 * 60 * 1000),
       publishedAt: new Date(Date.now() - 60 * 60 * 1000),

@@ -30,6 +30,8 @@ const markers = {
   faculty: `audience faculty ${suffix}`,
   department: `audience department ${suffix}`,
   level: `audience level ${suffix}`,
+  collegeLevel300: `audience college 300 ${suffix}`,
+  collegeLevel100: `audience college 100 ${suffix}`,
   joinedCommunity: `audience joined community ${suffix}`,
   otherCommunity: `audience other community ${suffix}`,
   otherUniversity: `audience other university ${suffix}`,
@@ -221,6 +223,20 @@ beforeAll(async () => {
       communityId: null,
     },
     {
+      key: "collegeLevel300",
+      audiencePath: [universityId, college.id],
+      audienceLevels: [100, 300],
+      audienceKind: "CUSTOM" as const,
+      communityId: null,
+    },
+    {
+      key: "collegeLevel100",
+      audiencePath: [universityId, college.id],
+      audienceLevels: [100, 200],
+      audienceKind: "CUSTOM" as const,
+      communityId: null,
+    },
+    {
       key: "joinedCommunity",
       audiencePath: ["COMMUNITY"],
       audienceKind: "COMMUNITY" as const,
@@ -267,6 +283,7 @@ beforeAll(async () => {
         type: "POST",
         body: markers[row.key as keyof typeof markers],
         audiencePath: row.audiencePath,
+        audienceLevels: (row as { audienceLevels?: number[] }).audienceLevels ?? [],
         audienceKind: row.audienceKind,
         communityId: row.communityId,
         status: "ACTIVE",
@@ -334,12 +351,13 @@ describe("Pulse audience filters", () => {
         markers.faculty,
         markers.department,
         markers.level,
+        markers.collegeLevel300,
         markers.joinedCommunity,
       ]),
     );
 
     const expectations: Array<[FeedFilter, string[]]> = [
-      ["level", [markers.level]],
+      ["level", [markers.level, markers.collegeLevel300]],
       ["department", [markers.department]],
       ["college", [markers.college]],
       ["faculty", [markers.faculty]],
