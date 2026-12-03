@@ -4,6 +4,7 @@ import { listCommunityOptions } from "./communities";
 import { listCampusPlacesForPicker } from "./event-admin";
 import { getOfficialPostingContext } from "./official";
 import type { SocialViewer } from "./social";
+import { advancedAudienceScopes, type AdvancedScopeView } from "./audience";
 import type { EventAudienceKind } from "@/lib/domain/events";
 
 export interface EventAudienceOption {
@@ -11,6 +12,7 @@ export interface EventAudienceOption {
   label: string;
   kind: Exclude<EventAudienceKind, "COMMUNITY">;
   path: string[];
+  levels?: number[];
 }
 
 export interface EventComposerOptions {
@@ -18,6 +20,7 @@ export interface EventComposerOptions {
   communities: Array<{ id: string; name: string; iconUrl: string | null }>;
   officialAccounts: Array<{ id: string; name: string; slug: string }>;
   places: Array<{ id: string; name: string }>;
+  advancedScopes: AdvancedScopeView[];
 }
 
 /**
@@ -89,12 +92,16 @@ export async function getEventComposerOptions(viewer: SocialViewer): Promise<Eve
       id: "level",
       label: `Level ${level} in my department`,
       kind: "LEVEL",
-      path: pathTo([...(collegeId ? [collegeId] : []), ...(facultyId ? [facultyId] : []), departmentId, level]),
+      // The level is a level set, never a path segment.
+      path: pathTo([...(collegeId ? [collegeId] : []), ...(facultyId ? [facultyId] : []), departmentId]),
+      levels: [Number(level)],
     },
   );
 
+  const advancedScopes = await advancedAudienceScopes(viewer, "event");
   return {
     audiences,
+    advancedScopes,
     communities: communityOptions
       .filter((community) => organiserCommunityIds.has(community.id))
       .map((community) => ({ id: community.id, name: community.name, iconUrl: community.iconUrl })),

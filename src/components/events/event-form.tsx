@@ -61,6 +61,12 @@ export function EventForm({
     return options.audiences[0]?.id ?? "university";
   }, [event, options.audiences]);
   const [audienceId, setAudienceId] = useState(defaultAudience);
+  const [advancedScopeId, setAdvancedScopeId] = useState(
+    event && options.advancedScopes.some((scope) => scope.path.join("/") === event.audiencePath.join("/"))
+      ? options.advancedScopes.find((scope) => scope.path.join("/") === event.audiencePath.join("/"))!.id
+      : "",
+  );
+  const [advancedLevels, setAdvancedLevels] = useState<number[]>(event?.audienceLevels ?? []);
   const [startsAt, setStartsAt] = useState(event ? toDatetimeLocalValue(event.startsAt, timezone) : defaults.start);
   const [endsAt, setEndsAt] = useState(event ? toDatetimeLocalValue(event.endsAt, timezone) : defaults.end);
   const [venueName, setVenueName] = useState(event?.venueName ?? "");
@@ -77,6 +83,7 @@ export function EventForm({
   const [busy, setBusy] = useState(false);
 
   const audience = options.audiences.find((option) => option.id === audienceId) ?? options.audiences[0];
+  const advancedScope = options.advancedScopes.find((scope) => scope.id === advancedScopeId);
   const isCommunity = organizer.kind === "COMMUNITY";
   const showAudience = !isCommunity;
 
@@ -124,7 +131,19 @@ export function EventForm({
       coverPublicId,
       communityId: organizer.kind === "COMMUNITY" ? organizer.id : null,
       officialAccountId: organizer.kind === "OFFICIAL" ? organizer.id : null,
-      ...(showAudience && audience ? { audienceKind: audience.kind, audiencePath: audience.path } : {}),
+      ...(showAudience && advancedScope
+        ? {
+            audienceKind: "CUSTOM",
+            audiencePath: advancedScope.path,
+            audienceLevels: advancedLevels,
+          }
+        : showAudience && audience
+          ? {
+              audienceKind: audience.kind,
+              audiencePath: audience.path,
+              audienceLevels: audience.levels ?? [],
+            }
+          : {}),
     };
     setBusy(true);
     try {
@@ -285,6 +304,58 @@ export function EventForm({
               <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               Changing the audience later never widens access to people who could not already see it.
             </p>
+            {options.advancedScopes.length > 0 ? (
+              <div className="mt-3 rounded-card border border-dashed border-border-strong p-3">
+                <label htmlFor="event-advanced-scope" className="text-small font-semibold text-fg">
+                  Choose a scope and levels (optional)
+                </label>
+                <select
+                  id="event-advanced-scope"
+                  value={advancedScopeId}
+                  onChange={(change) => {
+                    setAdvancedScopeId(change.target.value);
+                    setAdvancedLevels([]);
+                  }}
+                  className="mt-1 min-h-11 w-full rounded-button border border-border bg-surface px-3 text-small text-fg"
+                >
+                  <option value="">No advanced audience</option>
+                  {options.advancedScopes.map((scope) => (
+                    <option key={scope.id} value={scope.id}>
+                      {scope.label}
+                    </option>
+                  ))}
+                </select>
+                {advancedScope ? (
+                  <div className="mt-2">
+                    <p className="text-tiny font-medium text-fg-muted">Levels (empty means all)</p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {advancedScope.levels.map((level) => {
+                        const selected = advancedLevels.includes(level);
+                        return (
+                          <button
+                            key={level}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() =>
+                              setAdvancedLevels((current) =>
+                                current.includes(level)
+                                  ? current.filter((value) => value !== level)
+                                  : [...current, level].sort((a, b) => a - b),
+                              )
+                            }
+                            className={`rounded-full border px-2.5 py-1 text-tiny ${
+                              selected ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface text-fg"
+                            }`}
+                          >
+                            {level}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : (
           <p className="rounded-card border border-border bg-surface-2 p-3 text-tiny text-fg-muted">

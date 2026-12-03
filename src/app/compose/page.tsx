@@ -4,6 +4,7 @@ import { requireStudent } from "@/lib/auth/guards";
 import { composerAudiences, getDraftForContext, listDrafts } from "@/lib/services/posts";
 import { listCommunityOptions } from "@/lib/services/communities";
 import { loadSocialViewer } from "@/lib/services/social";
+import { advancedAudienceScopes } from "@/lib/services/audience";
 import { Composer } from "@/components/pulse/composer";
 
 export const metadata: Metadata = { title: "Create" };
@@ -19,11 +20,12 @@ export default async function ComposePage({
   if (!viewer) redirect("/onboarding");
   const params = await searchParams;
   const type = params.type === "question" ? "QUESTION" : params.type === "poll" ? "POLL" : "POST";
-  const [draft, communityOptions] = await Promise.all([
+  const [draft, communityOptions, advancedScopes] = await Promise.all([
     params.draft
       ? listDrafts(viewer).then((items) => items.find((item) => item.id === params.draft) ?? null)
       : getDraftForContext(viewer, type.toLowerCase()),
     listCommunityOptions(viewer),
+    advancedAudienceScopes(viewer),
   ]);
 
   return (
@@ -45,6 +47,7 @@ export default async function ComposePage({
           rules: community.rules,
         })),
       )}
+      advancedScopes={advancedScopes}
       initialType={type}
       initialDraft={draft}
     />

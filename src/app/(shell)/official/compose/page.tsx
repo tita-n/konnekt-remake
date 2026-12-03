@@ -27,6 +27,7 @@ export default async function ComposeAnnouncementPage() {
           canCritical: account.canCritical,
         }))}
         audiences={options.audiences}
+        advancedScopes={options.advancedScopes}
         timezone={viewer.timezone}
       />
     </div>

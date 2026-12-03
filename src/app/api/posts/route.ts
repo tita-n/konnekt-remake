@@ -27,11 +27,25 @@ export async function POST(request: NextRequest) {
           ];
         })
       : [];
+    const advanced =
+      body.audience && typeof body.audience === "object" && !Array.isArray(body.audience)
+        ? (() => {
+            const row = body.audience as Record<string, unknown>;
+            const path = Array.isArray(row.path)
+              ? row.path.filter((segment): segment is string => typeof segment === "string")
+              : [];
+            const levels = Array.isArray(row.levels)
+              ? row.levels.map(Number).filter((level) => Number.isInteger(level))
+              : [];
+            return path.length > 0 ? { path, levels } : undefined;
+          })()
+        : undefined;
     const result = await createPost({
       viewer: context.viewer,
       type,
       body: typeof body.body === "string" ? body.body : "",
       audienceId: typeof body.audienceId === "string" ? body.audienceId : "",
+      audience: advanced,
       questionTitle: typeof body.questionTitle === "string" ? body.questionTitle : undefined,
       topicTag: typeof body.topicTag === "string" ? body.topicTag : undefined,
       pollOptions: Array.isArray(body.pollOptions) ? body.pollOptions.filter((value): value is string => typeof value === "string") : [],

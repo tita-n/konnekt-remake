@@ -61,6 +61,7 @@ export function AdminShell({
     { href: "/admin/places", label: "Campus places", icon: MapPin, adminOnly: true },
     { href: "/admin/official", label: "Official accounts", icon: BadgeCheck, adminOnly: true },
     { href: "/admin/academic", label: "Academic structure", icon: Layers, adminOnly: true },
+    { href: "/admin/officers", label: "Officers", icon: ShieldCheck, adminOnly: true },
     { href: "/admin/team", label: "Team", icon: ShieldCheck, adminOnly: true },
     { href: "/admin/settings", label: "Settings", icon: Settings, adminOnly: true },
   ];
