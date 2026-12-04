@@ -20,6 +20,7 @@ import {
 import { decisionReasonSchema, emailSchema, universitySettingsSchema } from "@/lib/validation/schemas";
 import { checkAccentContrast } from "@/lib/domain/color";
 import { acceptRoleInvite } from "@/lib/services/admin";
+import { assignOfficer, removeOfficer } from "@/lib/services/officers";
 import { requireSessionUser } from "@/lib/auth/guards";
 import type { FormState } from "@/lib/action-state";
 import type { CsvRow } from "@/lib/domain/academic-csv";
@@ -321,3 +322,51 @@ export async function acceptInviteAction(prev: FormState, formData: FormData): P
 }
 
 export type { UserStatus };
+
+/* -------------------------------- Officers -------------------------------- */
+
+const officerSchema = z.object({
+  userId: z.string().min(1),
+  nodeId: z.string().min(1),
+  reason: z.string().trim().min(3).max(300),
+});
+
+export async function assignOfficerAction(prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUniversityRole([...ADMIN_ROLES]);
+  const parsed = officerSchema.safeParse({
+    userId: formData.get("userId"),
+    nodeId: formData.get("nodeId"),
+    reason: formData.get("reason"),
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue?.message ?? "Check the assignment.", field: String(issue?.path[0] ?? "") };
+  }
+  const result = await assignOfficer({
+    actor: { id: user.id, universityId: user.universityId },
+    targetUserId: parsed.data.userId,
+    nodeId: parsed.data.nodeId,
+    reason: parsed.data.reason,
+  });
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/admin/officers");
+  revalidatePath("/admin/team");
+  return { ok: true, message: "Officer assigned." };
+}
+
+export async function removeOfficerAction(prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUniversityRole([...ADMIN_ROLES]);
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (reason.length < 3 || reason.length > 300) {
+    return { error: "Give a reason between 3 and 300 characters.", field: "reason" };
+  }
+  const result = await removeOfficer({
+    actor: { id: user.id, universityId: user.universityId },
+    assignmentId: String(formData.get("assignmentId") ?? ""),
+    reason,
+  });
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/admin/officers");
+  revalidatePath("/admin/team");
+  return { ok: true, message: "Officer removed." };
+}

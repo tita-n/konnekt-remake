@@ -33,7 +33,7 @@ export interface SessionUser {
   onboardingCompletedAt: Date | null;
   deletedRequestedAt: Date | null;
   purgeAfter: Date | null;
-  roles: Array<{ role: string; universityId: string | null }>;
+  roles: Array<{ role: string; universityId: string | null; scopeNodeId?: string | null }>;
   /** Cheap viewer-scope token: memberships, blocks, mutes and roles. */
   scopeVersion: string;
   /** Loaded with the session so the viewer does not re-query its own node. */
@@ -191,7 +191,7 @@ export async function loadSessionByToken(token: string): Promise<{ session: Sess
         'onboardingCompletedAt', u."onboardingCompletedAt",
         'deletedRequestedAt', u."deletedRequestedAt",
         'purgeAfter', u."purgeAfter",
-        'roles', COALESCE((SELECT json_agg(json_build_object('role', r.role, 'universityId', r."universityId")) FROM "RoleAssignment" r WHERE r."userId" = u.id), '[]'::json),
+        'roles', COALESCE((SELECT json_agg(json_build_object('role', r.role, 'universityId', r."universityId", 'scopeNodeId', r."scopeNodeId")) FROM "RoleAssignment" r WHERE r."userId" = u.id), '[]'::json),
         'scopeVersion', concat_ws(':', u."updatedAt",
           (SELECT count(*)::text || COALESCE(max(cm."updatedAt")::text, '') FROM "CommunityMember" cm WHERE cm."userId" = u.id),
           (SELECT count(*)::text || COALESCE(max(b."createdAt")::text, '') FROM "Block" b WHERE b."userId" = u.id),

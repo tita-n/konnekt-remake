@@ -4,7 +4,7 @@ import { isAnnouncementCategory } from "@/lib/domain/announcements";
 import type { EventAudienceKind } from "@/lib/domain/events";
 import { getAnnouncementDetail, updateAnnouncement } from "@/lib/services/announcements";
 
-const AUDIENCES: EventAudienceKind[] = ["PUBLIC", "COLLEGE", "FACULTY", "DEPARTMENT", "LEVEL"];
+const AUDIENCES: EventAudienceKind[] = ["PUBLIC", "COLLEGE", "FACULTY", "DEPARTMENT", "LEVEL", "CUSTOM"];
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const context = await socialApi(request);
@@ -34,6 +34,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           : undefined,
         audiencePath: Array.isArray(body.audiencePath)
           ? body.audiencePath.filter((value): value is string => typeof value === "string")
+          : undefined,
+        audienceLevels: Array.isArray(body.audienceLevels)
+          ? body.audienceLevels.map(Number).filter((value) => Number.isInteger(value))
           : undefined,
         publishNow: typeof body.publishNow === "boolean" ? body.publishNow : undefined,
         publishAt: typeof body.publishAt === "string" ? new Date(body.publishAt) : undefined,

@@ -30,10 +30,12 @@ const SENSITIVE_CALLS = [
   "requestAccountDeletion(",
   "suspension_appealed",
   "addOfficialStaff(",
-  "removeOfficialStaff(",
+  "removeOfficialStaff(", 
+  "assignOfficer(", 
+  "removeOfficer(",
 ];
 const GUARDS = ["requirePlatformAdmin", "requireUniversityRole", "requireStudent", "requireSessionUser", "getSession", "socialApi"];
-const AUDIT_REFERENCES = ["writeAudit", "requestAccountDeletion", "revokeSession", "inviteRole", "decideVerification", "setStudentStatus", "setPlatformUserStatus", "grantPlatformUserRole", "revokePlatformUserRole", "revokeRole", "moderateReport", "reinstateStudent", "addOfficialStaff", "removeOfficialStaff"];
+const AUDIT_REFERENCES = ["writeAudit", "requestAccountDeletion", "revokeSession", "inviteRole", "decideVerification", "setStudentStatus", "setPlatformUserStatus", "grantPlatformUserRole", "revokePlatformUserRole", "revokeRole", "moderateReport", "reinstateStudent", "addOfficialStaff", "removeOfficialStaff", "assignOfficer", "removeOfficer"];
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {

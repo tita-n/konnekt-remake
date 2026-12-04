@@ -75,7 +75,6 @@ export function canSeePost(viewerPath: StudentPath, post: AudiencePostShape): bo
   // canSeePostInCommunity so membership, privacy and bans are enforced.
   if (post.audienceKind === "COMMUNITY") return false;
   if (post.communityId) return false;
-  // A legacy narrow kind can never carry the university token without levels.
   if (post.audienceKind !== "PUBLIC" && isPublicScope(post.audiencePath) && (post.audienceLevels ?? []).length === 0) {
     return false;
   }

@@ -28,6 +28,10 @@ export interface SocialViewer {
   isUniversityStaff: boolean;
   isUniversityAdmin: boolean;
   isUniversityModerator: boolean;
+  isOfficer?: boolean;
+  isOfficialStaff?: boolean;
+  /** Resolved officer scope paths, one per OFFICER assignment. */
+  officerScopePaths?: string[][];
   /** Platform admins are exempt; university staff and official staff get 3x. */
   contentLimitExempt?: boolean;
   contentLimitMultiplier?: number;
@@ -40,7 +44,7 @@ export interface SocialViewer {
  * university. Cache it per instance for a minute instead of loading every node
  * on every request. Admin mutations call `invalidateAcademicTree`.
  */
-const academicTreeCache = new Map<string, { nodes: Array<{ id: string; name: string; type: "COLLEGE" | "FACULTY" | "DEPARTMENT"; parentId: string | null }>; at: number }>();
+const academicTreeCache = new Map<string, { nodes: Array<{ id: string; name: string; type: "COLLEGE" | "FACULTY" | "DEPARTMENT"; parentId: string | null; path: string }>; at: number }>();
 const ACADEMIC_TREE_TTL_MS = 60_000;
 
 export function invalidateAcademicTree(universityId?: string): void {
@@ -63,7 +67,7 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
     fresh
       ? Promise.resolve(cached.nodes)
       : db.academicNode.findMany({
-          select: { id: true, name: true, type: true, parentId: true },
+          select: { id: true, name: true, type: true, parentId: true, path: true },
         }),
   ]);
   if (!fresh && nodes.length > 0) {
@@ -71,6 +75,20 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
   }
   if (!department) return null;
   const lineage = lineageFor(nodes, department.id);
+  const nodePaths = new Map(nodes.map((node) => [node.id, node.path]));
+  const officerScopePaths = user.roles
+    .filter(
+      (role) =>
+        role.role === "OFFICER" &&
+        role.universityId === user.universityId &&
+        Boolean(role.scopeNodeId),
+    )
+    .flatMap((role) => {
+      const nodePath = nodePaths.get(role.scopeNodeId!);
+      if (nodePath === undefined) return [];
+      const ancestors = nodePath.split("/").filter(Boolean);
+      return [[user.universityId, ...ancestors, role.scopeNodeId!]];
+    });
   return {
     userId: user.id,
     universityId: user.universityId,
@@ -99,13 +117,16 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
     isUniversityModerator: user.roles.some(
       (role) => role.universityId === user.universityId && role.role === "MODERATOR",
     ),
+    isOfficer: officerScopePaths.length > 0,
+    isOfficialStaff: user.roles.some((role) => role.role === "OFFICIAL"),
+    officerScopePaths,
     contentLimitExempt: user.roles.some(
       (role) => role.role === "PLATFORM_ADMIN" && role.universityId === null,
     ),
     contentLimitMultiplier: user.roles.some(
       (role) =>
         role.universityId === user.universityId &&
-        ["UNIVERSITY_ADMIN", "MODERATOR", "REVIEWER", "OFFICIAL"].includes(role.role),
+        ["UNIVERSITY_ADMIN", "MODERATOR", "OFFICER", "REVIEWER", "OFFICIAL"].includes(role.role),
     )
       ? 3
       : 1,

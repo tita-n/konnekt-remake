@@ -5,7 +5,7 @@ import { getOfficialAccountBySlug } from "@/lib/services/official";
 import { createAnnouncement, listOfficialFeed } from "@/lib/services/announcements";
 import type { EventAudienceKind } from "@/lib/domain/events";
 
-const AUDIENCES: EventAudienceKind[] = ["PUBLIC", "COLLEGE", "FACULTY", "DEPARTMENT", "LEVEL"];
+const AUDIENCES: EventAudienceKind[] = ["PUBLIC", "COLLEGE", "FACULTY", "DEPARTMENT", "LEVEL", "CUSTOM"];
 
 export async function GET(request: NextRequest) {
   const context = await socialApi(request);
@@ -60,6 +60,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       audienceKind,
       audiencePath: Array.isArray(body.audiencePath)
         ? body.audiencePath.filter((value): value is string => typeof value === "string")
+        : [],
+      audienceLevels: Array.isArray(body.audienceLevels)
+        ? body.audienceLevels.map(Number).filter((value) => Number.isInteger(value))
         : [],
       publishNow,
       publishAt,

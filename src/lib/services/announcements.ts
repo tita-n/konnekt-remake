@@ -16,12 +16,13 @@ import {
   type AnnouncementCategory,
   type AnnouncementStatus,
 } from "@/lib/domain/announcements";
-import { announcementAudienceIsAllowed, type EventAudienceKind } from "@/lib/domain/events";
+import type { EventAudienceKind } from "@/lib/domain/events";
 import { canPublishAsOfficial, canPublishCritical } from "@/lib/domain/official";
 import { SocialError } from "@/lib/posts/errors";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { readLocalResource, signedResourceUrl } from "@/lib/media/resource-store";
 import type { SocialViewer } from "./social";
+import { authorizeAudience } from "./audience";
 
 export const ANNOUNCEMENT_NOT_AVAILABLE = new SocialError("This announcement isn't available.", 404, "not_available");
 
@@ -319,16 +320,14 @@ export async function createAnnouncement(
   const bodyError = announcementBodyError(input.body);
   if (bodyError) throw new SocialError(bodyError);
   if (!input.audienceKind || input.audienceKind === "COMMUNITY") throw new SocialError("Choose an audience for the announcement.");
-  if (
-    !announcementAudienceIsAllowed({
-      isUniversityAdmin: viewer.isUniversityAdmin,
-      viewerPath: viewer.studentPath,
-      audienceKind: input.audienceKind,
-      audiencePath: input.audiencePath,
-    })
-  ) {
-    throw new SocialError("You can only target an audience your account may reach.", 403, "forbidden");
-  }
+  const resolvedAudience = await authorizeAudience({
+    db,
+    viewer,
+    path: input.audiencePath,
+    levels: input.audienceLevels ?? [],
+    surface: "announcement",
+    officialStaff: true,
+  });
   const attachments = input.attachments ?? [];
   if (attachments.length > 3) throw new SocialError("Attach at most 3 PDFs.");
   for (const attachment of attachments) validateAttachment(attachment);
@@ -376,9 +375,9 @@ export async function createAnnouncement(
       title: input.title.trim(),
       body: input.body.trim(),
       critical: input.critical,
-      audienceKind: input.audienceKind,
-      audiencePath: input.audiencePath,
-      audienceLevels: input.audienceLevels ?? [],
+      audienceKind: resolvedAudience.audienceKind,
+      audiencePath: resolvedAudience.audiencePath,
+      audienceLevels: resolvedAudience.audienceLevels,
       status,
       publishAt: input.publishNow ? new Date() : input.publishAt,
       publishedAt: status === "PUBLISHED" ? new Date() : null,
@@ -435,19 +434,17 @@ export async function updateAnnouncement(
   if (input.critical && !row.critical && !official.canCritical) {
     throw new SocialError("Only admins and designated staff can publish critical announcements.", 403, "forbidden");
   }
-  if (input.audienceKind) {
-    if (
-      !announcementAudienceIsAllowed({
-        isUniversityAdmin: viewer.isUniversityAdmin,
-        viewerPath: viewer.studentPath,
-        audienceKind: input.audienceKind,
-        audiencePath: input.audiencePath ?? row.audiencePath,
-        audienceLevels: input.audienceLevels ?? row.audienceLevels,
+  const audienceChanged = Boolean(input.audienceKind || input.audiencePath || input.audienceLevels);
+  const resolvedAudience = audienceChanged
+    ? await authorizeAudience({
+        db,
+        viewer,
+        path: input.audiencePath ?? row.audiencePath,
+        levels: input.audienceLevels ?? row.audienceLevels,
+        surface: "announcement",
+        officialStaff: true,
       })
-    ) {
-      throw new SocialError("You can only target an audience your account may reach.", 403, "forbidden");
-    }
-  }
+    : null;
   const title = input.title ?? row.title;
   const body = input.body ?? row.body;
   const titleError = announcementTitleError(title);
@@ -481,9 +478,9 @@ export async function updateAnnouncement(
       body: body.trim(),
       category: input.category ?? row.category,
       critical: input.critical ?? row.critical,
-      audienceKind: input.audienceKind ?? row.audienceKind,
-      audiencePath: input.audiencePath ?? row.audiencePath,
-      audienceLevels: input.audienceLevels ?? row.audienceLevels,
+      audienceKind: resolvedAudience?.audienceKind ?? input.audienceKind ?? row.audienceKind,
+      audiencePath: resolvedAudience?.audiencePath ?? row.audiencePath,
+      audienceLevels: resolvedAudience?.audienceLevels ?? row.audienceLevels,
       status,
       publishAt: input.publishAt ?? row.publishAt,
       publishedAt,
