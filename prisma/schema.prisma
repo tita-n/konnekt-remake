@@ -102,6 +102,7 @@ enum AudienceKind {
   FACULTY
   DEPARTMENT
   LEVEL
+  CUSTOM
   COMMUNITY
 }
 
@@ -221,6 +222,7 @@ enum EventAudienceKind {
   FACULTY
   DEPARTMENT
   LEVEL
+  CUSTOM
   COMMUNITY
 }
 
@@ -478,6 +480,8 @@ model User {
   @@index([universityId, status])
   @@index([universityId, matricNormalized])
   @@index([universityId, departmentNodeId])
+  /// Reach estimation for a scope node plus level set.
+  @@index([universityId, status, departmentNodeId, level])
 }
 
 /// Pre-account signup state. A student may verify their student email or submit
@@ -629,6 +633,8 @@ model Post {
   body              String       @db.Text
   /// Path prefix of the audience, or ["PUBLIC"] for the whole university.
   audiencePath      String[]     @default([])
+  /// Optional level set; empty means every level under the scope node.
+  audienceLevels    Int[]        @default([])
   audienceKind      AudienceKind @default(PUBLIC)
   repostOfId        String?
   /// Set for a REPOST row; null for every other post type.
@@ -666,6 +672,7 @@ model Post {
 
   @@index([universityId, status, createdAt, id])
   @@index([universityId, audienceKind, rankAt])
+  @@index([audienceLevels], type: Gin)
   @@index([universityId, authorId, createdAt])
   @@index([universityId, communityId, status, createdAt, id])
   @@index([repostOfId])
@@ -1249,6 +1256,8 @@ model Event {
   audienceKind         EventAudienceKind
   /// Audience prefix from the Phase 1 path model, or ["PUBLIC"].
   audiencePath         String[]           @default([])
+  /// Optional level set; empty means every level under the scope node.
+  audienceLevels       Int[]              @default([])
   title                String
   description          String             @db.Text
   category             EventCategory
@@ -1292,6 +1301,7 @@ model Event {
 
   @@index([universityId, status, startsAt])
   @@index([universityId, audienceKind, startsAt])
+  @@index([audienceLevels], type: Gin)
   @@index([universityId, communityId, status, startsAt])
   @@index([universityId, officialAccountId, status, startsAt])
   @@index([universityId, createdById, createdAt])
@@ -1474,6 +1484,8 @@ model Announcement {
   critical          Boolean              @default(false)
   audienceKind      EventAudienceKind
   audiencePath      String[]             @default([])
+  /// Optional level set; empty means every level under the scope node.
+  audienceLevels    Int[]                @default([])
   status            AnnouncementStatus   @default(DRAFT)
   publishAt         DateTime
   publishedAt       DateTime?
@@ -1490,6 +1502,7 @@ model Announcement {
   @@index([universityId, status, publishedAt])
   @@index([universityId, officialAccountId, status, publishAt])
   @@index([universityId, audienceKind, publishedAt])
+  @@index([audienceLevels], type: Gin)
 }
 
 model AnnouncementAttachment {

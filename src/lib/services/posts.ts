@@ -6,10 +6,10 @@ import {
   audienceOptionsFor,
   type Audience,
 } from "@/lib/domain/academic";
+import { levelsPhrase } from "@/lib/domain/audience";
 import {
   canSeePostInCommunity,
   filterIncludesCommunityPosts,
-  filterKindForLabel,
   firstLine,
   inheritedRepostAudience,
   isDuplicateBody,
@@ -38,6 +38,24 @@ import {
   communityImageUrl,
 } from "./community-access";
 import { isAllowedPostPublicId, postMediaUrl } from "@/lib/media/post-media";
+
+/** Legacy feed-label to stored audience kind, used only by these queries. */
+function filterKindForLabel(filter: string): PostAudienceKind | "ALL" {
+  switch (filter) {
+    case "level":
+      return "LEVEL";
+    case "department":
+      return "DEPARTMENT";
+    case "college":
+      return "COLLEGE";
+    case "faculty":
+      return "FACULTY";
+    case "public":
+      return "PUBLIC";
+    default:
+      return "ALL";
+  }
+}
 import {
   decodeTimeCursor,
   decodeScoreCursor,
@@ -150,18 +168,31 @@ function serializePost(
     departmentName: null,
   };
   const community = row.community;
+  const levels = row.audienceLevels ?? [];
+  const scopeName =
+    row.audienceKind === "DEPARTMENT" || (row.audienceKind === "LEVEL" && levels.length > 0)
+      ? input.lineage.department
+      : row.audienceKind === "FACULTY"
+        ? input.lineage.faculty
+        : row.audienceKind === "COLLEGE"
+          ? input.lineage.college
+          : null;
   const audience =
     row.audienceKind === "COMMUNITY"
       ? (community?.name ?? "Community")
-      : row.audienceKind === "PUBLIC"
+      : row.audienceKind === "PUBLIC" && levels.length === 0
         ? "Public"
-        : row.audienceKind === "LEVEL"
-          ? `My level${input.lineage.department ? ` · ${input.lineage.department} ${input.level}L` : ""}`
-          : row.audienceKind === "DEPARTMENT"
-            ? `My ${input.labels.department}${input.lineage.department ? ` · ${input.lineage.department}` : ""}`
-            : row.audienceKind === "FACULTY"
-              ? `My ${input.labels.faculty}${input.lineage.faculty ? ` · ${input.lineage.faculty}` : ""}`
-              : `My ${input.labels.college}${input.lineage.college ? ` · ${input.lineage.college}` : ""}`;
+        : levels.length === 0
+          ? row.audienceKind === "LEVEL"
+            ? `My level${input.lineage.department ? ` · ${input.lineage.department} ${input.level}L` : ""}`
+            : row.audienceKind === "DEPARTMENT"
+              ? `My ${input.labels.department}${input.lineage.department ? ` · ${input.lineage.department}` : ""}`
+              : row.audienceKind === "FACULTY"
+                ? `My ${input.labels.faculty}${input.lineage.faculty ? ` · ${input.lineage.faculty}` : ""}`
+                : row.audienceKind === "COLLEGE"
+                  ? `My ${input.labels.college}${input.lineage.college ? ` · ${input.lineage.college}` : ""}`
+                  : "Your academic scope"
+          : `${levelsPhrase(levels)}${scopeName ? ` · ${scopeName}` : ""}`;
   const communityViewer = row.communityId
     ? postViewerCommunityState(input.access)
     : { canInteract: true, isMember: false, role: null, muted: false };
@@ -741,7 +772,7 @@ export async function createComment(input: {
   const relationships = await loadRelationships(db, viewer.userId);
   const post = await db.post.findFirst({
     where: { id: input.postId },
-    select: { id: true, status: true, audiencePath: true, audienceKind: true, authorId: true, communityId: true },
+    select: { id: true, status: true, audiencePath: true, audienceLevels: true, audienceKind: true, authorId: true, communityId: true },
   });
   const access = post?.communityId
     ? (await loadCommunityAccessMap(db, viewer.userId, [post.communityId])).get(post.communityId) ?? null
@@ -855,7 +886,7 @@ export async function acceptAnswer(viewer: SocialViewer, postId: string, comment
   const db = tenantDb(viewer.universityId);
   const post = await db.post.findFirst({
     where: { id: postId },
-    select: { id: true, authorId: true, type: true, status: true, audiencePath: true, audienceKind: true },
+    select: { id: true, authorId: true, type: true, status: true, audiencePath: true, audienceLevels: true, audienceKind: true },
   });
   if (!post || post.authorId !== viewer.userId || post.type !== "QUESTION" || post.status !== "ACTIVE") {
     throw new SocialError("Only the person who asked can accept an answer.");
@@ -878,7 +909,7 @@ export async function toggleHelpful(viewer: SocialViewer, commentId: string): Pr
       id: true,
       status: true,
       helpfulCount: true,
-      post: { select: { id: true, status: true, audiencePath: true, audienceKind: true, authorId: true, communityId: true } },
+      post: { select: { id: true, status: true, audiencePath: true, audienceLevels: true, audienceKind: true, authorId: true, communityId: true } },
     },
   });
   if (!comment || comment.status !== "ACTIVE" || comment.post.status !== "ACTIVE") {
@@ -928,7 +959,7 @@ export async function toggleReaction(
   if (targetType === "POST") {
     const post = await db.post.findFirst({
       where: { id: targetId },
-      select: { id: true, status: true, audiencePath: true, audienceKind: true, authorId: true, reactionCount: true, communityId: true },
+      select: { id: true, status: true, audiencePath: true, audienceLevels: true, audienceKind: true, authorId: true, reactionCount: true, communityId: true },
     });
     const access = post?.communityId
       ? (await loadCommunityAccessMap(db, viewer.userId, [post.communityId])).get(post.communityId) ?? null
@@ -969,7 +1000,7 @@ export async function toggleReaction(
     select: {
       id: true,
       status: true,
-      post: { select: { id: true, status: true, audiencePath: true, audienceKind: true, communityId: true } },
+      post: { select: { id: true, status: true, audiencePath: true, audienceLevels: true, audienceKind: true, communityId: true } },
     },
   });
   const commentAccess = comment?.post.communityId
@@ -996,7 +1027,7 @@ export async function toggleBookmark(viewer: SocialViewer, postId: string): Prom
   const db = tenantDb(viewer.universityId);
   const post = await db.post.findFirst({
     where: { id: postId },
-    select: { id: true, status: true, audiencePath: true, audienceKind: true, authorId: true, communityId: true },
+    select: { id: true, status: true, audiencePath: true, audienceLevels: true, audienceKind: true, authorId: true, communityId: true },
   });
   const access = post?.communityId
     ? (await loadCommunityAccessMap(db, viewer.userId, [post.communityId])).get(post.communityId) ?? null
@@ -1037,7 +1068,7 @@ export async function votePoll(viewer: SocialViewer, pollId: string, optionId: s
       id: true,
       endsAt: true,
       options: { select: { id: true } },
-      post: { select: { id: true, status: true, audiencePath: true, audienceKind: true, authorId: true, communityId: true } },
+      post: { select: { id: true, status: true, audiencePath: true, audienceLevels: true, audienceKind: true, authorId: true, communityId: true } },
     },
   });
   const pollAccess = poll?.post.communityId
@@ -1169,13 +1200,20 @@ export function composerAudiences(
 
 function resolveAudience(viewer: SocialViewer, audienceId: string): {
   audiencePath: string[];
+  audienceLevels: number[];
   audienceKind: PostAudienceKind;
 } {
   const option = audienceChoices(viewer).find((candidate) => candidate.id === audienceId);
   if (!option) throw new SocialError("Pick an audience you belong to.");
-  if (option.scope === "university") return { audiencePath: ["PUBLIC"], audienceKind: "PUBLIC" };
+  if (option.scope === "university") {
+    return { audiencePath: ["PUBLIC"], audienceLevels: [], audienceKind: "PUBLIC" };
+  }
+  // The level preset is the department node plus a level set. The level id is
+  // never a scope segment, or the stored path would no longer match the
+  // scope-plus-level read rule.
   return {
-    audiencePath: option.path.map(String),
+    audiencePath: (option.scope === "level" ? option.path.slice(0, -1) : option.path).map(String),
+    audienceLevels: option.scope === "level" ? [viewer.level] : [],
     audienceKind: kindForScope(option.scope),
   };
 }
@@ -1300,7 +1338,7 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
   const body = input.body.replace(/\r\n/g, "\n").trim();
   if (body.length > MAX_POST_LENGTH) throw new SocialError("Posts can be up to 2,000 characters.");
 
-  let audience: { audiencePath: string[]; audienceKind: PostAudienceKind };
+  let audience: { audiencePath: string[]; audienceLevels: number[]; audienceKind: PostAudienceKind };
   let communityId: string | null = null;
   let questionTitle: string | null = null;
   let topicTag: string | null = null;
@@ -1311,7 +1349,7 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
 
   if (input.communityId) {
     await resolveCommunityPost(viewer, input.communityId, "CREATE_POST");
-    audience = { audiencePath: [], audienceKind: "COMMUNITY" };
+    audience = { audiencePath: [], audienceLevels: [], audienceKind: "COMMUNITY" };
     communityId = input.communityId;
   } else {
     audience = resolveAudience(viewer, input.audienceId);
@@ -1363,6 +1401,7 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
         type: input.type,
         body,
         audiencePath: audience.audiencePath,
+        audienceLevels: audience.audienceLevels,
         audienceKind: audience.audienceKind,
         ...(communityId ? { communityId } : {}),
         rankAt: now,
@@ -1455,6 +1494,7 @@ interface RepostTarget {
   repostOfId: string | null;
   status: "ACTIVE" | "REMOVED" | "DELETED";
   audiencePath: string[];
+  audienceLevels: number[];
   audienceKind: PostAudienceKind;
   authorId: string;
   communityId: string | null;
@@ -1475,6 +1515,7 @@ async function resolveRepostTarget(
     repostOfId: true,
     status: true,
     audiencePath: true,
+    audienceLevels: true,
     audienceKind: true,
     authorId: true,
     communityId: true,
@@ -1574,6 +1615,7 @@ export async function repostPost(
           repostOfId: original.id,
           body,
           audiencePath: audience.audiencePath,
+          audienceLevels: audience.audienceLevels,
           audienceKind: audience.audienceKind,
           ...(original.communityId ? { communityId: original.communityId } : {}),
           rankAt: now,
@@ -1999,7 +2041,7 @@ export async function getAuthorReplies(viewer: SocialViewer, authorId: string, l
       id: true,
       body: true,
       createdAt: true,
-      post: { select: { id: true, type: true, status: true, audiencePath: true, audienceKind: true, authorId: true, communityId: true, questionTitle: true } },
+      post: { select: { id: true, type: true, status: true, audiencePath: true, audienceLevels: true, audienceKind: true, authorId: true, communityId: true, questionTitle: true } },
     },
   });
   const access = await loadCommunityAccessMap(
@@ -2344,7 +2386,7 @@ export async function getReactionList(
   const db = tenantDb(viewer.universityId);
   const post = await db.post.findFirst({
     where: { id: postId },
-    select: { id: true, status: true, audiencePath: true, audienceKind: true, authorId: true, communityId: true },
+    select: { id: true, status: true, audiencePath: true, audienceLevels: true, audienceKind: true, authorId: true, communityId: true },
   });
   const access = post?.communityId
     ? (await loadCommunityAccessMap(db, viewer.userId, [post.communityId])).get(post.communityId) ?? null

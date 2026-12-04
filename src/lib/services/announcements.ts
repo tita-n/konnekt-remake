@@ -33,6 +33,7 @@ export const announcementSelect = {
   critical: true,
   audienceKind: true,
   audiencePath: true,
+  audienceLevels: true,
   status: true,
   publishAt: true,
   publishedAt: true,
@@ -60,6 +61,7 @@ export function serializeAnnouncement(row: AnnouncementRow) {
     critical: row.critical,
     audienceKind: row.audienceKind,
     audiencePath: row.audiencePath,
+    audienceLevels: row.audienceLevels,
     status: row.status,
     publishAt: row.publishAt.toISOString(),
     publishedAt: row.publishedAt?.toISOString() ?? null,
@@ -246,6 +248,7 @@ export interface CreateAnnouncementInput {
   critical: boolean;
   audienceKind: EventAudienceKind;
   audiencePath: string[];
+  audienceLevels?: number[];
   publishNow: boolean;
   publishAt: Date;
   attachments?: AnnouncementAttachmentInput[];
@@ -375,6 +378,7 @@ export async function createAnnouncement(
       critical: input.critical,
       audienceKind: input.audienceKind,
       audiencePath: input.audiencePath,
+      audienceLevels: input.audienceLevels ?? [],
       status,
       publishAt: input.publishNow ? new Date() : input.publishAt,
       publishedAt: status === "PUBLISHED" ? new Date() : null,
@@ -413,6 +417,7 @@ export async function updateAnnouncement(
     critical?: boolean;
     audienceKind?: EventAudienceKind;
     audiencePath?: string[];
+    audienceLevels?: number[];
     publishNow?: boolean;
     publishAt?: Date;
     saveDraft?: boolean;
@@ -437,6 +442,7 @@ export async function updateAnnouncement(
         viewerPath: viewer.studentPath,
         audienceKind: input.audienceKind,
         audiencePath: input.audiencePath ?? row.audiencePath,
+        audienceLevels: input.audienceLevels ?? row.audienceLevels,
       })
     ) {
       throw new SocialError("You can only target an audience your account may reach.", 403, "forbidden");
@@ -477,6 +483,7 @@ export async function updateAnnouncement(
       critical: input.critical ?? row.critical,
       audienceKind: input.audienceKind ?? row.audienceKind,
       audiencePath: input.audiencePath ?? row.audiencePath,
+      audienceLevels: input.audienceLevels ?? row.audienceLevels,
       status,
       publishAt: input.publishAt ?? row.publishAt,
       publishedAt,

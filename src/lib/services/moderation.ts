@@ -52,7 +52,7 @@ export async function reportContent(
   if (input.targetType === "POST") {
     const post = await db.post.findFirst({
       where: { id: input.targetId },
-      select: { id: true, status: true, authorId: true, audiencePath: true, audienceKind: true, communityId: true },
+      select: { id: true, status: true, authorId: true, audiencePath: true, audienceLevels: true, audienceKind: true, communityId: true },
     });
     const access = post?.communityId
       ? (await loadCommunityAccessMap(db, viewer.userId, [post.communityId])).get(post.communityId) ?? null
@@ -71,7 +71,7 @@ export async function reportContent(
         id: true,
         status: true,
         authorId: true,
-        post: { select: { status: true, audiencePath: true, audienceKind: true, authorId: true, communityId: true } },
+        post: { select: { status: true, audiencePath: true, audienceLevels: true, audienceKind: true, authorId: true, communityId: true } },
       },
     });
     const access = comment?.post.communityId
@@ -102,6 +102,7 @@ export async function reportContent(
         communityId: true,
         audienceKind: true,
         audiencePath: true,
+        audienceLevels: true,
       },
     });
     const access = event?.communityId
@@ -135,6 +136,7 @@ export async function reportContent(
             communityId: true,
             audienceKind: true,
             audiencePath: true,
+            audienceLevels: true,
             startsAt: true,
             endsAt: true,
           },
@@ -167,6 +169,7 @@ export async function reportContent(
         authorId: true,
         audienceKind: true,
         audiencePath: true,
+        audienceLevels: true,
         publishAt: true,
         publishedAt: true,
       },

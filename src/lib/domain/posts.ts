@@ -1,6 +1,11 @@
 import { canSee, type AudiencePath, type StudentPath } from "./academic";
 import type { AcademicLayer } from "./academic";
 import {
+  canSeeAudience,
+  isPublicScope,
+  visiblePostAudienceFilter,
+} from "./audience";
+import {
   canViewCommunityContent,
   type CommunityAccess,
 } from "./community";
@@ -21,7 +26,7 @@ export const POLL_DURATIONS = [1, 3, 7] as const;
 export const EDIT_LIMIT_MINUTES = 15;
 /** Safety maximum for stored reply nesting; display flattens after level 3. */
 export const MAX_COMMENT_DEPTH = 20;
-export type PostAudienceKind = "PUBLIC" | "COLLEGE" | "FACULTY" | "DEPARTMENT" | "LEVEL" | "COMMUNITY";
+export type PostAudienceKind = "PUBLIC" | "COLLEGE" | "FACULTY" | "DEPARTMENT" | "LEVEL" | "CUSTOM" | "COMMUNITY";
 
 /*
  * Feeds are strictly reverse-chronological by `createdAt` with an id tiebreak.
@@ -55,6 +60,7 @@ export function kindForScope(scope: "university" | AcademicLayer | "level"): Pos
 
 export interface AudiencePostShape {
   audiencePath: readonly (string | number)[];
+  audienceLevels?: readonly number[];
   audienceKind: PostAudienceKind;
   communityId?: string | null;
 }
@@ -69,13 +75,22 @@ export function canSeePost(viewerPath: StudentPath, post: AudiencePostShape): bo
   // canSeePostInCommunity so membership, privacy and bans are enforced.
   if (post.audienceKind === "COMMUNITY") return false;
   if (post.communityId) return false;
-  if (post.audienceKind === "PUBLIC") {
-    return post.audiencePath.length === 1 && post.audiencePath[0] === "PUBLIC";
+  // A legacy narrow kind can never carry the university token without levels.
+  if (post.audienceKind !== "PUBLIC" && isPublicScope(post.audiencePath) && (post.audienceLevels ?? []).length === 0) {
+    return false;
   }
-  const audience = post.audiencePath;
-  if (audience.length === 0) return false;
-  if (audience.length === 1 && audience[0] === "PUBLIC") return false;
-  return canSee(viewerPath, audience);
+  if (post.audienceKind === "PUBLIC") {
+    return (
+      post.audiencePath.length === 1 &&
+      post.audiencePath[0] === "PUBLIC" &&
+      (post.audienceLevels ?? []).length === 0
+    );
+  }
+  if (post.audiencePath.length === 0) return false;
+  return canSeeAudience(viewerPath, {
+    path: post.audiencePath,
+    levels: post.audienceLevels ?? [],
+  });
 }
 
 /**
@@ -96,19 +111,7 @@ export function canSeePostInCommunity(
  * Prisma filter for "posts this viewer may see". It mirrors canSeePost exactly:
  * PUBLIC within the tenant, or an audience path that is a prefix of the viewer.
  */
-export function visibleAudienceFilter(viewerPath: StudentPath): {
-  communityId: null;
-  OR: Array<{ audienceKind: "PUBLIC" } | { audiencePath: { equals: string[] } }>;
-} {
-  return {
-    communityId: null,
-    OR: visibleAudiencePaths(viewerPath).map((path) =>
-      path.length === 1 && path[0] === "PUBLIC"
-        ? { audienceKind: "PUBLIC" as const }
-        : { audiencePath: { equals: path } },
-    ),
-  };
-}
+export const visibleAudienceFilter = visiblePostAudienceFilter;
 
 /** Audience paths the viewer can legitimately see, narrowest last. */
 export function visibleAudiencePaths(viewerPath: StudentPath): string[][] {
@@ -125,10 +128,12 @@ export function visibleAudiencePaths(viewerPath: StudentPath): string[][] {
  */
 export function inheritedRepostAudience(original: AudiencePostShape): {
   audiencePath: string[];
+  audienceLevels: number[];
   audienceKind: PostAudienceKind;
 } {
   return {
     audiencePath: [...original.audiencePath].map(String),
+    audienceLevels: [...(original.audienceLevels ?? [])],
     audienceKind: original.audienceKind,
   };
 }
@@ -320,6 +325,8 @@ export function audienceLabel(
         : (labels.department ?? "My department");
     case "LEVEL":
       return "My level";
+    case "CUSTOM":
+      return "Selected students";
     case "COMMUNITY":
       return "Community";
   }
@@ -361,22 +368,6 @@ export function feedFiltersFor(input: {
   return options;
 }
 
-export function filterKindForLabel(filter: string): PostAudienceKind | "ALL" {
-  switch (filter) {
-    case "level":
-      return "LEVEL";
-    case "department":
-      return "DEPARTMENT";
-    case "college":
-      return "COLLEGE";
-    case "faculty":
-      return "FACULTY";
-    case "public":
-      return "PUBLIC";
-    default:
-      return "ALL";
-  }
-}
 
 /** True when a feed filter is allowed to contain community posts. */
 export function filterIncludesCommunityPosts(filter: string): boolean {
