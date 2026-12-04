@@ -7,7 +7,7 @@ import {
   levelsPhrase,
   normalizeAudienceLevels,
   viewerLevelFromPath,
-  visibleAudienceFilter,
+  visibleAudienceConditions,
   visibleScopePaths,
 } from "@/lib/domain/audience";
 
@@ -179,7 +179,7 @@ describe("scope and level plumbing", () => {
   });
 
   it("builds a filter with the level predicate in the same clause as the path", () => {
-    const filter = visibleAudienceFilter(path(300));
+    const filter = { OR: visibleAudienceConditions(path(300)) };
     const pathClauses = filter.OR.filter((clause) => "audiencePath" in clause);
     expect(pathClauses).toHaveLength(6);
     expect(pathClauses.filter((clause) => "has" in clause.audienceLevels)).toHaveLength(3);

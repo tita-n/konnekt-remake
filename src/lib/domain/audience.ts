@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { AudiencePath, StudentPath } from "./academic";
 
 /**
@@ -96,53 +97,78 @@ export function visibleScopePaths(viewerPath: StudentPath): string[][] {
   return paths;
 }
 
-export type AudienceWhere = {
-  communityId: null;
-  OR: Array<
-    | { audienceKind: "PUBLIC"; audienceLevels: { equals: number[] } }
-    | {
-        audiencePath: { equals: string[] };
-        audienceLevels: { equals: number[] } | { has: number };
-      }
-  >;
-};
+/** One academic audience branch, independent of any Prisma model. */
+export type AudienceCondition =
+  | { audienceKind: "PUBLIC"; audienceLevels: { equals: number[] } }
+  | {
+      audiencePath: { equals: string[] };
+      audienceLevels: { equals: number[] } | { has: number };
+    };
 
 /**
- * Prisma filter for academic audiences. It lives in the same query as the
+ * The academic branches a viewer may see. It lives in the same query as the
  * tenant and status predicates, so the feed round-trip budget is unchanged.
  * Callers must still recheck every row with canSeeAudience.
  */
-export function visibleAudienceFilter(viewerPath: StudentPath): AudienceWhere {
+export function visibleAudienceConditions(viewerPath: StudentPath): AudienceCondition[] {
   const level = viewerLevelFromPath(viewerPath);
   if (level === null) {
     // Never widen: an unusable viewer path matches nothing.
-    return {
-      communityId: null,
-      OR: [{ audienceKind: "PUBLIC", audienceLevels: { equals: [] } }],
-    } as AudienceWhere;
+    return [{ audienceKind: "PUBLIC", audienceLevels: { equals: [] } }];
   }
-  return {
-    communityId: null,
-    OR: visibleScopePaths(viewerPath).map((path) =>
-      isPublicScope(path)
-        ? {
-            audienceKind: "PUBLIC" as const,
-            audienceLevels: { equals: [] },
-          }
-        : {
-            audiencePath: { equals: path },
-            audienceLevels: { equals: [] as number[] } as
-              | { equals: number[] }
-              | { has: number },
-          },
-    ).concat(
-      visibleScopePaths(viewerPath)
-        .filter((path) => !isPublicScope(path))
-        .map((path) => ({
+  const scopePaths = visibleScopePaths(viewerPath);
+  return [
+    // The scope node with an empty level set means every level under it.
+    ...scopePaths.map(
+      (path): AudienceCondition =>
+        isPublicScope(path)
+          ? { audienceKind: "PUBLIC", audienceLevels: { equals: [] } }
+          : { audiencePath: { equals: path }, audienceLevels: { equals: [] } },
+    ),
+    // The scope node narrowed to the viewer's current level.
+    ...scopePaths
+      .filter((path) => !isPublicScope(path))
+      .map(
+        (path): AudienceCondition => ({
           audiencePath: { equals: path },
           audienceLevels: { has: level },
-        })),
-    ),
+        }),
+      ),
+  ];
+}
+
+/**
+ * Post filter. `communityId` exists on Post, so this is the only place the
+ * academic prefilter excludes community posts.
+ */
+export function visiblePostAudienceFilter(viewerPath: StudentPath): Prisma.PostWhereInput {
+  return {
+    communityId: null,
+    OR: visibleAudienceConditions(viewerPath),
+  };
+}
+
+/**
+ * Event filter. `communityId` exists on Event; community events are added by
+ * the caller as a separate branch. Announcement, which has no `communityId`
+ * column, cannot use this function.
+ */
+export function visibleEventAudienceFilter(viewerPath: StudentPath): Prisma.EventWhereInput {
+  return {
+    communityId: null,
+    OR: visibleAudienceConditions(viewerPath),
+  };
+}
+
+/**
+ * Announcement filter. The model has no `communityId` column, so adding one
+ * is a compile error here instead of a runtime Prisma rejection.
+ */
+export function visibleAnnouncementAudienceFilter(
+  viewerPath: StudentPath,
+): Prisma.AnnouncementWhereInput {
+  return {
+    OR: visibleAudienceConditions(viewerPath),
   };
 }
 
