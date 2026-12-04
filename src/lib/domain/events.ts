@@ -1,5 +1,11 @@
 import { canSee, type StudentPath } from "./academic";
-import { canSeeAudience, isPublicScope, visibleAudienceFilter as sharedVisibleAudienceFilter } from "./audience";
+import { canSeeAudience, isPublicScope } from "./audience";
+
+/**
+ * Prisma filter for academic/public events this viewer may see. Community
+ * events are added separately from readable community ids.
+ */
+export { visibleEventAudienceFilter } from "./audience";
 import {
   canViewCommunityContent,
   type CommunityAccess,
@@ -159,14 +165,6 @@ export function canSeeEventInCommunity(
   if (event.status === "REMOVED") return false;
   if (!event.communityId || !access || access.communityId !== event.communityId) return false;
   return canViewCommunityContent(access);
-}
-
-/**
- * Prisma filter for academic/public events this viewer may see. Community
- * events are added separately from readable community ids.
- */
-export function visibleEventAudienceFilter(viewerPath: StudentPath) {
-  return sharedVisibleAudienceFilter(viewerPath);
 }
 
 /** A community organiser always uses COMMUNITY audience; nobody else may. */

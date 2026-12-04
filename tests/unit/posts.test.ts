@@ -12,9 +12,9 @@ import {
   pollResultsVisible,
   shouldFlagForReview,
   validatePollOptions,
-  visibleAudienceFilter,
   visibleAudiencePaths,
 } from "@/lib/domain/posts";
+import { visibleAudienceConditions } from "@/lib/domain/audience";
 import { audienceOptionsFor, buildStudentPath, canSee } from "@/lib/domain/academic";
 import { decodeTimeCursor, encodeTimeCursor } from "@/lib/posts/cursor";
 
@@ -149,8 +149,8 @@ describe("audience visibility", () => {
 
     for (const post of posts) {
       const inMemory = canSeePost(viewer, post);
-      const filter = visibleAudienceFilter(viewer);
-      const inFilter = filter.OR.some((clause) => {
+      const filter = visibleAudienceConditions(viewer);
+      const inFilter = filter.some((clause) => {
         if ("audienceKind" in clause) {
           return clause.audienceKind === post.audienceKind && clause.audienceLevels.equals.length === 0;
         }

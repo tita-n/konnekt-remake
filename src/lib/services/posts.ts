@@ -10,7 +10,6 @@ import { levelsPhrase } from "@/lib/domain/audience";
 import {
   canSeePostInCommunity,
   filterIncludesCommunityPosts,
-  filterKindForLabel,
   firstLine,
   inheritedRepostAudience,
   isDuplicateBody,
@@ -39,6 +38,24 @@ import {
   communityImageUrl,
 } from "./community-access";
 import { isAllowedPostPublicId, postMediaUrl } from "@/lib/media/post-media";
+
+/** Legacy feed-label to stored audience kind, used only by these queries. */
+function filterKindForLabel(filter: string): PostAudienceKind | "ALL" {
+  switch (filter) {
+    case "level":
+      return "LEVEL";
+    case "department":
+      return "DEPARTMENT";
+    case "college":
+      return "COLLEGE";
+    case "faculty":
+      return "FACULTY";
+    case "public":
+      return "PUBLIC";
+    default:
+      return "ALL";
+  }
+}
 import {
   decodeTimeCursor,
   decodeScoreCursor,

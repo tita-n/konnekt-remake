@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { platformDb } from "@/lib/db/platform";
 import { tenantDb } from "@/lib/db/tenant";
 import { buildStudentPath, canSee, type StudentPath } from "@/lib/domain/academic";
-import { visibleAudienceFilter } from "@/lib/domain/audience";
+import {
+  visibleAnnouncementAudienceFilter,
+  visiblePostAudienceFilter,
+} from "@/lib/domain/audience";
 import { visibleEventAudienceFilter } from "@/lib/domain/events";
 
 const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -173,6 +176,35 @@ beforeAll(async () => {
       createdAt: new Date(base + index * 1000),
     })),
   });
+  const account = await db.officialAccount.create({
+    data: {
+      universityId,
+      name: `Differential Desk ${suffix}`,
+      nameNormalized: `differential desk ${suffix}`,
+      slug: `differential-desk-${suffix}`,
+      category: "ACADEMIC",
+      description: "Differential announcements",
+      status: "ACTIVE",
+    },
+    select: { id: true },
+  });
+  await db.announcement.createMany({
+    data: audiences.map((audience, index) => ({
+      universityId,
+      officialAccountId: account.id,
+      authorId,
+      category: "ACADEMIC" as const,
+      title: `Differential ${audience.key} ${suffix}`,
+      body: `Differential announcement ${audience.key} ${suffix}`,
+      audienceKind: audience.kind,
+      audiencePath: audience.scopePath,
+      audienceLevels: audience.levels,
+      status: "PUBLISHED" as const,
+      publishAt: new Date(base),
+      publishedAt: new Date(base),
+      createdAt: new Date(base + index * 1000),
+    })),
+  });
   await db.event.createMany({
     data: audiences.map((audience, index) => ({
       universityId,
@@ -194,6 +226,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const db = tenantDb(universityId);
+  await db.announcement.deleteMany({ where: { universityId } });
+  await db.officialAccount.deleteMany({ where: { universityId } });
   await db.event.deleteMany({ where: { universityId } });
   await db.post.deleteMany({ where: { universityId } });
   await db.user.deleteMany({ where: { universityId } });
@@ -214,12 +248,35 @@ describe("differential: legacy audiences return the same visible rows and order"
       const path = viewerPath(viewer.level, viewer.department());
       const db = tenantDb(universityId);
       const actual = await db.post.findMany({
-        where: { status: "ACTIVE", ...visibleAudienceFilter(path) },
+        where: { status: "ACTIVE", ...visiblePostAudienceFilter(path) },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         select: { id: true, audienceKind: true },
       });
       const all = await db.post.findMany({
         where: { status: "ACTIVE" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: { id: true },
+      });
+      const expected = all
+        .filter((_, index) => {
+          const audience = audiences[index]!;
+          return legacyCanSee(path, audience.kind, audience.legacyPath);
+        })
+        .map((row) => row.id);
+      expect(actual.map((row) => row.id)).toEqual(expected);
+    });
+
+    it(`announcements match the pre-change rule for ${viewer.name}`, async () => {
+      const path = viewerPath(viewer.level, viewer.department());
+      const db = tenantDb(universityId);
+      const now = new Date();
+      const actual = await db.announcement.findMany({
+        where: { status: "PUBLISHED", publishedAt: { lte: now }, ...visibleAnnouncementAudienceFilter(path) },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: { id: true },
+      });
+      const all = await db.announcement.findMany({
+        where: { status: "PUBLISHED", publishedAt: { lte: now } },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         select: { id: true },
       });
@@ -257,7 +314,7 @@ describe("differential: legacy audiences return the same visible rows and order"
 
   it("never widens beyond the tenant", () => {
     const path = viewerPath(300, departmentId, otherUniversityId);
-    const filter = visibleAudienceFilter(path);
+    const filter = visiblePostAudienceFilter(path);
     expect(JSON.stringify(filter)).toContain(otherUniversityId);
     expect(JSON.stringify(filter)).not.toContain(universityId);
   });
