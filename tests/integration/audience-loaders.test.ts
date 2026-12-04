@@ -12,6 +12,7 @@ import {
 import { getEventDetail, getUpcomingEvent, listEvents } from "@/lib/services/events";
 import {
   countNewPosts,
+  createPost,
   getAuthorPosts,
   getBookmarks,
   getFeed,
@@ -429,6 +430,33 @@ describe("every event loader uses the event-safe filter", () => {
         await expect(getEventDetail(fixture.viewer, id)).rejects.toThrow();
       }
     }
+  });
+});
+
+describe("post creation writes the scope-plus-level model", () => {
+  it("stores the level preset as a department path with a level set", async () => {
+    const author = viewers[0]!;
+    const created = await createPost({
+      viewer: author.viewer,
+      type: "POST",
+      body: `${marker} created level ${Date.now()}`,
+      audienceId: `level:${departmentId}:${author.level}`,
+      idempotencyKey: `level-create-${suffix}`,
+    });
+    const db = tenantDb(universityId);
+    const row = await db.post.findUnique({
+      where: { id: created.id },
+      select: { audiencePath: true, audienceLevels: true, audienceKind: true },
+    });
+    expect(row).toEqual({
+      audiencePath: [universityId, collegeId, facultyId, departmentId],
+      audienceLevels: [author.level],
+      audienceKind: "LEVEL",
+    });
+    await expect(getPostDetail(author.viewer, created.id)).resolves.toBeTruthy();
+    await expect(getPostDetail(viewers[1]!.viewer, created.id)).resolves.toBeNull();
+    await expect(getPostDetail(viewers[2]!.viewer, created.id)).resolves.toBeNull();
+    await db.post.delete({ where: { id: created.id } });
   });
 });
 

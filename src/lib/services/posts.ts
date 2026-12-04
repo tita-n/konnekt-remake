@@ -1208,8 +1208,11 @@ function resolveAudience(viewer: SocialViewer, audienceId: string): {
   if (option.scope === "university") {
     return { audiencePath: ["PUBLIC"], audienceLevels: [], audienceKind: "PUBLIC" };
   }
+  // The level preset is the department node plus a level set. The level id is
+  // never a scope segment, or the stored path would no longer match the
+  // scope-plus-level read rule.
   return {
-    audiencePath: option.path.map(String),
+    audiencePath: (option.scope === "level" ? option.path.slice(0, -1) : option.path).map(String),
     audienceLevels: option.scope === "level" ? [viewer.level] : [],
     audienceKind: kindForScope(option.scope),
   };
