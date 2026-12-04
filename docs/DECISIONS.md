@@ -206,3 +206,12 @@ Suspensions record a reason, optional end date and actor in the audit log. A
 suspended student sees the reason and date, can appeal (an audited case visible
 on the student's admin page), export their data and sign out. The appeal
 endpoint is rate-limited once per day.
+
+### Audience filters are built per model
+
+The shared audience decision returns only the academic OR branches. Each model
+gets its own typed builder: Post and Event add `communityId: null`; Announcement,
+which has no such column, does not. Using the wrong builder is a compile error
+instead of a runtime Prisma rejection. Every announcement loader (feed, banners,
+detail, acknowledgement) and the event and post loaders are covered by
+integration tests, so a model mismatch fails before e2e.

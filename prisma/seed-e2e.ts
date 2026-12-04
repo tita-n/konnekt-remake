@@ -811,7 +811,13 @@ async function main() {
   });
   const lakesideDept = await db.academicNode.upsert({
     where: { universityId_parentPath_slug: { universityId: lakeside.id, parentPath: lakesideCollege.id, slug: "computer-science" } },
-    update: { name: "Computer Science", isActive: true, levels: [100, 200, 300, 400] },
+    update: {
+      name: "Computer Science",
+      isActive: true,
+      levels: [100, 200, 300, 400],
+      path: lakesideCollege.id,
+      parentPath: lakesideCollege.id,
+    },
     create: {
       universityId: lakeside.id,
       parentId: lakesideCollege.id,
@@ -819,6 +825,7 @@ async function main() {
       name: "Computer Science",
       slug: "computer-science",
       path: lakesideCollege.id,
+      parentPath: lakesideCollege.id,
       levels: [100, 200, 300, 400],
     },
   });
