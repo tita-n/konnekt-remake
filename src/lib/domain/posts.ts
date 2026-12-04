@@ -3,7 +3,7 @@ import type { AcademicLayer } from "./academic";
 import {
   canSeeAudience,
   isPublicScope,
-  visibleAudienceFilter as sharedVisibleAudienceFilter,
+  visiblePostAudienceFilter,
 } from "./audience";
 import {
   canViewCommunityContent,
@@ -110,7 +110,7 @@ export function canSeePostInCommunity(
  * Prisma filter for "posts this viewer may see". It mirrors canSeePost exactly:
  * PUBLIC within the tenant, or an audience path that is a prefix of the viewer.
  */
-export const visibleAudienceFilter = sharedVisibleAudienceFilter;
+export const visibleAudienceFilter = visiblePostAudienceFilter;
 
 /** Audience paths the viewer can legitimately see, narrowest last. */
 export function visibleAudiencePaths(viewerPath: StudentPath): string[][] {
@@ -367,22 +367,6 @@ export function feedFiltersFor(input: {
   return options;
 }
 
-export function filterKindForLabel(filter: string): PostAudienceKind | "ALL" {
-  switch (filter) {
-    case "level":
-      return "LEVEL";
-    case "department":
-      return "DEPARTMENT";
-    case "college":
-      return "COLLEGE";
-    case "faculty":
-      return "FACULTY";
-    case "public":
-      return "PUBLIC";
-    default:
-      return "ALL";
-  }
-}
 
 /** True when a feed filter is allowed to contain community posts. */
 export function filterIncludesCommunityPosts(filter: string): boolean {
