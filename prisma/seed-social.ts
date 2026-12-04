@@ -191,7 +191,14 @@ export async function seedSocialContent(db: PrismaClient, context: SeedContext):
     if (kind === "COLLEGE") return [context.universityId, collegeId];
     if (kind === "FACULTY") return [context.universityId, collegeId, facultyId];
     if (kind === "DEPARTMENT") return [context.universityId, collegeId, facultyId, deptId];
+    // A level audience is the department scope plus a level set; the level is
+    // never a path segment in the new model.
+    if (kind === "LEVEL") return [context.universityId, collegeId, facultyId, deptId];
     return full;
+  }
+
+  function levelsFor(author: DemoAuthor, kind: string): number[] {
+    return kind === "LEVEL" ? [author.level] : [];
   }
 
   function dateWithin(days: number): Date {
@@ -218,6 +225,7 @@ export async function seedSocialContent(db: PrismaClient, context: SeedContext):
       type: "POST",
       body,
       audiencePath: pathFor(author, kind),
+      audienceLevels: levelsFor(author, kind),
       audienceKind: kind,
       status: "ACTIVE",
       createdAt,
@@ -226,6 +234,75 @@ export async function seedSocialContent(db: PrismaClient, context: SeedContext):
     });
   }
   await db.post.createMany({ data: plain as never });
+  // Scoped officers and deterministic level-set posts for the demo.
+  const collegeOfficer = generated[0]!;
+  const departmentOfficer = generated[1]!;
+  const collegeScope = context.nodeIds.get("college-engineering")!;
+  const sweScope = context.nodeIds.get("dept-swe")!;
+  for (const [userId, scopeNodeId] of [
+    [collegeOfficer.id, collegeScope],
+    [departmentOfficer.id, sweScope],
+  ] as const) {
+    const existingOfficer = await db.roleAssignment.findFirst({
+      where: { userId, role: "OFFICER", scopeNodeId },
+      select: { id: true },
+    });
+    if (!existingOfficer) {
+      await db.roleAssignment.create({
+        data: {
+          userId,
+          universityId: context.universityId,
+          role: "OFFICER",
+          scopeNodeId,
+          grantedBy: context.moderatorId,
+        },
+      });
+    }
+  }
+  await db.post.createMany({
+    data: [
+      {
+        universityId: context.universityId,
+        authorId: collegeOfficer.id,
+        type: "POST",
+        body: "Freshers' notice: all 100 and 200 level Engineering students meet the college officer in the Main Auditorium on Monday. #NovaCampus",
+        audiencePath: [context.universityId, collegeScope],
+        audienceLevels: [100, 200],
+        audienceKind: "CUSTOM",
+        status: "ACTIVE",
+        createdAt: new Date(now - 30 * 60_000),
+        updatedAt: new Date(now - 30 * 60_000),
+        rankAt: new Date(now - 30 * 60_000),
+      },
+      {
+        universityId: context.universityId,
+        authorId: departmentOfficer.id,
+        type: "POST",
+        body: "100 level Software Engineering: lab groups are posted on the department board. #csc204",
+        audiencePath: [context.universityId, collegeScope, context.nodeIds.get("faculty-computing")!, sweScope],
+        audienceLevels: [100],
+        audienceKind: "CUSTOM",
+        status: "ACTIVE",
+        createdAt: new Date(now - 45 * 60_000),
+        updatedAt: new Date(now - 45 * 60_000),
+        rankAt: new Date(now - 45 * 60_000),
+      },
+      {
+        universityId: context.universityId,
+        authorId: context.moderatorId,
+        type: "POST",
+        body: "All 100 level students: orientation continues at 9am in the Main Auditorium. #NovaCampus",
+        audiencePath: ["PUBLIC"],
+        audienceLevels: [100],
+        audienceKind: "CUSTOM",
+        status: "ACTIVE",
+        createdAt: new Date(now - 20 * 60_000),
+        updatedAt: new Date(now - 20 * 60_000),
+        rankAt: new Date(now - 20 * 60_000),
+      },
+    ] as never,
+  });
+
 
   // Questions with topic tags and accepted answers.
   const questionPosts: Array<{ id: string; authorId: string }> = [];
@@ -244,6 +321,7 @@ export async function seedSocialContent(db: PrismaClient, context: SeedContext):
         questionTitle: title,
         topicTag: tag.toUpperCase(),
         audiencePath: pathFor(author, kind),
+        audienceLevels: levelsFor(author, kind),
         audienceKind: kind,
         status: "ACTIVE",
         createdAt,
@@ -272,6 +350,7 @@ export async function seedSocialContent(db: PrismaClient, context: SeedContext):
         type: "POLL",
         body: `${source.question} #${tag}`,
         audiencePath: pathFor(author, kind),
+        audienceLevels: levelsFor(author, kind),
         audienceKind: kind,
         status: "ACTIVE",
         createdAt,

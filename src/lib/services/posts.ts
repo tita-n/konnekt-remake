@@ -346,6 +346,43 @@ function visiblePostsWhere(
   };
 }
 
+/**
+ * Chip semantics, exactly:
+ *   All          everything visible
+ *   Public       university scope, no level set
+ *   My College   that node, no level set
+ *   My Faculty   that node, no level set
+ *   My Department that node, no level set
+ *   My Level     any visible scope whose level set includes the viewer's level
+ * Items never appear under a chip that misdescribes them.
+ */
+function feedScopeWhere(viewer: SocialViewer, filter: FeedFilter): Prisma.PostWhereInput {
+  if (filter === "public") {
+    return { communityId: null, audienceKind: "PUBLIC", audienceLevels: { equals: [] } };
+  }
+  if (filter === "level") {
+    return {
+      ...visibleAudienceFilter(viewer.studentPath),
+      audienceLevels: { has: viewer.level },
+    };
+  }
+  if (filter === "college" || filter === "faculty" || filter === "department") {
+    const path = viewer.studentPath.map(String);
+    const prefix =
+      filter === "college"
+        ? path.slice(0, 2)
+        : filter === "faculty"
+          ? path.slice(0, Math.max(2, path.length - 2))
+          : path.slice(0, -1);
+    return {
+      communityId: null,
+      audiencePath: { equals: prefix },
+      audienceLevels: { equals: [] },
+    };
+  }
+  return { ...visibleAudienceFilter(viewer.studentPath) };
+}
+
 function feedWhere(
   viewer: SocialViewer,
   filter: FeedFilter,
@@ -354,16 +391,12 @@ function feedWhere(
   extra: Prisma.PostWhereInput = {},
   options: { includePlainReposts?: boolean } = {},
 ): Prisma.PostWhereInput {
-  const kind = filterKindForLabel(filter);
   const hidden = hiddenAuthorIds(relationships);
   const communityBranch =
     joinedCommunityIds.length > 0
       ? { audienceKind: "COMMUNITY" as const, communityId: { in: [...joinedCommunityIds] } }
       : null;
-  const academicBranch = {
-    ...visibleAudienceFilter(viewer.studentPath),
-    ...(kind === "ALL" ? {} : { audienceKind: kind }),
-  };
+  const academicBranch = feedScopeWhere(viewer, filter);
   return {
     ...extra,
     status: "ACTIVE",
@@ -1789,7 +1822,6 @@ export async function getTrendingTags(viewer: SocialViewer, filter: FeedFilter):
   if (cached && cached.expires > Date.now()) return cached.value;
 
   const since = new Date(Date.now() - 48 * 60 * 60 * 1000);
-  const filterKind = filterKindForLabel(filter);
   const scopeWhere: Prisma.PostWhereInput =
     filter === "all"
       ? visiblePostsWhere(viewer, readableIds)
@@ -1798,10 +1830,7 @@ export async function getTrendingTags(viewer: SocialViewer, filter: FeedFilter):
             audienceKind: "COMMUNITY",
             ...(joinedIds.length > 0 ? { communityId: { in: joinedIds } } : { communityId: { in: [] } }),
           }
-        : {
-            ...visibleAudienceFilter(viewer.studentPath),
-            ...(filterKind === "ALL" ? {} : { audienceKind: filterKind }),
-          };
+        : feedScopeWhere(viewer, filter);
   const grouped = await db.postHashtag.groupBy({
     by: ["hashtagId"],
     where: {

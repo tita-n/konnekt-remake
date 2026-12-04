@@ -104,8 +104,9 @@ export async function seedEvents(
     creatorId: string;
     communityId?: string;
     officialAccountId?: string;
-    audienceKind: "PUBLIC" | "DEPARTMENT" | "LEVEL" | "COMMUNITY";
+    audienceKind: "PUBLIC" | "DEPARTMENT" | "LEVEL" | "CUSTOM" | "COMMUNITY";
     audiencePath: string[];
+    audienceLevels?: number[];
     checkInEnabled?: boolean;
     allowOutsideSharing?: boolean;
     going: Array<{ userId: string; status?: "GOING" | "INTERESTED" | "WAITLISTED"; showPublicly?: boolean }>;
@@ -121,6 +122,7 @@ export async function seedEvents(
         officialAccountId: data.officialAccountId ?? null,
         audienceKind: data.audienceKind,
         audiencePath: data.audiencePath,
+        audienceLevels: data.audienceLevels ?? [],
         title: data.title,
         description: data.description,
         category: data.category,
@@ -411,6 +413,23 @@ export async function seedEvents(
     going: [{ userId: verified!.id }],
   });
 
+  await createEvent({
+    id: "seed-event-freshers-orientation",
+    title: "Freshers' Orientation: 100 level",
+    description: "A university-wide orientation session for all 100 level students, with faculty officers on hand.",
+    category: "ACADEMIC",
+    startsAt: new Date(now + hours(30)),
+    endsAt: new Date(now + hours(33)),
+    venue: "Main Auditorium",
+    organiserKind: "USER",
+    creatorId: courseRep!.id,
+    audienceKind: "CUSTOM",
+    audiencePath: ["PUBLIC"],
+    audienceLevels: [100],
+    checkInEnabled: true,
+    going: [{ userId: verified!.id }],
+  });
+
   const announcements = [
     {
       id: "seed-announcement-registration",
@@ -448,6 +467,19 @@ export async function seedEvents(
       audiencePath: ["PUBLIC"],
       publishedAt: new Date(now - hours(48)),
     },
+    {
+      id: "seed-announcement-orientation",
+      accountId: registrar.id,
+      authorId: input.adminId,
+      category: "ACADEMIC" as const,
+      title: "100 level orientation starts Monday",
+      body: "All 100 level students should report to the Main Auditorium at 9am on Monday. Bring your matriculation slip and student ID.",
+      critical: false,
+      audiencePath: ["PUBLIC"],
+      audienceLevels: [100],
+      audienceKind: "CUSTOM",
+      publishedAt: new Date(now - hours(10)),
+    },
   ];
   for (const announcement of announcements) {
     await db.announcement.create({
@@ -460,8 +492,10 @@ export async function seedEvents(
         title: announcement.title,
         body: announcement.body,
         critical: announcement.critical,
-        audienceKind: "PUBLIC",
+        audienceKind:
+          (announcement as { audienceKind?: "PUBLIC" | "CUSTOM" }).audienceKind ?? "PUBLIC",
         audiencePath: announcement.audiencePath,
+        audienceLevels: (announcement as { audienceLevels?: number[] }).audienceLevels ?? [],
         status: "PUBLISHED",
         publishAt: announcement.publishedAt,
         publishedAt: announcement.publishedAt,
