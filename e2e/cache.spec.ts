@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, loginAs } from "./helpers";
+import { forgetSession, login, loginAs } from "./helpers";
 
 test.describe("account-scoped tab cache", () => {
   test("revisiting an Events tab inside 30 seconds makes no data request", async ({ page }) => {
@@ -10,7 +10,13 @@ test.describe("account-scoped tab cache", () => {
     });
 
     await page.goto("/events", { waitUntil: "networkidle" });
+    // The cache is written after the response, so wait for the first load to
+    // finish before revisiting the tab.
+    const firstWeek = page.waitForResponse(
+      (response) => response.url().includes("/api/events?") && response.url().includes("tab=this-week"),
+    );
     await page.getByRole("radio", { name: "This week" }).click();
+    await firstWeek;
     await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
     await expect.poll(() => eventRequests).toBe(1);
 
@@ -32,6 +38,7 @@ test.describe("account-scoped tab cache", () => {
     await page.getByRole("button", { name: "Your account menu" }).click();
     await page.getByRole("button", { name: "Log out", exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
+    forgetSession("student");
 
     const names = await page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name));
     expect(names).not.toContain("konnekt-offline");
