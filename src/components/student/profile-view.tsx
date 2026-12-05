@@ -19,6 +19,8 @@ import { ShareProfileButton } from "./share-profile-button";
 import { ProfileActionsMenu } from "./profile-actions-menu";
 import type { PostView } from "@/lib/posts/types";
 import type { ProfileReply } from "@/lib/services/posts";
+import type { FollowState } from "@/lib/services/follow";
+import { FollowButton } from "@/components/people/follow-button";
 import { formatDate } from "@/lib/utils";
 
 function InterestIcon({ label }: { label: string }) {
@@ -44,6 +46,7 @@ export function ProfileView({
   posts = [],
   replies = [],
   bookmarks = [],
+  followState = null,
 }: {
   profile: ProfileData;
   university: { name: string; shortName: string; accentColor: string };
@@ -54,6 +57,7 @@ export function ProfileView({
   posts?: PostView[];
   replies?: ProfileReply[];
   bookmarks?: PostView[];
+  followState?: FollowState | null;
 }) {
   const academicChips: Array<{ label: string; kind: "faculty" | "department" | "level" | "hidden" }> = [];
   if (canViewDepartment && profile.facultyName) {
@@ -205,6 +209,42 @@ export function ProfileView({
           <span aria-hidden="true"> · </span>
           Joined {formatDate(profile.createdAt, { month: "short", year: "numeric" })}
         </p>
+
+        {followState ? (
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
+            <Link
+              href={`/profile/${profile.username}/followers`}
+              className="inline-flex min-h-11 items-center text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <span className="font-semibold text-fg">{followState.followers}</span>
+              <span className="ml-1">{followState.followers === 1 ? "follower" : "followers"}</span>
+            </Link>
+            <Link
+              href={`/profile/${profile.username}/following`}
+              className="inline-flex min-h-11 items-center text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <span className="font-semibold text-fg">{followState.following}</span>
+              <span className="ml-1">following</span>
+            </Link>
+          </div>
+        ) : null}
+
+        {!isSelf && followState ? (
+          <div className="mt-3.5 flex items-center gap-2.5">
+            {followState.canFollow ? (
+              <FollowButton
+                username={profile.username}
+                initialFollowing={followState.isFollowing}
+                fullWidth
+              />
+            ) : null}
+            {followState.followsYou ? (
+              <span className="shrink-0 rounded-full bg-accent-soft px-3 py-1 text-tiny font-semibold text-accent-soft-fg">
+                Follows you
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
         {isSelf ? (
           <div className="mt-3.5 flex items-center gap-2.5">

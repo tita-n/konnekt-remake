@@ -318,6 +318,29 @@
       ]
     },
     {
+      "name": "Follow counters stay exact and blocks remove both directions",
+      "file": "tests/integration/follow.test.ts",
+      "tests": [
+        "creates exactly one pair under concurrent requests and keeps both counters exact",
+        "removes follows in both directions when either side blocks, and refuses new follows"
+      ]
+    },
+    {
+      "name": "The Following chip narrows without widening visibility",
+      "file": "tests/integration/follow.test.ts",
+      "tests": [
+        "Following chip narrows to followed authors without widening their audience"
+      ]
+    },
+    {
+      "name": "People discovery and search only return eligible students",
+      "file": "tests/integration/follow.test.ts",
+      "tests": [
+        "never returns self, blocked, dismissed, undiscoverable or another tenant in discovery",
+        "searches by name or username only among discoverable students in the university"
+      ]
+    },
+    {
       "name": "Only authorised actors may target scopes and levels",
       "file": "tests/integration/audience-permissions.test.ts",
       "tests": [

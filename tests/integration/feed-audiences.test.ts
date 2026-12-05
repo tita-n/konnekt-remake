@@ -333,6 +333,7 @@ describe("Pulse audience filters", () => {
   it("covers every filter the Create/feed UI can offer", () => {
     expect([...FEED_FILTERS]).toEqual([
       "all",
+      "following",
       "level",
       "department",
       "college",

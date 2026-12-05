@@ -21,6 +21,7 @@ export default async function PrivacySettingsPage() {
             departmentVisibility={user.departmentVisibility}
             levelVisibility={user.levelVisibility}
             showEventAttendance={user.showEventAttendance}
+            discoverable={user.discoverable}
           />
         </div>
         <p className="mt-5 text-tiny leading-relaxed text-fg-subtle">

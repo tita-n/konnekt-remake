@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bell, Search } from "lucide-react";
+import { Bell, Search, UserRoundPlus } from "lucide-react";
 import type { SessionUser } from "@/lib/auth/guards";
 import { cn } from "@/lib/utils";
 import { UniversityShieldMark } from "@/components/brand/logo";
@@ -49,6 +49,9 @@ export function TopBar({
         </Link>
 
         <div className="flex items-center gap-0.5">
+          <Link href="/people" aria-label="Discover people" title="Discover people" className={iconLink}>
+            <UserRoundPlus aria-hidden="true" className="size-6" strokeWidth={2} />
+          </Link>
           <Link href="/search" aria-label="Search Konnekt" title="Search" className={iconLink}>
             <Search aria-hidden="true" className="size-6" strokeWidth={2} />
           </Link>

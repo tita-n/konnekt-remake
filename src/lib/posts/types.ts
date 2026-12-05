@@ -130,7 +130,7 @@ export interface FeedPage {
   hasMore: boolean;
 }
 
-export type FeedFilter = "all" | "level" | "department" | "college" | "faculty" | "public" | "communities";
+export type FeedFilter = "all" | "following" | "level" | "department" | "college" | "faculty" | "public" | "communities";
 
 export interface FeedFilterOption {
   value: FeedFilter;

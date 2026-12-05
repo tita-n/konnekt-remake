@@ -33,6 +33,8 @@ const TENANT_MODELS = [
   "Draft",
   "Mute",
   "Block",
+  "Follow",
+  "FollowDismissal",
   "Report",
   "ModerationAction",
   "Strike",

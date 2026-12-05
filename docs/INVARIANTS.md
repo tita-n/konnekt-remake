@@ -70,6 +70,14 @@
 | Content limits are generous and multiplier-aware | `tests/unit/rate-limit-policy.test.ts` | `uses generous hourly and daily windows for posts, comments and reposts`; `multiplies staff content budgets without touching auth limits`; `honours the deployment multiplier in the allowed range` |
 | Rate-limit multiplier stays inside 1 to 10 | `tests/unit/env-validation.test.ts` | `accepts a staging rate-limit multiplier only inside 1 to 10` |
 
+### Phase 4 — people
+
+| Invariant | Test file | Named test(s) |
+| --- | --- | --- |
+| Follow counters stay exact and blocks remove both directions | `tests/integration/follow.test.ts` | `creates exactly one pair under concurrent requests and keeps both counters exact`; `removes follows in both directions when either side blocks, and refuses new follows` |
+| The Following chip narrows without widening visibility | `tests/integration/follow.test.ts` | `Following chip narrows to followed authors without widening their audience` |
+| People discovery and search only return eligible students | `tests/integration/follow.test.ts` | `never returns self, blocked, dismissed, undiscoverable or another tenant in discovery`; `searches by name or username only among discoverable students in the university` |
+
 ### Audience scope and levels
 
 | Invariant | Test file | Named test(s) |
