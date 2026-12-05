@@ -57,7 +57,7 @@ Tenant models: `AcademicNode`, `User`, `RoleAssignment`, `VerificationRequest`, 
 
 A `SocialViewer` is resolved once per request from the session: academic path, department, level, labels and lineage. Posts store `audiencePath` (an ordered `text[]`) and `audienceKind`. A viewer may see only exact prefixes of their own path, plus `PUBLIC`.
 
-1. `visibleAudienceFilter` produces exact-array equality predicates for `PUBLIC` and every visible prefix. It never uses substring or label matching.
+1. `visibleAudienceConditions` produces exact-array equality predicates for `PUBLIC` and every visible prefix. Each model's builder (`visiblePostAudienceFilter`, `visibleEventAudienceFilter`, `visibleAnnouncementAudienceFilter`) wraps those branches in a typed where clause. It never uses substring or label matching.
 2. Postgres scans `Post_universityId_status_rankAt_id_idx` in ranking order; the audience predicate filters candidates.
 3. Every row is rechecked with `canSeePost`, and relationship sets remove blocked/muted authors.
 4. A hidden post, comment or profile calls `notFound()`; the response is the same as a missing record.
@@ -222,4 +222,4 @@ performance page is deliberately outside any university tenant scope.
 
 ## Audience targeting
 
-`src/lib/domain/audience.ts` owns the audience type, kind derivation, labels, `canSeeAudience` and `visibleAudienceFilter`. `src/lib/domain/audience-permissions.ts` decides who may choose which scope and level set per surface. `src/lib/services/audience.ts` wraps that decision for the server, audits denials and estimates reach; `src/lib/services/officers.ts` owns scoped officer lifecycle. The post, event and announcement composers feed `audiencePath` plus `audienceLevels` to the same services, and `/admin/officers` is the only place assignments are made.
+`src/lib/domain/audience.ts` owns the audience type, kind derivation, labels, `canSeeAudience` and the per-model audience filters. `src/lib/domain/audience-permissions.ts` decides who may choose which scope and level set per surface. `src/lib/services/audience.ts` wraps that decision for the server, audits denials and estimates reach; `src/lib/services/officers.ts` owns scoped officer lifecycle. The post, event and announcement composers feed `audiencePath` plus `audienceLevels` to the same services, and `/admin/officers` is the only place assignments are made.

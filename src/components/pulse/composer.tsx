@@ -36,6 +36,7 @@ import {
 import { Avatar, VerifiedTick } from "@/components/ui/display";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/overlays";
+import { Chip, TextField } from "@/components/ui/form-controls";
 import { useToast } from "@/components/providers/toast-provider";
 import { cn } from "@/lib/utils";
 import { createDebouncedTask } from "@/lib/client/debounce";
@@ -662,7 +663,7 @@ export function Composer({
               <button
                 type="button"
                 onClick={() => { setAudienceDraft(audienceId); setAudienceOpen(true); }}
-                className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-small font-semibold text-accent-soft-fg transition hover:bg-accent-soft/80"
+                className="mt-2.5 inline-flex -my-1.5 min-h-11 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-small font-semibold text-accent-soft-fg transition hover:bg-accent-soft/80"
               >
                 <Users aria-hidden="true" className="size-3.5 text-accent-ink" />
                 <span>Posting to: {advancedAudience?.label ?? audience?.label ?? "your audience"}</span>
@@ -689,7 +690,7 @@ export function Composer({
                 <label htmlFor="topic-tag" className="block text-small font-medium text-fg-muted">Topic (optional)</label>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
                   {topicTag && !editingTopic ? (
-                    <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-small font-semibold text-accent-soft-fg">
+                    <span className="inline-flex -my-1 min-h-11 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-small font-semibold text-accent-soft-fg">
                       <span>{topicTag}</span>
                       <button
                         type="button"
@@ -709,7 +710,7 @@ export function Composer({
                     onChange={(event) => setTopicTag(event.target.value.replace(/^#/, "").slice(0, 50))}
                     placeholder={topicTag && !editingTopic ? "Change topic…" : "e.g. CSC 204"}
                     className={cn(
-                      "h-10 rounded-[12px] border border-border bg-surface px-3.5 text-small text-fg placeholder:text-fg-subtle focus:border-accent",
+                      "min-h-11 rounded-[12px] border border-border bg-surface px-3.5 text-small text-fg placeholder:text-fg-subtle focus:border-accent",
                       topicTag && !editingTopic ? "sr-only" : "w-full",
                     )}
                   />
@@ -781,7 +782,7 @@ export function Composer({
                                 return copy;
                               })
                             }
-                            className="flex size-8 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                            className="flex -m-1.5 size-11 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
                           >
                             <ChevronUp aria-hidden="true" className="size-3.5" />
                           </button>
@@ -796,7 +797,7 @@ export function Composer({
                               setPollOptions((current) => current.map((value, position) => (position === index ? "" : value)));
                             }
                           }}
-                          className="flex size-8 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                          className="flex -m-1.5 size-11 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
                         >
                           <X aria-hidden="true" className="size-4" />
                         </button>
@@ -822,7 +823,7 @@ export function Composer({
                     id="poll-duration"
                     value={pollDays}
                     onChange={(event) => setPollDays(Number(event.target.value) as 1 | 3 | 7)}
-                    className="h-8 rounded-full bg-accent-soft px-3 text-small font-semibold text-accent-soft-fg focus:outline-none"
+                    className="-my-1.5 min-h-11 rounded-full bg-accent-soft px-3 text-small font-semibold text-accent-soft-fg focus:outline-none"
                   >
                     <option value={1}>1 day</option>
                     <option value={3}>3 days</option>
@@ -917,6 +918,7 @@ export function Composer({
             multiple
             className="sr-only"
             id="composer-images"
+            aria-label="Attach images to this post"
             onChange={(event) => void addFiles(event.target.files)}
             disabled={mode === "POLL"}
           />
@@ -927,6 +929,7 @@ export function Composer({
             capture="environment"
             className="sr-only"
             id="composer-camera"
+            aria-label="Take a photo for this post"
             onChange={(event) => void addFiles(event.target.files)}
             disabled={mode === "POLL"}
           />
@@ -1104,15 +1107,12 @@ export function Composer({
       >
         <div className="space-y-4 pb-2">
           <div>
-            <label htmlFor="scope-search" className="block text-small font-medium text-fg-muted">
-              Scope
-            </label>
-            <input
+            <TextField
               id="scope-search"
+              label="Scope"
               value={scopeSearch}
               onChange={(event) => setScopeSearch(event.target.value)}
               placeholder="Search colleges, faculties and departments"
-              className="mt-1.5 h-10 w-full rounded-[12px] border border-border bg-surface px-3 text-small text-fg placeholder:text-fg-subtle focus:border-accent"
             />
             <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1">
               {(advancedScopes ?? [])
@@ -1129,7 +1129,7 @@ export function Composer({
                         setAdvancedLevels([]);
                       }}
                       className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-[10px] border px-3 py-2 text-left text-small",
+                        "flex min-h-11 w-full items-center justify-between gap-2 rounded-button border px-3 text-left text-small",
                         selected ? "border-accent/40 bg-accent-soft font-semibold" : "border-border bg-surface hover:bg-surface-2",
                       )}
                     >
@@ -1144,45 +1144,26 @@ export function Composer({
           <div>
             <div className="flex items-center justify-between">
               <p className="text-small font-medium text-fg-muted">Levels</p>
-              <button
-                type="button"
-                onClick={() => setAdvancedLevels([viewer.level])}
-                className="rounded-full bg-surface-2 px-3 py-1 text-tiny font-semibold text-fg"
-              >
-                My level ({viewer.level})
-              </button>
+              <Chip onClick={() => setAdvancedLevels([viewer.level])}>My level ({viewer.level})</Chip>
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                aria-pressed={advancedLevels.length === 0}
-                onClick={() => setAdvancedLevels([])}
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-small",
-                  advancedLevels.length === 0 ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface text-fg",
-                )}
-              >
+              <Chip selected={advancedLevels.length === 0} onClick={() => setAdvancedLevels([])}>
                 All levels
-              </button>
+              </Chip>
               {(selectedScope?.levels ?? []).map((level) => {
                 const selected = advancedLevels.includes(level);
                 return (
-                  <button
+                  <Chip
                     key={level}
-                    type="button"
-                    aria-pressed={selected}
+                    selected={selected}
                     onClick={() =>
                       setAdvancedLevels((current) =>
                         current.includes(level) ? current.filter((value) => value !== level) : [...current, level].sort((a, b) => a - b),
                       )
                     }
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-small",
-                      selected ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface text-fg",
-                    )}
                   >
                     {level}
-                  </button>
+                  </Chip>
                 );
               })}
             </div>

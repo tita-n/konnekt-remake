@@ -23,7 +23,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="space-y-5">
-      <Link href="/admin/students" className="inline-flex items-center gap-1.5 text-small font-semibold text-fg-muted hover:text-fg">
+      <Link href="/admin/students" className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-fg-muted hover:text-fg min-w-11">
         <ArrowLeft aria-hidden="true" className="size-4" /> Students
       </Link>
 
@@ -45,7 +45,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
         <UserStatusBadge status={student.status} />
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.2fr_1fr]">
         <Card className="p-4">
           <h2 className="text-h3 text-fg">Student record</h2>
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-small">
@@ -111,7 +111,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
                 {student.verificationRequests.map((request) => (
                   <li key={request.id} className="rounded-input bg-surface-2 px-3 py-2 text-small">
                     <div className="flex items-center justify-between gap-3">
-                      <Link href={`/admin/verification/${request.id}`} className="font-semibold text-accent-ink hover:underline">
+                      <Link href={`/admin/verification/${request.id}`} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink hover:underline">
                         {request.method.replaceAll("_", " ").toLowerCase()}
                       </Link>
                       <span className="font-semibold text-fg">{request.status.toLowerCase()}</span>

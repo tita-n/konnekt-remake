@@ -1,5 +1,10 @@
 import type { StudentPath } from "./academic";
-import { canSeeAudience, isPublicScope, visibleAudienceFilter as sharedVisibleAudienceFilter } from "./audience";
+import type { Prisma } from "@prisma/client";
+import {
+  canSeeAudience,
+  isPublicScope,
+  visibleAnnouncementAudienceFilter as sharedVisibleAnnouncementAudienceFilter,
+} from "./audience";
 import type { EventAudienceKind } from "./events";
 
 /**
@@ -89,11 +94,14 @@ export function canSeeAnnouncement(
 }
 
 /** Prisma filter for the announcements a viewer may see. */
-export function visibleAnnouncementFilter(viewerPath: StudentPath, now = new Date()) {
+export function visibleAnnouncementFilter(
+  viewerPath: StudentPath,
+  now = new Date(),
+): Prisma.AnnouncementWhereInput {
   return {
-    status: "PUBLISHED" as const,
+    status: "PUBLISHED",
     publishedAt: { lte: now },
-    ...sharedVisibleAudienceFilter(viewerPath),
+    ...sharedVisibleAnnouncementAudienceFilter(viewerPath),
   };
 }
 

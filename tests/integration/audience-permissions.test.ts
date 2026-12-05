@@ -3,7 +3,7 @@ import { platformDb } from "@/lib/db/platform";
 import { tenantDb } from "@/lib/db/tenant";
 import { buildStudentPath } from "@/lib/domain/academic";
 import { canSeePost } from "@/lib/domain/posts";
-import { visibleAudienceFilter } from "@/lib/domain/audience";
+import { visiblePostAudienceFilter } from "@/lib/domain/audience";
 import { createPost } from "@/lib/services/posts";
 import { createEvent } from "@/lib/services/events";
 import { assignOfficer, removeOfficer } from "@/lib/services/officers";
@@ -297,11 +297,11 @@ describe("forged and authorised advanced audiences", () => {
     ).toBe(false);
 
     const visibleTo100 = await tenantDb(universityId).post.findMany({
-      where: { id: created.id, ...visibleAudienceFilter(viewerPath(100)) },
+      where: { id: created.id, ...visiblePostAudienceFilter(viewerPath(100)) },
       select: { id: true },
     });
     const visibleTo200 = await tenantDb(universityId).post.findMany({
-      where: { id: created.id, ...visibleAudienceFilter(viewerPath(200)) },
+      where: { id: created.id, ...visiblePostAudienceFilter(viewerPath(200)) },
       select: { id: true },
     });
     expect(visibleTo100).toHaveLength(1);

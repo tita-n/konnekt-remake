@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { Camera, Loader2 } from "lucide-react";
+import { Camera, Clock, Loader2 } from "lucide-react";
 import type { DepartmentChoice } from "@/lib/services/academic";
 import { finishOnboardingStep, saveInterestsStep, saveProfileStep } from "@/app/onboarding/actions";
 import type { CommunityCardView } from "@/lib/communities/types";
@@ -110,7 +110,11 @@ export function OnboardingWizard({
 
   return (
     <div>
-      <Stepper steps={["Profile", "Interests", "Communities"]} current={step} />
+      <p className="mb-2.5 inline-flex items-center gap-1 text-tiny font-medium text-fg-muted">
+        <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+        About 3 minutes
+      </p>
+      <Stepper compact steps={["Profile", "Interests", "Communities"]} current={step} />
       <h1 className="mt-6 text-h1 text-fg">
         {step === 0 ? "Make your profile yours" : step === 1 ? "What are you into?" : "Find your people"}
       </h1>
@@ -145,7 +149,7 @@ export function OnboardingWizard({
                   };
                   input.click();
                 }}
-                className="inline-flex items-center gap-1.5 text-small font-semibold text-accent-ink underline-offset-2 hover:underline"
+                className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-accent-ink underline-offset-2 hover:underline"
               >
                 <Camera aria-hidden="true" className="size-4" />
                 {photoUrl ? "Change photo" : "Add a photo"}
@@ -245,7 +249,7 @@ export function OnboardingWizard({
             <span className="text-fg-muted">
               {selected.length} selected · minimum 3
             </span>
-            <button type="button" onClick={() => setStep(0)} className="font-semibold text-accent-ink underline-offset-2 hover:underline">
+            <button type="button" onClick={() => setStep(0)} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
               Back to profile
             </button>
           </div>
@@ -294,7 +298,7 @@ export function OnboardingWizard({
               >
                 Back
               </button>
-              <button type="submit" className="py-2 text-small font-semibold text-accent-ink hover:underline">
+              <button type="submit" className="min-h-11 text-small font-semibold text-accent-ink hover:underline">
                 Skip for now
               </button>
             </div>

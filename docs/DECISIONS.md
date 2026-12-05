@@ -215,7 +215,7 @@ endpoint is rate-limited once per day.
 
 ### One shared rule for posts, events and announcements
 
-`canSeeAudience` and `visibleAudienceFilter` in `src/lib/domain/audience.ts` are the only read rules. Feed queries put the level predicate in the same clause as the path so the ranking index still starts the scan; the per-row recheck remains the second line of defence. The exact-vs-legacy differential suite pins the prior visible set for every viewer and audience.
+`canSeeAudience` in `src/lib/domain/audience.ts` is the only in-memory read rule. Each model gets a typed where builder built from the same academic branches (`visiblePostAudienceFilter`, `visibleEventAudienceFilter`, `visibleAnnouncementAudienceFilter`), so an invalid column is a compile error. Feed queries put the level predicate in the same clause as the path so the ranking index still starts the scan; the per-row recheck remains the second line of defence. The exact-vs-legacy differential suite pins the prior visible set for every viewer and audience.
 
 ### Officers are scoped, reasoned and audited
 
@@ -232,3 +232,12 @@ Broad officer/staff targeted posts draw from a separate 10-per-day `advancedAudi
 ### Forged requests fail before writes
 
 Every composer and API parses the scope and levels and calls `audienceTargeting` before any write. A student request for an advanced audience receives 403 with an `audience.violation` audit row and no post, event or announcement side effect.
+
+### Audience filters are built per model
+
+The shared audience decision returns only the academic OR branches. Each model
+gets its own typed builder: Post and Event add `communityId: null`; Announcement,
+which has no such column, does not. Using the wrong builder is a compile error
+instead of a runtime Prisma rejection. Every announcement loader (feed, banners,
+detail, acknowledgement) and the event and post loaders are covered by
+integration tests, so a model mismatch fails before e2e.

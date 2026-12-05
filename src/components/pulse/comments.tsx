@@ -170,7 +170,7 @@ export function CommentSection({
               aria-pressed={sort === value}
               onClick={() => void switchSort(value)}
               className={cn(
-                "h-7 rounded-full px-3.5 text-tiny font-semibold capitalize transition",
+                "-my-1.5 min-h-11 rounded-full px-3.5 text-tiny font-semibold capitalize transition",
                 sort === value ? "bg-accent text-accent-fg" : "text-fg-muted hover:text-fg",
               )}
             >
@@ -225,7 +225,7 @@ export function CommentSection({
             onChange={(event) => setBody(event.target.value.slice(0, 1000))}
             rows={1}
             placeholder={post.type === "QUESTION" ? "Write an answer…" : "Add a comment…"}
-            className="max-h-24 min-h-10 flex-1 resize-none border-0 bg-transparent py-2.5 text-small text-fg placeholder:text-fg-subtle focus:outline-none"
+            className="max-h-24 min-h-11 flex-1 resize-none border-0 bg-transparent py-2.5 text-small text-fg placeholder:text-fg-subtle focus:outline-none"
           />
         </div>
         <button
@@ -429,8 +429,8 @@ function CommentRow({
                 className="w-full resize-y rounded-input border border-border bg-surface px-3 py-2 text-small text-fg focus:border-accent"
               />
               <div className="mt-1.5 flex justify-end gap-2">
-                <button type="button" onClick={() => { setEditing(false); setEditBody(comment.body); }} className="text-small text-fg-muted">Cancel</button>
-                <button type="button" onClick={() => { void onEdit(comment.id, editBody); setEditing(false); }} className="text-small font-semibold text-accent-ink">Save</button>
+                <button type="button" onClick={() => { setEditing(false); setEditBody(comment.body); }} className="inline-flex min-h-11 items-center px-1 text-small text-fg-muted">Cancel</button>
+                <button type="button" onClick={() => { void onEdit(comment.id, editBody); setEditing(false); }} className="inline-flex min-h-11 items-center px-1 text-small font-semibold text-accent-ink">Save</button>
               </div>
             </div>
           ) : (
@@ -456,7 +456,7 @@ function CommentRow({
                 onClick={() => void onHelpful(comment.id, comment)}
                 aria-pressed={comment.viewer.helpful}
                 className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-full px-2 text-tiny font-medium",
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-tiny font-medium",
                   accepted || comment.viewer.helpful ? "text-success" : "text-fg-muted hover:bg-surface-2",
                 )}
               >
@@ -489,7 +489,7 @@ function CommentRow({
               <button
                 type="button"
                 onClick={onAccept}
-                className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-accent/60 bg-surface px-3 text-tiny font-semibold text-accent-ink transition hover:bg-accent-soft"
+                className="ml-auto inline-flex -my-1.5 min-h-11 items-center gap-1.5 rounded-full border border-accent/60 bg-surface px-3 text-tiny font-semibold text-accent-ink transition hover:bg-accent-soft"
               >
                 <Check aria-hidden="true" className="size-3.5" /> Accept answer
               </button>
@@ -517,7 +517,7 @@ function CommentRow({
                 placeholder="Write a reply…"
                 className="min-h-9 flex-1 resize-none rounded-full border border-border bg-surface px-3.5 py-1.5 text-small focus:border-accent"
               />
-              <button type="submit" className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-fg" aria-label="Send reply">
+              <button type="submit" className="flex size-11 items-center justify-center rounded-full bg-accent text-accent-fg" aria-label="Send reply">
                 <Send aria-hidden="true" className="size-3.5" />
               </button>
             </form>
@@ -553,7 +553,7 @@ function CommentRow({
               <button
                 type="button"
                 onClick={() => setShowReplies((value) => !value)}
-                className="mt-1.5 inline-flex min-h-8 items-center gap-1 text-tiny font-semibold text-accent-ink hover:underline"
+                className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-tiny font-semibold text-accent-ink hover:underline"
               >
                 <ChevronDown aria-hidden="true" className={cn("size-3.5 transition", showReplies && "rotate-180")} />
                 {showReplies ? "Hide replies" : `View ${comment.replies.length} ${comment.replies.length === 1 ? "reply" : "replies"}`}

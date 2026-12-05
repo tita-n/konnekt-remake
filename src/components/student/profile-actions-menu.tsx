@@ -88,7 +88,7 @@ export function ProfileActionsMenu({
         aria-label={`More options for ${fullName}`}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex size-10 items-center justify-center rounded-full text-fg hover:bg-surface-2"
+        className="flex size-11 items-center justify-center rounded-full text-fg hover:bg-surface-2"
       >
         <MoreHorizontal aria-hidden="true" className="size-5" />
       </button>

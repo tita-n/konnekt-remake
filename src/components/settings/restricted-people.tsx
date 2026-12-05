@@ -48,7 +48,7 @@ export function RestrictedPeople({
             aria-selected={tab === value}
             onClick={() => setTab(value)}
             className={cn(
-              "h-9 flex-1 rounded-full text-small font-semibold capitalize transition-colors",
+              "min-h-11 flex-1 rounded-full text-small font-semibold capitalize transition-colors",
               tab === value ? "bg-accent text-accent-fg" : "text-fg-muted hover:bg-surface-2",
             )}
           >
@@ -90,7 +90,7 @@ export function RestrictedPeople({
                     type="button"
                     disabled={busy === student.id}
                     onClick={() => void release(student)}
-                    className="min-h-10 shrink-0 rounded-full border border-accent px-4 text-small font-semibold text-accent-ink transition hover:bg-accent-soft disabled:opacity-50"
+                    className="min-h-11 shrink-0 rounded-full border border-accent px-4 text-small font-semibold text-accent-ink transition hover:bg-accent-soft disabled:opacity-50"
                   >
                     {tab === "blocked" ? "Unblock" : "Unmute"}
                   </button>

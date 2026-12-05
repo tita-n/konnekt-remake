@@ -38,6 +38,24 @@ import {
   communityImageUrl,
 } from "./community-access";
 import { isAllowedPostPublicId, postMediaUrl } from "@/lib/media/post-media";
+
+/** Legacy feed-label to stored audience kind, used only by these queries. */
+function filterKindForLabel(filter: string): PostAudienceKind | "ALL" {
+  switch (filter) {
+    case "level":
+      return "LEVEL";
+    case "department":
+      return "DEPARTMENT";
+    case "college":
+      return "COLLEGE";
+    case "faculty":
+      return "FACULTY";
+    case "public":
+      return "PUBLIC";
+    default:
+      return "ALL";
+  }
+}
 import {
   decodeTimeCursor,
   decodeScoreCursor,
@@ -1226,8 +1244,11 @@ function resolveAudience(viewer: SocialViewer, audienceId: string): {
   if (option.scope === "university") {
     return { audiencePath: ["PUBLIC"], audienceLevels: [], audienceKind: "PUBLIC" };
   }
+  // The level preset is the department node plus a level set. The level id is
+  // never a scope segment, or the stored path would no longer match the
+  // scope-plus-level read rule.
   return {
-    audiencePath: option.path.map(String),
+    audiencePath: (option.scope === "level" ? option.path.slice(0, -1) : option.path).map(String),
     audienceLevels: option.scope === "level" ? [viewer.level] : [],
     audienceKind: kindForScope(option.scope),
   };
