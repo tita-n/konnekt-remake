@@ -253,7 +253,7 @@ export async function toggleBlock(viewer: SocialViewer, username: string): Promi
       await tx.user.update({ where: { id: follow.followedId }, data: { followerCount: { decrement: 1 } } });
       await tx.user.update({ where: { id: follow.followerId }, data: { followingCount: { decrement: 1 } } });
     }
-  });
+  }, { maxWait: 10_000, timeout: 15_000 });
   return { blocked: true };
 }
 

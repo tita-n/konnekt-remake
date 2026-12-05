@@ -31,6 +31,13 @@ export interface FollowCounts {
   following: number;
 }
 
+/**
+ * A burst of concurrent follow toggles each opens one short transaction. The
+ * default 2s wait is too tight for a cold CI Postgres, so give queueing room
+ * without changing what the transaction does.
+ */
+const ATOMIC_WRITE_OPTIONS = { maxWait: 10_000, timeout: 15_000 } as const;
+
 const peopleSelect = {
   id: true,
   username: true,
@@ -209,7 +216,7 @@ export async function setFollow(
         data: { followingCount: { decrement: result.count } },
       });
       return result.count;
-    });
+    }, ATOMIC_WRITE_OPTIONS);
     if (removed > 0) {
       await writeAudit({
         actorId: viewer.userId,
@@ -239,7 +246,7 @@ export async function setFollow(
       await tx.user.update({ where: { id: target.id }, data: { followerCount: { increment: result.count } } });
       await tx.user.update({ where: { id: viewer.userId }, data: { followingCount: { increment: result.count } } });
       return result.count;
-    });
+    }, ATOMIC_WRITE_OPTIONS);
     if (created > 0) {
       await writeAudit({
         actorId: viewer.userId,
