@@ -299,6 +299,32 @@
         "refuses any environment except explicit staging",
         "creates the Nova tenant and one must-set-password platform admin, then is safe to rerun"
       ]
+    },
+    {
+      "name": "Audience rule is exhaustive and matches legacy",
+      "file": "tests/unit/audience.test.ts",
+      "tests": [
+        "agrees with the stated rule for every viewer and scope/level combination",
+        "maps every legacy audience to exactly the same visible set",
+        "evaluates the level at read time, so promotion closes old targets"
+      ]
+    },
+    {
+      "name": "Audience migration is idempotent and tenant-safe",
+      "file": "tests/integration/audience-differential.test.ts",
+      "tests": [
+        "never widens beyond the tenant",
+        "rewrites a legacy LEVEL row once and is idempotent"
+      ]
+    },
+    {
+      "name": "Only authorised actors may target scopes and levels",
+      "file": "tests/integration/audience-permissions.test.ts",
+      "tests": [
+        "rejects a student's advanced request with 403 and audits it before any write",
+        "assigns and removes a scoped officer with an audit reason",
+        "enforces the separate 10-per-day budget for broad officer posts"
+      ]
     }
   ]
 }

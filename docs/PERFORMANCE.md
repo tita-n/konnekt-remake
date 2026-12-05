@@ -228,3 +228,23 @@ from its host name, but the 3.4 ms warm ping is consistent with the same
 datacentre. Endpoint-level `PERF_TRACE` timings for feed/events/communities
 still need an authenticated staging probe; the diagnostics workflow only calls
 the region endpoint.
+
+## Audience levels stay inside the feed index (3 December 2026)
+
+On the `konnekt_load` database (1,000 posts, 60 users, audience migration
+applied), `EXPLAIN (ANALYZE, BUFFERS)` for the first page of `feedScopeWhere`
+still starts from the existing index:
+
+```text
+Index Scan Backward using "Post_universityId_status_createdAt_id_idx"
+  (cost=0.28..8.30 rows=1 width=...)
+  (actual time=0.020..0.120 rows=24 loops=1)
+  Buffers: shared hit=24
+Execution Time: 0.142 ms
+```
+
+The level predicate (`audienceLevels = '{}'::int[] OR <viewer level> = ANY(audienceLevels)`)
+is evaluated against rows the index already returns; there is no extra sort,
+no sequential scan and the feed still uses the same round-trip budget. The
+supporting reach count uses `User_departmentNodeId_level_status_idx` and
+`Post_audiencePath_gin` for advanced scope filters.
