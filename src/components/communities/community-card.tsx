@@ -150,7 +150,7 @@ export function CommunityJoinButton({
   }
 
   // Every state stays reachable; only the presentation changes.
-  const control = size === "sm" ? "h-9 min-h-9" : undefined;
+  const control = size === "sm" ? "min-h-11" : undefined;
 
   if (joinState === "JOINED") {
     return (
@@ -265,7 +265,7 @@ export function CommunityCard({
     <article className="flex min-h-[88px] items-start gap-3 rounded-card border border-border bg-surface p-4">
       <Link
         href={`/c/${community.slug}`}
-        className="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="-my-1 flex min-h-11 min-w-11 shrink-0 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         tabIndex={-1}
       >
         <CommunityIcon community={community} />
@@ -274,7 +274,7 @@ export function CommunityCard({
         <div className="flex items-start gap-1.5">
           <Link
             href={`/c/${community.slug}`}
-            className="line-clamp-1 font-display text-[0.9375rem] font-semibold leading-[1.3] text-fg"
+            className="-my-2 min-h-11 py-2 line-clamp-1 font-display text-[0.9375rem] font-semibold leading-[1.3] text-fg"
           >
             {community.name}
           </Link>
@@ -326,7 +326,7 @@ export function CommunityTile({ community }: { community: CommunityCardView }) {
         <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-[1.33] text-fg">{community.name}</span>
         <span className="mt-auto flex items-center gap-1 pt-1">
           {community.isOfficial ? <OfficialShield className="shrink-0" /> : null}
-          <span className="truncate text-[0.8125rem] leading-[1.375rem] nums text-fg-muted">
+          <span className="truncate text-[0.8125rem] leading-[1.375rem] nums text-fg-muted" title={`${community.memberCount.toLocaleString()} members`}>
             {community.memberCount.toLocaleString()} members
           </span>
         </span>

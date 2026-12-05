@@ -59,7 +59,7 @@ export function AccountSettings({
 
         {emailStep === "idle" ? (
           <details className="mt-3">
-            <summary className="cursor-pointer text-small font-semibold text-accent-ink">Change email</summary>
+            <summary className="inline-flex min-h-11 cursor-pointer items-center px-1 text-small font-semibold text-accent-ink">Change email</summary>
             <form action={emailAction} className="mt-3 space-y-3">
               <TextField label="New email" name="email" type="email" required autoComplete="email" />
               <PasswordField label="Your password" name="password" required autoComplete="current-password" />

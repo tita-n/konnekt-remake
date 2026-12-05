@@ -1,6 +1,6 @@
 import "server-only";
 import { writeAudit } from "@/lib/audit";
-import type { TenantClient } from "@/lib/db/tenant";
+import { tenantDb, type TenantClient } from "@/lib/db/tenant";
 import type { StudentPath } from "@/lib/domain/academic";
 import {
   deriveAudienceKind,
@@ -166,4 +166,90 @@ export async function estimateAudienceReach(input: {
       ...(levels.length > 0 ? { level: { in: levels } } : {}),
     },
   });
+}
+
+export interface AdvancedScopeView {
+  id: string;
+  label: string;
+  path: string[];
+  layer: "university" | "college" | "faculty" | "department";
+  levels: number[];
+}
+
+/**
+ * The scopes an authorised composer may offer. Ordinary students get nothing,
+ * so they never see the advanced option. Officers get their assigned node and
+ * its descendants only.
+ */
+export async function advancedAudienceScopes(
+  viewer: SocialViewer,
+  surface: "post" | "event" | "announcement" = "post",
+): Promise<AdvancedScopeView[]> {
+  const advanced =
+    viewer.isUniversityAdmin ||
+    viewer.contentLimitExempt ||
+    (viewer.officerScopePaths ?? []).length > 0 ||
+    (surface !== "post" && Boolean(viewer.isOfficialStaff));
+  if (!advanced) return [];
+  const nodes = await tenantDb(viewer.universityId).academicNode.findMany({
+    where: { isActive: true },
+    select: { id: true, name: true, type: true, path: true, parentPath: true, levels: true },
+  });
+  const nodePaths = new Map<string, string[]>(
+    nodes.map((node) => {
+      const ancestors = (node.path || node.parentPath || "").split("/").filter(Boolean);
+      return [node.id, [viewer.universityId, ...ancestors, node.id]];
+    }),
+  );
+  const officerScopes = viewer.officerScopePaths ?? [];
+  const isOfficerOnly =
+    !viewer.isUniversityAdmin && !viewer.contentLimitExempt && !(surface !== "post" && viewer.isOfficialStaff);
+  const allowed = (nodeId: string) => {
+    if (!isOfficerOnly) return true;
+    const path = nodePaths.get(nodeId);
+    return Boolean(
+      path &&
+        officerScopes.some(
+          (scope) => scope.length <= path.length && scope.every((segment, index) => segment === path[index]),
+        ),
+    );
+  };
+
+  const departmentLevels = (nodeId: string, nodeLevels: number[]) => {
+    if (nodeLevels.length > 0) return [...nodeLevels].sort((a, b) => a - b);
+    const levels = new Set<number>();
+    for (const candidate of nodes) {
+      if (candidate.type !== "DEPARTMENT") continue;
+      const path = nodePaths.get(candidate.id) ?? [];
+      if (!path.includes(nodeId)) continue;
+      for (const level of candidate.levels) levels.add(level);
+    }
+    return [...levels].sort((a, b) => a - b);
+  };
+
+  const scopes: AdvancedScopeView[] = [];
+  // University-wide level targeting is available to admins, not officers.
+  if (!isOfficerOnly) {
+    const levels = new Set<number>();
+    for (const node of nodes) for (const level of node.levels) levels.add(level);
+    scopes.push({
+      id: "university",
+      label: "Entire university",
+      path: ["PUBLIC"],
+      layer: "university",
+      levels: [...levels].sort((a, b) => a - b),
+    });
+  }
+  for (const node of nodes) {
+    if (!allowed(node.id)) continue;
+    const path = nodePaths.get(node.id)!;
+    scopes.push({
+      id: node.id,
+      label: `${node.type === "COLLEGE" ? "College" : node.type === "FACULTY" ? "Faculty" : "Department"} of ${node.name}`,
+      path,
+      layer: node.type === "COLLEGE" ? "college" : node.type === "FACULTY" ? "faculty" : "department",
+      levels: node.type === "DEPARTMENT" ? departmentLevels(node.id, node.levels) : departmentLevels(node.id, []),
+    });
+  }
+  return scopes;
 }

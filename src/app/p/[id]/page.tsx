@@ -91,7 +91,7 @@ function PublicPreview({
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-bg px-5 pb-10 pt-5 text-fg">
       <header className="border-b border-border pb-4">
-        <Link href="/" className="inline-flex items-center gap-2.5" aria-label="Konnekt home">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2.5" aria-label="Konnekt home">
           <LogoMark className="size-9 text-accent" />
           <span className="font-display text-h1 font-extrabold tracking-tight text-fg">Konnekt</span>
         </Link>
@@ -153,11 +153,11 @@ function PublicPreview({
       </div>
 
       <footer className="mt-auto flex items-center justify-center gap-4 border-t border-border pt-5 text-small text-fg-muted">
-        <Link href="/legal/terms" className="inline-flex min-h-11 items-center hover:text-fg hover:underline">
+        <Link href="/legal/terms" className="inline-flex min-h-11 items-center px-1.5 hover:text-fg hover:underline">
           Terms
         </Link>
         <span aria-hidden="true">·</span>
-        <Link href="/legal/privacy" className="inline-flex min-h-11 items-center hover:text-fg hover:underline">
+        <Link href="/legal/privacy" className="inline-flex min-h-11 items-center px-1.5 hover:text-fg hover:underline">
           Privacy
         </Link>
       </footer>

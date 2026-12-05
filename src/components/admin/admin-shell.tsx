@@ -61,6 +61,7 @@ export function AdminShell({
     { href: "/admin/places", label: "Campus places", icon: MapPin, adminOnly: true },
     { href: "/admin/official", label: "Official accounts", icon: BadgeCheck, adminOnly: true },
     { href: "/admin/academic", label: "Academic structure", icon: Layers, adminOnly: true },
+    { href: "/admin/officers", label: "Officers", icon: ShieldCheck, adminOnly: true },
     { href: "/admin/team", label: "Team", icon: ShieldCheck, adminOnly: true },
     { href: "/admin/settings", label: "Settings", icon: Settings, adminOnly: true },
   ];
@@ -82,7 +83,7 @@ export function AdminShell({
           </div>
           <Avatar name={user.fullName} src={user.photoUrl} size="xs" />
         </div>
-        <nav aria-label="Admin sections" className="flex gap-1 overflow-x-auto px-4 pb-2">
+        <nav aria-label="Admin sections" className="flex gap-2 overflow-x-auto px-4 pb-2">
           {visible.map((item) => {
             const active = pathname === item.href || (item.href !== "/admin" && pathname.startsWith(item.href));
             return (
@@ -91,7 +92,7 @@ export function AdminShell({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex shrink-0 min-h-9 items-center gap-1.5 rounded-full px-3 py-1.5 text-small font-semibold transition",
+                  "flex shrink-0 min-h-11 min-w-11 items-center gap-1.5 rounded-full px-3 py-1.5 text-small font-semibold transition",
                   active ? "bg-accent text-accent-fg" : "text-fg-muted hover:bg-surface-2",
                 )}
               >
@@ -105,7 +106,7 @@ export function AdminShell({
 
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-surface px-3 py-5 md:flex">
-        <Link href="/pulse" className="mx-2 mb-6 flex items-center gap-2.5 text-fg">
+        <Link href="/pulse" className="mx-2 mb-6 flex min-h-11 items-center gap-2.5 text-fg">
           <LogoMark className="size-8" />
           <span className="font-display text-[1.25rem] font-extrabold tracking-tight text-fg">Konnekt</span>
         </Link>
@@ -118,7 +119,7 @@ export function AdminShell({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-button px-3 py-2.5 text-small font-semibold transition",
+                  "flex min-h-11 items-center gap-2.5 rounded-button px-3 py-2.5 text-small font-semibold transition",
                   active ? "bg-accent-soft text-accent-ink" : "text-fg-muted hover:bg-surface-2 hover:text-fg",
                 )}
               >
@@ -152,7 +153,7 @@ export function AdminShell({
             </div>
           </div>
 
-          <Link href="/pulse" className="flex min-h-10 items-center gap-2 rounded-button px-2.5 py-1.5 text-tiny font-medium text-fg-muted hover:bg-surface-2 hover:text-fg">
+          <Link href="/pulse" className="flex min-h-11 min-w-11 items-center gap-2 rounded-button px-2.5 py-1.5 text-tiny font-medium text-fg-muted hover:bg-surface-2 hover:text-fg">
             <ArrowLeft aria-hidden="true" className="size-3.5" /> Back to Pulse
           </Link>
         </div>

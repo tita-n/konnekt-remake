@@ -6,6 +6,7 @@ import { INTEREST_CATALOG } from "@/lib/domain/interests";
 import { accentCssVars } from "@/lib/domain/color";
 import { OnboardingWizard } from "@/components/student/onboarding-wizard";
 import { Wordmark } from "@/components/brand/logo";
+import { AuthBrand } from "@/components/auth/auth-brand";
 
 export const metadata: Metadata = { title: "Finish your profile" };
 
@@ -29,9 +30,17 @@ export default async function OnboardingPage() {
 
   return (
     <div style={style} className="min-h-dvh bg-bg">
-      <header className="mx-auto flex w-full max-w-lg items-center justify-between px-5 pt-6">
-        <Wordmark className="text-[1.125rem]" />
-        <span className="text-small text-fg-subtle">{user.university.shortName}</span>
+      <header className="sticky top-0 z-20 mx-auto flex w-full max-w-lg items-center justify-between border-b border-border/60 glass px-5 py-3 sm:py-4">
+        <Wordmark className="text-[1.0625rem] sm:text-[1.125rem]" />
+        {/* The university is already known on this screen, so it wears its own
+            brand — the same rule the sign-up frames follow after the choice. */}
+        <AuthBrand
+          university={{
+            name: user.university.name,
+            shortName: user.university.shortName,
+            logoUrl: user.university.logoUrl,
+          }}
+        />
       </header>
       <main id="main" className="mx-auto w-full max-w-lg px-5 pb-12 pt-6">
         <OnboardingWizard

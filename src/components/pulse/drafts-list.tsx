@@ -107,7 +107,7 @@ export function DraftsList({ initialDrafts }: { initialDrafts: DraftView[] }) {
                     aria-label="Draft options"
                     aria-expanded={menuId === draft.id}
                     onClick={() => setMenuId((current) => (current === draft.id ? null : draft.id))}
-                    className="-mr-2 -mt-1 flex size-10 items-center justify-center rounded-full text-fg-muted hover:bg-surface-2"
+                    className="-mr-2 -mt-1 flex size-11 items-center justify-center rounded-full text-fg-muted hover:bg-surface-2"
                   >
                     <MoreHorizontal aria-hidden="true" className="size-5" />
                   </button>
@@ -158,7 +158,7 @@ export function DraftsList({ initialDrafts }: { initialDrafts: DraftView[] }) {
                     aria-label="Delete draft"
                     disabled={deleting === draft.id}
                     onClick={() => requestRemove(draft)}
-                    className="-mr-2 flex size-10 items-center justify-center rounded-full text-fg-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                    className="-mr-2 flex size-11 items-center justify-center rounded-full text-fg-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </button>

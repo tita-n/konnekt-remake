@@ -24,7 +24,7 @@ import {
   X,
 } from "lucide-react";
 import type { DraftView } from "@/lib/posts/types";
-import { ApiError, apiGet, apiPut } from "@/lib/posts/client";
+import { ApiError, apiGet, apiPost, apiPut } from "@/lib/posts/client";
 import { uploadPostImage, type UploadedPostImage } from "@/lib/client/post-image";
 import {
   enqueueOutbox,
@@ -36,6 +36,7 @@ import {
 import { Avatar, VerifiedTick } from "@/components/ui/display";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/overlays";
+import { Chip, TextField } from "@/components/ui/form-controls";
 import { useToast } from "@/components/providers/toast-provider";
 import { cn } from "@/lib/utils";
 import { createDebouncedTask } from "@/lib/client/debounce";
@@ -118,14 +119,45 @@ interface AudienceChoice {
   rules?: Array<{ title: string; body: string }>;
 }
 
+export interface AdvancedScope {
+  id: string;
+  label: string;
+  path: string[];
+  layer: "university" | "college" | "faculty" | "department";
+  levels: number[];
+}
+
+interface AdvancedAudience {
+  path: string[];
+  levels: number[];
+  label: string;
+}
+
+function summarizeAudience(scope: AdvancedScope | undefined, levels: number[]): string {
+  if (!scope) return "Selected students";
+  const sorted = [...levels].sort((a, b) => a - b);
+  const levelText =
+    sorted.length === 0
+      ? "All levels"
+      : sorted.length === 1
+        ? `${sorted[0]} level`
+        : `${sorted.slice(0, -1).join(", ")} and ${sorted[sorted.length - 1]} level`;
+  if (scope.layer === "university") {
+    return sorted.length === 0 ? "Everyone at your university" : `${levelText} students, university-wide`;
+  }
+  return sorted.length === 0 ? `All students of ${scope.label}` : `${levelText} students of ${scope.label}`;
+}
+
 export function Composer({
   viewer,
   audiences,
+  advancedScopes,
   initialType,
   initialDraft,
 }: {
   viewer: ComposerViewer;
   audiences: AudienceChoice[];
+  advancedScopes?: AdvancedScope[];
   initialType: Mode;
   initialDraft?: DraftView | null;
 }) {
@@ -157,6 +189,13 @@ export function Composer({
   );
   const [audienceOpen, setAudienceOpen] = useState(false);
   const [audienceDraft, setAudienceDraft] = useState(audienceId);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedAudience, setAdvancedAudience] = useState<AdvancedAudience | null>(null);
+  const [scopeId, setScopeId] = useState(advancedScopes?.[0]?.id ?? "");
+  const [advancedLevels, setAdvancedLevels] = useState<number[]>([]);
+  const [reach, setReach] = useState<number | null>(null);
+  const [scopeSearch, setScopeSearch] = useState("");
+  const selectedScope = advancedScopes?.find((scope) => scope.id === scopeId);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -176,6 +215,25 @@ export function Composer({
   const cameraInput = useRef<HTMLInputElement>(null);
   const caret = useRef(0);
   const idempotencyKey = useRef(crypto.randomUUID());
+  useEffect(() => {
+    if (!advancedOpen || !selectedScope) return;
+    let cancelled = false;
+    setReach(null);
+    void apiPost<{ reach: number }>("/api/audience/reach", {
+      path: selectedScope.path,
+      levels: advancedLevels,
+    })
+      .then((result) => {
+        if (!cancelled) setReach(result.reach);
+      })
+      .catch(() => {
+        if (!cancelled) setReach(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [advancedOpen, selectedScope, advancedLevels]);
+
   const audience = audiences.find((option) => option.id === audienceId) ?? audiences[0];
   const contextKey = audience?.communityId ? `community:${audience.communityId}` : mode.toLowerCase();
   const draftVersionRef = useRef(draftVersion);
@@ -211,8 +269,15 @@ export function Composer({
     [body, questionTitle, topicTag, pollOptions, pollDays, media],
   );
   const draftAudience = useMemo(
-    () => ({ id: audience?.id, label: audience?.label, communityId: audience?.communityId }),
-    [audience?.id, audience?.label, audience?.communityId],
+    () => ({
+      id: advancedAudience ? "" : audience?.id,
+      label: advancedAudience?.label ?? audience?.label,
+      communityId: advancedAudience ? undefined : audience?.communityId,
+      ...(advancedAudience
+        ? { advanced: { path: advancedAudience.path, levels: advancedAudience.levels } }
+        : {}),
+    }),
+    [audience?.id, audience?.label, audience?.communityId, advancedAudience],
   );
   latest.current = { body, mode, payload: draftPayload, audience: draftAudience };
   draftVersionRef.current = draftVersion;
@@ -516,8 +581,11 @@ export function Composer({
     const payload = {
       type: mode,
       body: bodyRef.current,
-      audienceId: audience?.communityId ? "" : (audience?.id ?? ""),
-      communityId: audience?.communityId,
+      audienceId: advancedAudience || audience?.communityId ? "" : (audience?.id ?? ""),
+      ...(advancedAudience
+        ? { audience: { path: advancedAudience.path, levels: advancedAudience.levels } }
+        : {}),
+      communityId: advancedAudience ? undefined : audience?.communityId,
       questionTitle: mode === "QUESTION" ? questionTitle : undefined,
       topicTag: mode === "QUESTION" ? topicTag || undefined : undefined,
       pollOptions: mode === "POLL" ? pollOptions : undefined,
@@ -595,10 +663,10 @@ export function Composer({
               <button
                 type="button"
                 onClick={() => { setAudienceDraft(audienceId); setAudienceOpen(true); }}
-                className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-small font-semibold text-accent-soft-fg transition hover:bg-accent-soft/80"
+                className="mt-2.5 inline-flex -my-1.5 min-h-11 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-small font-semibold text-accent-soft-fg transition hover:bg-accent-soft/80"
               >
                 <Users aria-hidden="true" className="size-3.5 text-accent-ink" />
-                <span>Posting to: {audience?.label ?? "your audience"}</span>
+                <span>Posting to: {advancedAudience?.label ?? audience?.label ?? "your audience"}</span>
                 <ChevronDown aria-hidden="true" className="size-3.5 text-accent-ink" />
               </button>
             </div>
@@ -622,7 +690,7 @@ export function Composer({
                 <label htmlFor="topic-tag" className="block text-small font-medium text-fg-muted">Topic (optional)</label>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
                   {topicTag && !editingTopic ? (
-                    <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-small font-semibold text-accent-soft-fg">
+                    <span className="inline-flex -my-1 min-h-11 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-small font-semibold text-accent-soft-fg">
                       <span>{topicTag}</span>
                       <button
                         type="button"
@@ -642,7 +710,7 @@ export function Composer({
                     onChange={(event) => setTopicTag(event.target.value.replace(/^#/, "").slice(0, 50))}
                     placeholder={topicTag && !editingTopic ? "Change topic…" : "e.g. CSC 204"}
                     className={cn(
-                      "h-10 rounded-[12px] border border-border bg-surface px-3.5 text-small text-fg placeholder:text-fg-subtle focus:border-accent",
+                      "min-h-11 rounded-[12px] border border-border bg-surface px-3.5 text-small text-fg placeholder:text-fg-subtle focus:border-accent",
                       topicTag && !editingTopic ? "sr-only" : "w-full",
                     )}
                   />
@@ -714,7 +782,7 @@ export function Composer({
                                 return copy;
                               })
                             }
-                            className="flex size-8 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                            className="flex -m-1.5 size-11 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
                           >
                             <ChevronUp aria-hidden="true" className="size-3.5" />
                           </button>
@@ -729,7 +797,7 @@ export function Composer({
                               setPollOptions((current) => current.map((value, position) => (position === index ? "" : value)));
                             }
                           }}
-                          className="flex size-8 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                          className="flex -m-1.5 size-11 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
                         >
                           <X aria-hidden="true" className="size-4" />
                         </button>
@@ -755,7 +823,7 @@ export function Composer({
                     id="poll-duration"
                     value={pollDays}
                     onChange={(event) => setPollDays(Number(event.target.value) as 1 | 3 | 7)}
-                    className="h-8 rounded-full bg-accent-soft px-3 text-small font-semibold text-accent-soft-fg focus:outline-none"
+                    className="-my-1.5 min-h-11 rounded-full bg-accent-soft px-3 text-small font-semibold text-accent-soft-fg focus:outline-none"
                   >
                     <option value={1}>1 day</option>
                     <option value={3}>3 days</option>
@@ -850,6 +918,7 @@ export function Composer({
             multiple
             className="sr-only"
             id="composer-images"
+            aria-label="Attach images to this post"
             onChange={(event) => void addFiles(event.target.files)}
             disabled={mode === "POLL"}
           />
@@ -860,6 +929,7 @@ export function Composer({
             capture="environment"
             className="sr-only"
             id="composer-camera"
+            aria-label="Take a photo for this post"
             onChange={(event) => void addFiles(event.target.files)}
             disabled={mode === "POLL"}
           />
@@ -912,7 +982,7 @@ export function Composer({
           </div>
           <p className="mt-2.5 flex items-center justify-center gap-1 text-tiny text-fg-subtle">
             <Lock aria-hidden="true" className="size-3" />
-            Only {audience?.description ?? "your audience"} can see this
+            Only {advancedAudience?.label ?? audience?.description ?? "your audience"} can see this
           </p>
         </div>
       </main>
@@ -976,6 +1046,32 @@ export function Composer({
               </button>
             );
           })}
+          {advancedScopes && advancedScopes.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setAudienceOpen(false);
+                setAdvancedOpen(true);
+                if (advancedAudience) {
+                  const matching = advancedScopes.find(
+                    (scope) => scope.path.join("/") === advancedAudience.path.join("/"),
+                  );
+                  if (matching) setScopeId(matching.id);
+                  setAdvancedLevels(advancedAudience.levels);
+                }
+              }}
+              className="flex min-h-[60px] w-full items-center gap-3 rounded-[14px] border border-dashed border-border-strong bg-surface px-3.5 py-2.5 text-left transition hover:bg-surface-2"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full text-accent-ink">
+                <Layers aria-hidden="true" className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.9375rem] font-bold text-fg">Choose a scope and levels</span>
+                <span className="block text-tiny text-fg-muted">For officers and staff</span>
+              </span>
+              <ChevronDown aria-hidden="true" className="size-4 -rotate-90 text-fg-subtle" />
+            </button>
+          ) : null}
         </div>
         <p className="mt-1 flex items-center gap-2 px-1 pb-1 text-tiny text-fg-muted">
           <Info aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />
@@ -983,6 +1079,105 @@ export function Composer({
             ? "This post appears in the community and not in your academic feed."
             : "Only people in this audience will see your post."}
         </p>
+      </BottomSheet>
+
+      <BottomSheet
+        open={advancedOpen}
+        onClose={() => setAdvancedOpen(false)}
+        title="Choose a scope and levels"
+        footer={
+          <Button
+            fullWidth
+            size="lg"
+            className="rounded-full"
+            disabled={!selectedScope}
+            onClick={() => {
+              if (!selectedScope) return;
+              setAdvancedAudience({
+                path: selectedScope.path,
+                levels: advancedLevels,
+                label: summarizeAudience(selectedScope, advancedLevels),
+              });
+              setAdvancedOpen(false);
+            }}
+          >
+            Use this audience
+          </Button>
+        }
+      >
+        <div className="space-y-4 pb-2">
+          <div>
+            <TextField
+              id="scope-search"
+              label="Scope"
+              value={scopeSearch}
+              onChange={(event) => setScopeSearch(event.target.value)}
+              placeholder="Search colleges, faculties and departments"
+            />
+            <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1">
+              {(advancedScopes ?? [])
+                .filter((scope) => scope.label.toLowerCase().includes(scopeSearch.trim().toLowerCase()))
+                .map((scope) => {
+                  const selected = scopeId === scope.id;
+                  return (
+                    <button
+                      key={scope.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setScopeId(scope.id);
+                        setAdvancedLevels([]);
+                      }}
+                      className={cn(
+                        "flex min-h-11 w-full items-center justify-between gap-2 rounded-button border px-3 text-left text-small",
+                        selected ? "border-accent/40 bg-accent-soft font-semibold" : "border-border bg-surface hover:bg-surface-2",
+                      )}
+                    >
+                      <span className="min-w-0 truncate">{scope.label}</span>
+                      <span className="shrink-0 text-tiny uppercase tracking-wide text-fg-subtle">{scope.layer}</span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <p className="text-small font-medium text-fg-muted">Levels</p>
+              <Chip onClick={() => setAdvancedLevels([viewer.level])}>My level ({viewer.level})</Chip>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Chip selected={advancedLevels.length === 0} onClick={() => setAdvancedLevels([])}>
+                All levels
+              </Chip>
+              {(selectedScope?.levels ?? []).map((level) => {
+                const selected = advancedLevels.includes(level);
+                return (
+                  <Chip
+                    key={level}
+                    selected={selected}
+                    onClick={() =>
+                      setAdvancedLevels((current) =>
+                        current.includes(level) ? current.filter((value) => value !== level) : [...current, level].sort((a, b) => a - b),
+                      )
+                    }
+                  >
+                    {level}
+                  </Chip>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-[12px] border border-border bg-surface-2 px-3 py-2.5">
+            <p className="text-small font-semibold text-fg">
+              {summarizeAudience(selectedScope, advancedLevels)}
+            </p>
+            <p className="mt-0.5 text-tiny text-fg-muted">
+              {reach === null ? "Estimating reach…" : `About ${reach.toLocaleString()} verified students will see this`}
+            </p>
+          </div>
+        </div>
       </BottomSheet>
     </div>
   );
