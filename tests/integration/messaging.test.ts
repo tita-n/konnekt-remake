@@ -18,6 +18,8 @@ import {
   startDirectConversation,
   toggleReaction,
 } from "@/lib/services/messaging";
+import { getInboxSync } from "@/lib/services/inbox-sync";
+import { pointerRecipients } from "@/lib/services/messaging";
 import { toggleBlock } from "@/lib/services/moderation";
 import { __resetMemoryRateLimits } from "@/lib/security/rate-limit";
 
@@ -367,6 +369,31 @@ describe("conversations and messages", () => {
     await expectUnavailable(
       sendMessage(carol, conversationId, { body: "after", clientMessageId: `after-${suffix}` }),
     );
+  });
+
+  it("returns a stable inbox fingerprint that changes on new mail", async () => {
+    const alice = viewers.get("alice")!;
+    const bob = viewers.get("bob")!;
+    const { conversationId } = await startDirectConversation(alice, bob.username);
+    await ensureActive(bob, conversationId);
+    await sendMessage(alice, conversationId, { body: `sync one ${suffix}`, clientMessageId: `sync-1-${suffix}` });
+
+    const first = await getInboxSync(bob);
+    expect(first?.chats.map((row) => row.id)).toContain(conversationId);
+    expect(first?.version).toMatch(/^[a-f0-9]{24}$/);
+    expect(await getInboxSync(bob, first!.version)).toBeNull();
+
+    await sendMessage(alice, conversationId, { body: `sync two ${suffix}`, clientMessageId: `sync-2-${suffix}` });
+    const second = await getInboxSync(bob, first!.version);
+    expect(second?.version).not.toBe(first!.version);
+    expect(second?.chats.find((row) => row.id === conversationId)?.unread).toBeGreaterThan(
+      first!.chats.find((row) => row.id === conversationId)!.unread,
+    );
+
+    const recipients = await pointerRecipients(alice, conversationId);
+    expect(recipients.recipientIds).toContain(users.get("bob")!);
+    expect(recipients.recipientIds).not.toContain(users.get("alice")!);
+    expect(recipients.seq).toBeGreaterThan(0);
   });
 
   it("keeps every new table inside the tenant client", async () => {

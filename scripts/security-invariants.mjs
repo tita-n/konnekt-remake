@@ -22,6 +22,8 @@ const env = {
   DATABASE_URL,
   AUTH_SECRET,
   TURNSTILE_BYPASS: "0",
+  // CI exercises the polling transport; no realtime key is available here.
+  REALTIME_MODE: "polling",
   UPSTASH_REDIS_REST_URL: "https://127.0.0.1:59999",
   UPSTASH_REDIS_REST_TOKEN: "unreachable",
   CLOUDINARY_CLOUD_NAME: "ci",

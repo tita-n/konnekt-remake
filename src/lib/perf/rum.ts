@@ -22,10 +22,12 @@ export const METRICS = [
 ] as const;
 
 export const CONNECTION_CLASSES = ["wifi", "4g", "3g", "2g", "slow-2g", "unknown"] as const;
+export const REALTIME_MODES = ["ably", "polling", "none"] as const;
 
 export type { RouteTemplate };
 export type RumMetric = (typeof METRICS)[number];
 export type ConnectionClass = (typeof CONNECTION_CLASSES)[number];
+export type RealtimeMode = (typeof REALTIME_MODES)[number];
 
 export const eventSchema = z
   .object({
@@ -35,6 +37,7 @@ export const eventSchema = z
     connectionClass: z.enum(CONNECTION_CLASSES),
     buildId: z.string().trim().min(1).max(40),
     coldStart: z.boolean().optional(),
+    realtimeMode: z.enum(REALTIME_MODES).optional(),
   })
   .strict();
 

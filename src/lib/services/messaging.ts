@@ -1313,6 +1313,26 @@ export async function getGroupMembers(
   return rows.map(memberView);
 }
 
+/**
+ * Recipients for a pointer-only realtime event, plus the sequence it refers
+ * to. Reads the same membership check as every other endpoint, so a removed
+ * member or a blocked pair cannot be notified about a conversation.
+ */
+export async function pointerRecipients(
+  viewer: SocialViewer,
+  conversationId: string,
+): Promise<{ seq: number; recipientIds: string[] }> {
+  const db = tenantDb(viewer.universityId);
+  const member = await requireMembership(db, viewer, conversationId, {
+    states: ["ACTIVE", "REQUESTED", "INVITED"],
+  });
+  const rows = await db.conversationMember.findMany({
+    where: { conversationId, state: "ACTIVE", userId: { not: viewer.userId } },
+    select: { userId: true },
+  });
+  return { seq: member.conversation.lastSeq, recipientIds: rows.map((row) => row.userId) };
+}
+
 /** Blocking from a request also declines it and is symmetric. */
 export async function blockRequestSender(viewer: SocialViewer, conversationId: string): Promise<void> {
   const db = tenantDb(viewer.universityId);

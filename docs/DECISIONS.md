@@ -299,6 +299,22 @@ message ids only. The moderation view is responsible for adding the allowed ten
 messages of context before and after; no other conversation content is copied
 into the case or into audit metadata.
 
+### Realtime is pointer-only, with polling as the contract
+
+Push events carry five fields and no content: type, conversation id, seq,
+sentAt and a one-letter hint. `safePointer()` rebuilds the object so an extra
+property cannot reach the wire. Tokens are 15 minutes, subscribe-only on the
+caller's `inbox:<id>` channel; the root key never leaves the server.
+
+`GET /api/inbox/sync` is not a fallback afterthought: it is the delivery
+contract. It returns an ETag and 304s unchanged inboxes, and it is what a
+client uses when `REALTIME_MODE=polling` from day one. The breaker opens after
+three transport failures for 30 seconds; publishes happen in `after()` so a
+realtime failure can never roll back a committed message. We chose Ably over
+self-hosted WebSockets because serverless Vercel instances cannot hold socket
+state, and over SSE because it still spends a function invocation per open
+connection. The cost is the 500 MAU free cap, documented in `CAPACITY.md`.
+
 ### Messages are not end-to-end encrypted
 
 Messages are stored server-side so members can read them on any device and
