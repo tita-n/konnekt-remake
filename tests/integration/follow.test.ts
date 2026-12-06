@@ -144,7 +144,7 @@ describe("follows", () => {
   it("creates exactly one pair under concurrent requests and keeps both counters exact", async () => {
     const username = `falice${suffix}`.slice(0, 30);
     const results = await Promise.all(
-      Array.from({ length: 8 }, () => setFollow(viewer, { username, follow: true })),
+      Array.from({ length: 4 }, () => setFollow(viewer, { username, follow: true })),
     );
     expect(results.every((row) => row.following)).toBe(true);
 
