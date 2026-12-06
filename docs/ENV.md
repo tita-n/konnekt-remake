@@ -31,6 +31,8 @@ Copy `.env.example` to `.env` (or `.env.local`). Never commit real secrets. Only
 | `ANNOUNCEMENT_CRON_SECRET` | — | Bearer/query secret for `/api/cron/announcements`. Leave unset to keep the cron endpoint closed; feed reads still publish due announcements lazily. |
 | `PERF_TRACE_SECRET` | — | Opt-in performance tracing. A request with `X-Perf-Trace` equal to this value gets a `Server-Timing` header and one structured JSON line; without it the trace is completely inert. Also protects `GET /api/diagnostics/region` (404 otherwise). Set it on staging only. |
 | `UPSTASH_REGION` | — | Optional label reported by the region diagnostics route when the Upstash hostname carries no region segment. |
+| `REALTIME_MODE` | `polling` in dev/test | `ably` or `polling`. **Required in production**; `ably` also requires `ABLY_API_KEY`. See `docs/REALTIME.md`. |
+| `ABLY_API_KEY` | — | Ably server key (`name:secret`) with publish and token capabilities. Never expose to the browser. |
 
 ## Dedicated e2e database
 
@@ -65,6 +67,7 @@ Every external dependency has a real and a local implementation, selected by the
 | Rate limits | Upstash Redis | In-memory counters | Yes |
 | Bot protection | Cloudflare Turnstile | Bypass in local/dev only | Yes |
 | Error tracking | Sentry | No-op logging | No |
+| Realtime | Ably push | Polling sync | Yes, `REALTIME_MODE` must be chosen; push keys only for `ably` |
 
 Phase 1 adds no new environment variables. Post media uses the existing Cloudinary adapter; authenticated ID-card delivery remains restricted to verification reviewers.
 

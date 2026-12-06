@@ -397,6 +397,22 @@
       "tests": [
         "removes a member's access to future messages"
       ]
+    },
+    {
+      "name": "Realtime pointers contain no content and tokens are subscribe-only",
+      "file": "tests/unit/realtime.test.ts",
+      "tests": [
+        "rebuilds the payload from five fields and drops everything else",
+        "requests a subscribe-only token for the user's own channel",
+        "publishes only the safe pointer and reports HTTP failure"
+      ]
+    },
+    {
+      "name": "Inbox sync fingerprint is stable until new mail arrives",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "returns a stable inbox fingerprint that changes on new mail"
+      ]
     }
   ]
 }

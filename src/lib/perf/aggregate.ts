@@ -11,6 +11,7 @@ interface Pending {
   hour: Date;
   connectionClass: string;
   region: string;
+  realtimeMode: string;
   buckets: Record<number, number>;
 }
 
@@ -27,8 +28,10 @@ function hourKey(date: Date): Date {
   return copy;
 }
 
-function keyOf(row: Pick<Pending, "routeTemplate" | "metric" | "hour" | "connectionClass" | "region">): string {
-  return `${row.routeTemplate}|${row.metric}|${row.hour.toISOString()}|${row.connectionClass}|${row.region}`;
+function keyOf(
+  row: Pick<Pending, "routeTemplate" | "metric" | "hour" | "connectionClass" | "region" | "realtimeMode">,
+): string {
+  return `${row.routeTemplate}|${row.metric}|${row.hour.toISOString()}|${row.connectionClass}|${row.region}|${row.realtimeMode}`;
 }
 
 /** Buffer events in instance memory. No raw event is ever written to Postgres. */
@@ -41,6 +44,7 @@ export function recordRum(events: readonly RumEvent[], now = new Date(), region 
       hour,
       connectionClass: event.connectionClass,
       region: region.slice(0, 20) || "unknown",
+      realtimeMode: event.realtimeMode ?? "none",
       buckets: {},
     };
     const key = keyOf(row);
@@ -60,9 +64,9 @@ async function flush(): Promise<void> {
     const buckets = Object.fromEntries(Object.entries(row.buckets).map(([index, count]) => [String(index), count]));
     try {
       await platformDb.$executeRaw`
-        INSERT INTO "PerformanceAggregate" ("id", "routeTemplate", "metric", "hour", "connectionClass", "region", "buckets", "updatedAt")
-        VALUES (${randomUUID()}, ${row.routeTemplate}, ${row.metric}, ${row.hour}, ${row.connectionClass}, ${row.region}, ${JSON.stringify(buckets)}::jsonb, NOW())
-        ON CONFLICT ("routeTemplate", "metric", "hour", "connectionClass", "region")
+        INSERT INTO "PerformanceAggregate" ("id", "routeTemplate", "metric", "hour", "connectionClass", "region", "realtimeMode", "buckets", "updatedAt")
+        VALUES (${randomUUID()}, ${row.routeTemplate}, ${row.metric}, ${row.hour}, ${row.connectionClass}, ${row.region}, ${row.realtimeMode}, ${JSON.stringify(buckets)}::jsonb, NOW())
+        ON CONFLICT ("routeTemplate", "metric", "hour", "connectionClass", "region", "realtimeMode")
         DO UPDATE SET
           "buckets" = (
             SELECT jsonb_object_agg(key, total)

@@ -54,6 +54,10 @@ export const envSchema = z
     ),
     SENTRY_ENVIRONMENT: optionalString,
     SEED_PLATFORM_ADMIN_EMAIL: optionalString,
+    /// Explicit production choice: push (ably) or the adaptive polling sync.
+    REALTIME_MODE: z.enum(["ably", "polling"]).optional(),
+    /// Ably server key with publish and token-issuing rights. Never public.
+    ABLY_API_KEY: optionalString,
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV !== "production" || isBuildPhase()) return;
@@ -74,6 +78,20 @@ export const envSchema = z
       if (!value[key]) {
         ctx.addIssue({ code: "custom", message: `${key} is required in production (${purpose})`, path: [key] });
       }
+    }
+    if (!value.REALTIME_MODE) {
+      ctx.addIssue({
+        code: "custom",
+        message: "REALTIME_MODE is required in production (choose ably or polling)",
+        path: ["REALTIME_MODE"],
+      });
+    }
+    if (value.REALTIME_MODE === "ably" && !value.ABLY_API_KEY) {
+      ctx.addIssue({
+        code: "custom",
+        message: "ABLY_API_KEY is required in production when REALTIME_MODE=ably",
+        path: ["ABLY_API_KEY"],
+      });
     }
   });
 

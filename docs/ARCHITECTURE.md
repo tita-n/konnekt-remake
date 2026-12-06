@@ -259,6 +259,17 @@ Cloudinary or the local private folder) and are served only by
 `/api/messages/[id]/media` after a membership check, as a 120-second signed URL
 or local bytes. Group photos use the same path.
 
+**Realtime.** `src/lib/realtime` defines one gateway interface with two
+implementations. Ably publishes a five-field pointer to each active
+recipient's `inbox:<userId>` channel; polling treats publishes as no-ops. The
+send route schedules fan-out in Next's `after()` so transport failure cannot
+fail a committed message, and a three-strike, 30-second breaker demotes to
+polling. Browsers never receive the Ably root key: `/api/realtime/token` mints
+a 15-minute token whose only capability is `subscribe` on that user's channel.
+`/api/inbox/sync` returns both inboxes plus a version ETag and 304s unchanged
+polls; it is the delivery contract, so `REALTIME_MODE=polling` is a complete
+deployment. See `docs/REALTIME.md`.
+
 **Not end-to-end encrypted.** Messages are stored server-side so members can read
 them on any device and private images can be authorised. This is stated in the
 privacy policy. Moderators have no general conversation access: a message report

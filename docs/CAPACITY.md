@@ -13,6 +13,7 @@ where the free tiers stop, not to claim they hold.
 | Upstash Redis Free | 500K commands per month (FAQ also states 10,000 requests/day), 250 MB, 10 GB bandwidth | https://upstash.com/docs/redis/overall/billing |
 | Cloudinary Free | 25 credits/month; 1 credit = 1,000 transformations **or** 1 GB storage **or** 1 GB image bandwidth | https://cloudinary.com/documentation/billing_and_plans |
 | Resend Free | 100 emails/day | https://resend.com/pricing |
+| Ably Free | 500 MAU, 6M messages/month, 500 msg/s, 250K messages/hour, 500 concurrent connections, 500 concurrent channels, 64 KiB message; over the monthly message cap throttled to 1,600/hour until the next month; connections/channels above the cap rejected | https://ably.com/docs/platform/pricing/free , https://ably.com/docs/platform/pricing/limits (verified 6 December 2026) |
 
 ## Assumptions
 
@@ -38,6 +39,31 @@ where the free tiers stop, not to claim they hold.
 | Upstash commands | 54K | 216K | **540K** |
 | Cloudinary bandwidth (GB) | 16.2 | 64.8 | **162** |
 | Resend emails/month | 250 | 1,000 | 2,500 (≈83/day) |
+
+Bold = over the free allowance.
+
+## Realtime invocation math (Phase 4)
+
+Push is pointer-only and one message per recipient. At 3,000 monthly active
+students, assume 20 sent messages per active student per month and 2 recipients
+each: 120,000 published pointers/month. Each recipient connection is also a
+connection, but 3,000 registered students do not connect simultaneously; the
+500 concurrent-connection cap binds only if more than ~17% of all registered
+students are online at once.
+
+Polling is the safety net, not the plan. A foreground inbox poll every 30s for
+60 active minutes a day is 120 requests per active student-day, i.e.
+**10.8M Vercel invocations/month at 3,000 active students** — more than ten
+times the Hobby allowance, before any other request. Even a 5-minute cadence is
+900K, close to the whole budget. Consequences:
+
+1. **Ably push is required at the 5,000-student target.** The 500 MAU cap binds
+   first, at roughly 830 registered students (at 60% active), not the message
+   count. The paid entry step is Pro at $29/month for 1,000 MAU.
+2. **Polling must be adaptive and hidden-tab-aware.** No background polling, no
+   fixed 4s inbox poll, and a 304 costs a Vercel invocation the same as a 200.
+3. If Ably is unavailable for a long period, the system degrades to polling and
+   will exhaust Vercel Hobby invocations before it exhausts Neon.
 
 Bold = over the free allowance.
 

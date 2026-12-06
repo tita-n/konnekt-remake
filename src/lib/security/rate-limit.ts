@@ -87,6 +87,10 @@ export const POLICIES = {
   messageReaction: { limit: 120, windowSeconds: 60 },
   messageUpload: { limit: 20, windowSeconds: 60 * 60 },
   messageReport: { limit: 20, windowSeconds: 24 * 60 * 60 },
+  // Realtime: token minting is cheap but must not become a key-spraying proxy;
+  // sync polling is per device and deliberately generous while catching up.
+  realtimeToken: { limit: 30, windowSeconds: 60 * 60 },
+  inboxSync: { limit: 240, windowSeconds: 60 },
 } as const satisfies Record<string, Policy>;
 
 export type PolicyName = keyof typeof POLICIES;

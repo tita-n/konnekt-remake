@@ -101,3 +101,5 @@
 | Message reports store only the reported ids | `tests/integration/messaging.test.ts` | `stores only the reported message ids in a message report` |
 | Deleted messages erase content and keep a tombstone | `tests/integration/messaging.test.ts` | `erases a deleted-for-everyone body and image while leaving a tombstone` |
 | Removed members lose access to future messages | `tests/integration/messaging.test.ts` | `removes a member's access to future messages` |
+| Realtime pointers contain no content and tokens are subscribe-only | `tests/unit/realtime.test.ts` | `rebuilds the payload from five fields and drops everything else`; `requests a subscribe-only token for the user's own channel`; `publishes only the safe pointer and reports HTTP failure` |
+| Inbox sync fingerprint is stable until new mail arrives | `tests/integration/messaging.test.ts` | `returns a stable inbox fingerprint that changes on new mail` |
