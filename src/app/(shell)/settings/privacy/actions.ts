@@ -11,6 +11,7 @@ import type { FormState } from "@/lib/action-state";
 const schema = z.object({
   departmentVisibility: visibilitySchema,
   levelVisibility: visibilitySchema,
+  discoverable: z.enum(["true", "false"]).default("true"),
 });
 
 export async function updatePrivacyAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -18,6 +19,7 @@ export async function updatePrivacyAction(_prev: FormState, formData: FormData):
   const parsed = schema.safeParse({
     departmentVisibility: formData.get("departmentVisibility"),
     levelVisibility: formData.get("levelVisibility"),
+    discoverable: formData.get("discoverable") ?? "true",
   });
   if (!parsed.success) return { error: "Choose an option for each setting." };
 
@@ -27,6 +29,7 @@ export async function updatePrivacyAction(_prev: FormState, formData: FormData):
     data: {
       departmentVisibility: parsed.data.departmentVisibility,
       levelVisibility: parsed.data.levelVisibility,
+      discoverable: parsed.data.discoverable === "true",
     },
   });
   await writeAudit({
@@ -38,6 +41,7 @@ export async function updatePrivacyAction(_prev: FormState, formData: FormData):
     metadata: {
       department: parsed.data.departmentVisibility,
       level: parsed.data.levelVisibility,
+      discoverable: parsed.data.discoverable === "true",
     },
   }).catch(() => undefined);
   revalidatePath("/settings/privacy");

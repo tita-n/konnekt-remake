@@ -333,6 +333,7 @@ export function audienceLabel(
 
 export const FEED_FILTERS = [
   "all",
+  "following",
   "level",
   "department",
   "college",
@@ -353,10 +354,11 @@ export function feedFiltersFor(input: {
   labels: { college?: string; faculty?: string; department?: string };
   hasCollege: boolean;
   hasFaculty: boolean;
-}): Array<{ value: "all" | "level" | "department" | "college" | "faculty" | "public" | "communities"; label: string }> {
+}): Array<{ value: "all" | "following" | "level" | "department" | "college" | "faculty" | "public" | "communities"; label: string }> {
   const department = input.labels.department ?? "Department";
-  const options: Array<{ value: "all" | "level" | "department" | "college" | "faculty" | "public" | "communities"; label: string }> = [
+  const options: Array<{ value: "all" | "following" | "level" | "department" | "college" | "faculty" | "public" | "communities"; label: string }> = [
     { value: "all", label: "All" },
+    { value: "following", label: "Following" },
     { value: "level", label: "My Level" },
     { value: "department", label: `My ${department}` },
   ];

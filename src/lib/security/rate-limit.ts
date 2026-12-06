@@ -73,6 +73,9 @@ export const POLICIES = {
   announcementCritical: { limit: 2, windowSeconds: 24 * 60 * 60 },
   announcementAck: { limit: 120, windowSeconds: 60 * 60 },
   announcementCron: { limit: 30, windowSeconds: 10 * 60 },
+  follow: { limit: 100, windowSeconds: 24 * 60 * 60 },
+  followYoung: { limit: 20, windowSeconds: 24 * 60 * 60 },
+  peopleDiscovery: { limit: 120, windowSeconds: 60 },
 } as const satisfies Record<string, Policy>;
 
 export type PolicyName = keyof typeof POLICIES;

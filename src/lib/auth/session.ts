@@ -29,6 +29,12 @@ export interface SessionUser {
   departmentVisibility: "EVERYONE" | "UNIVERSITY" | "NOBODY";
   levelVisibility: "EVERYONE" | "UNIVERSITY" | "NOBODY";
   showEventAttendance: boolean;
+  discoverable: boolean;
+  whoCanMessage: "EVERYONE" | "FOLLOWING" | "NOBODY";
+  readReceipts: boolean;
+  activeStatus: boolean;
+  followerCount: number;
+  followingCount: number;
   createdAt: Date;
   onboardingCompletedAt: Date | null;
   deletedRequestedAt: Date | null;
@@ -187,6 +193,12 @@ export async function loadSessionByToken(token: string): Promise<{ session: Sess
         'departmentVisibility', u."departmentVisibility",
         'levelVisibility', u."levelVisibility",
         'showEventAttendance', u."showEventAttendance",
+        'discoverable', u."discoverable",
+        'whoCanMessage', u."whoCanMessage",
+        'readReceipts', u."readReceipts",
+        'activeStatus', u."activeStatus",
+        'followerCount', u."followerCount",
+        'followingCount', u."followingCount",
         'createdAt', u."createdAt",
         'onboardingCompletedAt', u."onboardingCompletedAt",
         'deletedRequestedAt', u."deletedRequestedAt",
@@ -195,6 +207,7 @@ export async function loadSessionByToken(token: string): Promise<{ session: Sess
         'scopeVersion', concat_ws(':', u."updatedAt",
           (SELECT count(*)::text || COALESCE(max(cm."updatedAt")::text, '') FROM "CommunityMember" cm WHERE cm."userId" = u.id),
           (SELECT count(*)::text || COALESCE(max(b."createdAt")::text, '') FROM "Block" b WHERE b."userId" = u.id),
+          (SELECT count(*)::text || COALESCE(max(f."createdAt")::text, '') FROM "Follow" f WHERE f."followerId" = u.id),
           (SELECT count(*)::text || COALESCE(max(m."createdAt")::text, '') FROM "Mute" m WHERE m."userId" = u.id),
           (SELECT count(*)::text || COALESCE(max(ra."createdAt")::text, '') FROM "RoleAssignment" ra WHERE ra."userId" = u.id)
         ),

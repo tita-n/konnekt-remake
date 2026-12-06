@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Bookmark, CalendarDays, FileText, Home, Mail, Plus, Settings, TrendingUp, Users } from "lucide-react";
+import { Bookmark, CalendarDays, FileText, Home, Mail, Plus, Settings, TrendingUp, UserRoundPlus, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CreateSheet } from "./create-sheet";
 
@@ -110,6 +110,7 @@ export function DesktopLeftRail({ unreadInbox = 0, canAnnounce = false }: { unre
 
   const items = [
     ...tabs,
+    { href: "/people", label: "People", icon: UserRoundPlus, fillOnActive: false },
     { href: "/bookmarks", label: "Bookmarks", icon: Bookmark, fillOnActive: false },
     { href: "/drafts", label: "Drafts", icon: FileText, fillOnActive: false },
     { href: "/settings", label: "Settings", icon: Settings, fillOnActive: false },

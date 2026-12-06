@@ -33,6 +33,8 @@ const TENANT_MODELS = [
   "Draft",
   "Mute",
   "Block",
+  "Follow",
+  "FollowDismissal",
   "Report",
   "ModerationAction",
   "Strike",
@@ -228,7 +230,10 @@ export type TenantClient = Omit<
   PrismaClient,
   PlatformOnlyModelKeys | "$transaction" | "$connect" | "$disconnect" | "$extends" | "$on"
 > & {
-  $transaction: <R>(fn: (tx: TenantClient) => Promise<R>) => Promise<R>;
+  $transaction: <R>(
+    fn: (tx: TenantClient) => Promise<R>,
+    options?: { maxWait?: number; timeout?: number },
+  ) => Promise<R>;
 };
 
 /**
@@ -262,8 +267,9 @@ export function tenantDb(universityId: string): TenantClient {
 export async function withTenantTransaction<R>(
   universityId: string,
   fn: (tx: TenantClient) => Promise<R>,
+  options?: { maxWait?: number; timeout?: number },
 ): Promise<R> {
-  return tenantDb(universityId).$transaction(fn);
+  return tenantDb(universityId).$transaction(fn, options);
 }
 
 export { TENANT_MODELS };

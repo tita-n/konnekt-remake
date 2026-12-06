@@ -5,6 +5,7 @@ import { tenantDb } from "@/lib/db/tenant";
 import { canViewField, getStudentProfile } from "@/lib/services/profile";
 import { getAuthorPosts, getAuthorReplies } from "@/lib/services/posts";
 import { loadSocialViewer } from "@/lib/services/social";
+import { getFollowState } from "@/lib/services/follow";
 import { parseLabels } from "@/lib/services/universities";
 import { ProfileView } from "@/components/student/profile-view";
 
@@ -38,9 +39,13 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
 
   const context = { isSelf: profile.id === viewer.id, sameUniversity: true };
   const socialViewer = await loadSocialViewer(viewer);
-  const [posts, replies] = socialViewer
-    ? await Promise.all([getAuthorPosts(socialViewer, profile.id), getAuthorReplies(socialViewer, profile.id)])
-    : [[], []];
+  const [posts, replies, followState] = socialViewer
+    ? await Promise.all([
+        getAuthorPosts(socialViewer, profile.id),
+        getAuthorReplies(socialViewer, profile.id),
+        context.isSelf ? Promise.resolve(null) : getFollowState(socialViewer, profile.id),
+      ])
+    : [[], [], null];
 
   return (
     <ProfileView
@@ -52,6 +57,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
       canViewLevel={canViewField(profile.levelVisibility, context)}
       posts={posts}
       replies={replies}
+      followState={followState}
     />
   );
 }

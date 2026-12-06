@@ -232,9 +232,28 @@ export async function toggleBlock(viewer: SocialViewer, username: string): Promi
     await db.block.delete({ where: { id: existing.id } });
     return { blocked: false };
   }
-  await db.block.create({
-    data: { universityId: viewer.universityId, userId: viewer.userId, blockedUserId: target.id },
-  });
+  // A block is symmetric: it removes follows in both directions, not just the
+  // blocker's, and keeps the denormalized counters exact.
+  await withTenantTransaction(viewer.universityId, async (tx) => {
+    await tx.block.createMany({
+      data: [{ universityId: viewer.universityId, userId: viewer.userId, blockedUserId: target.id }],
+      skipDuplicates: true,
+    });
+    const follows = await tx.follow.findMany({
+      where: {
+        OR: [
+          { followerId: viewer.userId, followedId: target.id },
+          { followerId: target.id, followedId: viewer.userId },
+        ],
+      },
+      select: { id: true, followerId: true, followedId: true },
+    });
+    for (const follow of follows) {
+      await tx.follow.delete({ where: { id: follow.id } });
+      await tx.user.update({ where: { id: follow.followedId }, data: { followerCount: { decrement: 1 } } });
+      await tx.user.update({ where: { id: follow.followerId }, data: { followingCount: { decrement: 1 } } });
+    }
+  }, { maxWait: 10_000, timeout: 15_000 });
   return { blocked: true };
 }
 

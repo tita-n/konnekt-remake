@@ -88,6 +88,7 @@ import {
   type SocialViewer,
 } from "./social";
 import { authorizeAudience } from "./audience";
+import { followedIds } from "./follow";
 
 const FEED_PAGE_SIZE = 10;
 const COMMENT_PAGE_SIZE = 50;
@@ -356,7 +357,20 @@ function visiblePostsWhere(
  *   My Level     any visible scope whose level set includes the viewer's level
  * Items never appear under a chip that misdescribes them.
  */
-function feedScopeWhere(viewer: SocialViewer, filter: FeedFilter): Prisma.PostWhereInput {
+function feedScopeWhere(
+  viewer: SocialViewer,
+  filter: FeedFilter,
+  followedAuthorIds: readonly string[] = [],
+): Prisma.PostWhereInput {
+  if (filter === "following") {
+    // The Following chip narrows the visible set; it never widens it. The
+    // audience predicate is still applied, so following someone cannot reveal
+    // a post they published to a narrower audience.
+    return {
+      ...visibleAudienceFilter(viewer.studentPath),
+      authorId: { in: [...followedAuthorIds] },
+    };
+  }
   if (filter === "public") {
     return { communityId: null, audienceKind: "PUBLIC", audienceLevels: { equals: [] } };
   }
@@ -389,14 +403,26 @@ function feedWhere(
   relationships: RelationshipSets,
   joinedCommunityIds: readonly string[],
   extra: Prisma.PostWhereInput = {},
-  options: { includePlainReposts?: boolean } = {},
+  options: { includePlainReposts?: boolean; followedAuthorIds?: readonly string[] } = {},
 ): Prisma.PostWhereInput {
   const hidden = hiddenAuthorIds(relationships);
   const communityBranch =
     joinedCommunityIds.length > 0
       ? { audienceKind: "COMMUNITY" as const, communityId: { in: [...joinedCommunityIds] } }
       : null;
-  const academicBranch = feedScopeWhere(viewer, filter);
+  const followed = options.followedAuthorIds ?? [];
+  const academicBranch = feedScopeWhere(viewer, filter, followed);
+  const followingBranch =
+    filter === "following"
+      ? {
+          OR: [
+            academicBranch,
+            ...(communityBranch
+              ? [{ ...communityBranch, authorId: { in: [...followed] } }]
+              : []),
+          ],
+        }
+      : null;
   return {
     ...extra,
     status: "ACTIVE",
@@ -404,9 +430,11 @@ function feedWhere(
     AND: [
       filter === "communities"
         ? (communityBranch ?? { audienceKind: "COMMUNITY" as const, communityId: { in: [] } })
-        : filterIncludesCommunityPosts(filter)
-          ? { OR: communityBranch ? [academicBranch, communityBranch] : [academicBranch] }
-          : academicBranch,
+        : filter === "following"
+          ? (followingBranch ?? academicBranch)
+          : filterIncludesCommunityPosts(filter)
+            ? { OR: communityBranch ? [academicBranch, communityBranch] : [academicBranch] }
+            : academicBranch,
       ...(extra.AND ? (Array.isArray(extra.AND) ? extra.AND : [extra.AND]) : []),
     ],
     ...(hidden.length > 0 ? { authorId: { notIn: hidden } } : {}),
@@ -524,27 +552,35 @@ export async function getFeed(
   limit = FEED_PAGE_SIZE,
 ): Promise<FeedPage> {
   const db = tenantDb(viewer.universityId);
-  const [relationships, joinedCommunityIds] = await Promise.all([
+  const [relationships, joinedCommunityIds, followedAuthorIds] = await Promise.all([
     loadRelationships(db, viewer.userId),
     joinedActiveCommunityIds(db, viewer.userId),
+    filter === "following" ? followedIds(db, viewer.userId) : Promise.resolve([]),
   ]);
   const decoded = decodeTimeCursor(cursor);
   const pageSize = Math.min(Math.max(limit, 1), 20);
 
-  const where = feedWhere(viewer, filter, relationships, joinedCommunityIds, {
-    ...(decoded
-      ? {
-          AND: [
-            {
-              OR: [
-                { createdAt: { lt: new Date(decoded.createdAt) } },
-                { createdAt: new Date(decoded.createdAt), id: { lt: decoded.id } },
-              ],
-            },
-          ],
-        }
-      : {}),
-  });
+  const where = feedWhere(
+    viewer,
+    filter,
+    relationships,
+    joinedCommunityIds,
+    {
+      ...(decoded
+        ? {
+            AND: [
+              {
+                OR: [
+                  { createdAt: { lt: new Date(decoded.createdAt) } },
+                  { createdAt: new Date(decoded.createdAt), id: { lt: decoded.id } },
+                ],
+              },
+            ],
+          }
+        : {}),
+    },
+    { followedAuthorIds },
+  );
 
   const rows = await db.post.findMany({
     where,
@@ -600,12 +636,20 @@ export async function countNewPosts(
   since: Date,
 ): Promise<number> {
   const db = tenantDb(viewer.universityId);
-  const [relationships, joinedCommunityIds] = await Promise.all([
+  const [relationships, joinedCommunityIds, followedAuthorIds] = await Promise.all([
     loadRelationships(db, viewer.userId),
     joinedActiveCommunityIds(db, viewer.userId),
+    filter === "following" ? followedIds(db, viewer.userId) : Promise.resolve([]),
   ]);
   return db.post.count({
-    where: feedWhere(viewer, filter, relationships, joinedCommunityIds, { createdAt: { gt: since } }),
+    where: feedWhere(
+      viewer,
+      filter,
+      relationships,
+      joinedCommunityIds,
+      { createdAt: { gt: since } },
+      { followedAuthorIds },
+    ),
   });
 }
 

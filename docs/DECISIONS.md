@@ -241,3 +241,27 @@ which has no such column, does not. Using the wrong builder is a compile error
 instead of a runtime Prisma rejection. Every announcement loader (feed, banners,
 detail, acknowledgement) and the event and post loaders are covered by
 integration tests, so a model mismatch fails before e2e.
+
+## Phase 4 — people (December 2026)
+
+### Follows are one-way, tenant-local and counter-atomic
+
+`Follow` is a unique `(followerId, followedId)` pair inside one university. The
+toggle uses `createMany({ skipDuplicates: true })` / `deleteMany`, so concurrent
+requests cannot double-count: only the statement that actually changed a row
+adjusts `User.followerCount` and `User.followingCount`, in the same transaction.
+A block removes follows in both directions and adjusts both counters.
+
+### Discovery has its own privacy switch
+
+`User.discoverable` (default true) is the setting that removes a student from
+people discovery and people search. Blocked, dismissed, suspended, deleted and
+otherwise inactive accounts are excluded at the query boundary as well; a chip
+can only narrow that base set. Interests and shared-community chips state a
+factual shared count, never a fabricated statistic.
+
+### The Following chip is a filter, not a grant
+
+The Pulse Following chip intersects the viewer's follow list with the existing
+audience predicate and the joined-community branch. Following a student can
+never reveal a post published to a narrower academic audience.

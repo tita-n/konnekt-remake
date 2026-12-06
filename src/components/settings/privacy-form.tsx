@@ -19,15 +19,18 @@ export function PrivacyForm({
   departmentVisibility,
   levelVisibility,
   showEventAttendance,
+  discoverable,
 }: {
   departmentVisibility: Visibility;
   levelVisibility: Visibility;
   showEventAttendance: boolean;
+  discoverable: boolean;
 }) {
   const [state, action, pending] = useActionState(updatePrivacyAction, emptyFormState);
   const [department, setDepartment] = useState<Visibility>(departmentVisibility);
   const [level, setLevel] = useState<Visibility>(levelVisibility);
   const [showGoing, setShowGoing] = useState(showEventAttendance);
+  const [discoverableOn, setDiscoverableOn] = useState(discoverable);
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
   const [attendanceBusy, setAttendanceBusy] = useState(false);
 
@@ -49,6 +52,7 @@ export function PrivacyForm({
     <form action={action} className="space-y-5">
       <input type="hidden" name="departmentVisibility" value={department} />
       <input type="hidden" name="levelVisibility" value={level} />
+      <input type="hidden" name="discoverable" value={discoverableOn ? "true" : "false"} />
 
       <section className="rounded-card border border-border bg-surface p-4">
         <h2 className="text-h3 text-fg">Who can see your department?</h2>
@@ -70,6 +74,23 @@ export function PrivacyForm({
         <div className="mt-3">
           <SegmentedControl label="Level visibility" value={level} onChange={setLevel} options={options} />
         </div>
+      </section>
+
+      <section className="rounded-card border border-border bg-surface p-4">
+        <h2 className="text-h3 text-fg">Let people find me</h2>
+        <p className="mt-1 text-small text-fg-muted">
+          When this is off, you never appear in Discover people or in people search. Your profile and posts are not
+          affected, and anyone can still open your profile from a post.
+        </p>
+        <label className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-button border border-border px-3 text-small font-semibold text-fg">
+          Show me in discovery and search
+          <input
+            type="checkbox"
+            checked={discoverableOn}
+            onChange={(change) => setDiscoverableOn(change.target.checked)}
+            className="size-5 accent-[var(--accent)]"
+          />
+        </label>
       </section>
 
       <section className="rounded-card border border-border bg-surface p-4">

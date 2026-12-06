@@ -107,6 +107,13 @@ enum AudienceKind {
   COMMUNITY
 }
 
+/// Who is allowed to start a direct conversation with this student.
+enum WhoCanMessage {
+  EVERYONE
+  FOLLOWING
+  NOBODY
+}
+
 enum PostStatus {
   ACTIVE
   REMOVED
@@ -421,6 +428,14 @@ model User {
   levelVisibility       Visibility @default(UNIVERSITY)
   /// Show this student's name and avatar on event attendee lists.
   showEventAttendance   Boolean    @default(true)
+  /// Denormalized follow counters, maintained atomically with the Follow row.
+  followerCount         Int        @default(0)
+  followingCount        Int        @default(0)
+  whoCanMessage         WhoCanMessage @default(EVERYONE)
+  /// When false, this student never appears in people discovery or search.
+  discoverable          Boolean    @default(true)
+  readReceipts          Boolean    @default(true)
+  activeStatus          Boolean    @default(false)
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
   lastActiveAt          DateTime?
@@ -450,6 +465,10 @@ model User {
   mutesReceived        Mute[]                     @relation("Muted")
   blocksGiven          Block[]                    @relation("Blocker")
   blocksReceived       Block[]                    @relation("Blocked")
+  following            Follow[]                   @relation("Follower")
+  followers            Follow[]                   @relation("Followed")
+  peopleDismissed      FollowDismissal[]          @relation("Dismisser")
+  peopleDismissedBy    FollowDismissal[]          @relation("DismissedPerson")
   reportsMade          Report[]                   @relation("Reporter")
   moderationActions    ModerationAction[]         @relation("Moderator")
   strikes              Strike[]
@@ -905,6 +924,39 @@ model Mute {
 
   @@unique([userId, mutedUserId], map: "mute_one_per_user")
   @@index([universityId, mutedUserId])
+}
+
+/// One-way follow, confined to a university by the tenant client and by the
+/// service rules. Blocks remove both directions of an existing follow.
+model Follow {
+  id           String   @id @default(cuid())
+  universityId String
+  followerId   String
+  followedId   String
+  createdAt    DateTime @default(now())
+
+  follower User @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followed User @relation("Followed", fields: [followedId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followedId], map: "follow_one_per_pair")
+  @@index([universityId, followerId, createdAt])
+  @@index([universityId, followedId, createdAt])
+}
+
+/// A "Not interested" dismissal in people discovery. Remembered until the
+/// dismissing student clears it; never surfaces the dismissed person again.
+model FollowDismissal {
+  id              String   @id @default(cuid())
+  universityId    String
+  userId          String
+  dismissedUserId String
+  createdAt       DateTime @default(now())
+
+  user        User @relation("Dismisser", fields: [userId], references: [id], onDelete: Cascade)
+  dismissed   User @relation("DismissedPerson", fields: [dismissedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dismissedUserId], map: "follow_dismissal_one_per_pair")
+  @@index([universityId, userId, createdAt])
 }
 
 model Block {

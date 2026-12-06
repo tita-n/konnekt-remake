@@ -238,6 +238,19 @@
           "state": "all"
         },
         {
+          "id": "pulse-following",
+          "path": "/pulse",
+          "role": "student",
+          "state": "following",
+          "actions": [
+            {
+              "type": "click",
+              "role": "button",
+              "name": "Following"
+            }
+          ]
+        },
+        {
           "id": "pulse-level",
           "path": "/pulse",
           "role": "student",
@@ -459,6 +472,30 @@
           "path": "/inbox",
           "role": "student",
           "state": "inbox"
+        },
+        {
+          "id": "people",
+          "path": "/people",
+          "role": "student",
+          "state": "discover"
+        },
+        {
+          "id": "people-search",
+          "path": "/people",
+          "role": "student",
+          "state": "search"
+        },
+        {
+          "id": "profile-followers",
+          "path": "/profile/{otherUsername}/followers",
+          "role": "student",
+          "state": "followers"
+        },
+        {
+          "id": "profile-following",
+          "path": "/profile/{otherUsername}/following",
+          "role": "student",
+          "state": "following"
         }
       ]
     },
