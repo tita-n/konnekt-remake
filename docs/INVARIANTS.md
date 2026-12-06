@@ -89,3 +89,15 @@
 | Officers are assigned/removed with a reason and audited | `tests/integration/audience-permissions.test.ts` | `assigns and removes a scoped officer with an audit reason` |
 | Officers reach only their node and descendants | `tests/integration/audience-permissions.test.ts` | `lets an officer target the college's 100 level and only those students see it` |
 | Advanced targeting has a separate 10-per-day budget | `tests/integration/audience-permissions.test.ts` | `enforces the separate 10-per-day budget for broad officer posts` |
+
+### Phase 4 — messaging
+
+| Invariant | Test file | Named test(s) |
+| --- | --- | --- |
+| Messaging not-available responses are identical | `tests/integration/messaging.test.ts` | `gives every unauthorized caller the identical not-available response` |
+| Message sequence stays unique and ordered under concurrency | `tests/integration/messaging.test.ts` | `keeps sequence numbers unique and ordered under concurrent sends and replays idempotently` |
+| A group always keeps exactly one owner | `tests/integration/messaging.test.ts` | `creates a group with direct members and invites, and keeps exactly one owner` |
+| Blocks hide DMs from both inboxes and recover on unblock | `tests/integration/messaging.test.ts` | `hides a blocked DM from both inboxes and recovers it when the block is removed` |
+| Message reports store only the reported ids | `tests/integration/messaging.test.ts` | `stores only the reported message ids in a message report` |
+| Deleted messages erase content and keep a tombstone | `tests/integration/messaging.test.ts` | `erases a deleted-for-everyone body and image while leaving a tombstone` |
+| Removed members lose access to future messages | `tests/integration/messaging.test.ts` | `removes a member's access to future messages` |

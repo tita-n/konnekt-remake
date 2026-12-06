@@ -332,6 +332,35 @@ enum ModerationTargetType {
   EVENT
   EVENT_COMMENT
   ANNOUNCEMENT
+  MESSAGE
+}
+
+enum ConversationType {
+  DM
+  GROUP
+}
+
+enum ConversationMemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+/// REQUESTED is the recipient side of a first-contact DM. INVITED is a group
+/// invitation. LEFT and REMOVED lose access to every future message.
+enum ConversationMemberState {
+  ACTIVE
+  REQUESTED
+  INVITED
+  DECLINED
+  LEFT
+  REMOVED
+}
+
+enum MessageKind {
+  TEXT
+  IMAGE
+  SYSTEM
 }
 
 enum ModerationActionType {
@@ -469,6 +498,11 @@ model User {
   followers            Follow[]                   @relation("Followed")
   peopleDismissed      FollowDismissal[]          @relation("Dismisser")
   peopleDismissedBy    FollowDismissal[]          @relation("DismissedPerson")
+  conversationsCreated Conversation[]             @relation("ConversationCreator")
+  conversationMembers  ConversationMember[]       @relation("ConversationMemberUser")
+  messagesSent         Message[]                  @relation("MessageSender")
+  messageReactions     MessageReaction[]          @relation("MessageReactor")
+  messageReportsMade   MessageReport[]            @relation("MessageReporter")
   reportsMade          Report[]                   @relation("Reporter")
   moderationActions    ModerationAction[]         @relation("Moderator")
   strikes              Strike[]
@@ -1591,4 +1625,136 @@ model AnnouncementAck {
 
   @@unique([announcementId, userId])
   @@index([universityId, userId, ackedAt])
+}
+
+/* ------------------------------- messaging ------------------------------- */
+
+/// A direct or group conversation. `lastSeq` is the per-conversation message
+/// counter; a send claims the next value with one atomic update and inserts the
+/// message inside the same transaction. No message text, preview or media id is
+/// stored on this row.
+model Conversation {
+  id            String           @id @default(cuid())
+  universityId  String
+  type          ConversationType
+  name          String?
+  photoPublicId String?
+  createdById   String
+  lastSeq       Int              @default(0)
+  lastMessageAt DateTime?
+  /// Always true: the inbox shows a neutral line, never a stored snippet.
+  previewHidden Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  createdBy User                @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  members   ConversationMember[]
+  messages  Message[]
+  reports   MessageReport[]
+  /// Deterministic sorted pair for DMs; null for groups.
+  dmKey     String?
+
+  @@unique([universityId, dmKey], map: "conversation_dm_key")
+  @@index([universityId, lastMessageAt])
+}
+
+model ConversationMember {
+  id             String                  @id @default(cuid())
+  universityId   String
+  conversationId String
+  userId         String
+  role           ConversationMemberRole  @default(MEMBER)
+  state          ConversationMemberState @default(ACTIVE)
+  lastReadSeq    Int                     @default(0)
+  mutedUntil     DateTime?
+  archivedAt     DateTime?
+  pinnedAt       DateTime?
+  invitedById    String?
+  joinedAt       DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation("ConversationMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId], map: "conversation_member_one_per_user")
+  @@index([universityId, userId, state, updatedAt])
+  @@index([universityId, conversationId, state])
+}
+
+model Message {
+  id               String      @id @default(cuid())
+  universityId     String
+  conversationId   String
+  seq              Int
+  senderId         String
+  kind             MessageKind @default(TEXT)
+  body             String?     @db.Text
+  mediaPublicId    String?
+  replyToMessageId String?
+  clientMessageId  String
+  createdAt        DateTime    @default(now())
+  editedAt         DateTime?
+  deletedAt        DateTime?
+  deletedForAll    Boolean     @default(false)
+
+  conversation Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User              @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo      Message?          @relation("MessageReplies", fields: [replyToMessageId], references: [id], onDelete: SetNull)
+  replies      Message[]         @relation("MessageReplies")
+  reactions    MessageReaction[]
+
+  @@unique([conversationId, seq], map: "message_seq_unique")
+  @@unique([conversationId, senderId, clientMessageId], map: "message_client_id_unique")
+  @@index([universityId, conversationId, seq])
+  @@index([universityId, senderId, createdAt])
+}
+
+/// Delete-for-me: hides one message from one member without affecting anybody
+/// else's copy. A tombstone for everyone is `Message.deletedForAll`.
+model MessageHide {
+  id           String   @id @default(cuid())
+  universityId String
+  messageId    String
+  userId       String
+  createdAt    DateTime @default(now())
+
+  @@unique([messageId, userId], map: "message_hide_one_per_user")
+  @@index([universityId, userId, messageId])
+}
+
+model MessageReaction {
+  id           String   @id @default(cuid())
+  universityId String
+  messageId    String
+  userId       String
+  emoji        String
+  createdAt    DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation("MessageReactor", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId], map: "message_reaction_one_per_user")
+  @@index([universityId, messageId])
+}
+
+/// A reported-message case. `messageIds` are the reported messages only; the
+/// moderation view may additionally load up to ten messages before and after.
+model MessageReport {
+  id             String       @id @default(cuid())
+  universityId   String
+  reporterId     String
+  conversationId String
+  messageIds     String[]     @default([])
+  reason         ReportReason
+  details        String?      @db.Text
+  status         ReportStatus @default(PENDING)
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  reporter     User         @relation("MessageReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([universityId, status, createdAt])
+  @@index([universityId, conversationId, status])
 }

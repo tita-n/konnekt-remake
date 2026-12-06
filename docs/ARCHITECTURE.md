@@ -223,3 +223,44 @@ performance page is deliberately outside any university tenant scope.
 ## Audience targeting
 
 `src/lib/domain/audience.ts` owns the audience type, kind derivation, labels, `canSeeAudience` and the per-model audience filters. `src/lib/domain/audience-permissions.ts` decides who may choose which scope and level set per surface. `src/lib/services/audience.ts` wraps that decision for the server, audits denials and estimates reach; `src/lib/services/officers.ts` owns scoped officer lifecycle. The post, event and announcement composers feed `audiencePath` plus `audienceLevels` to the same services, and `/admin/officers` is the only place assignments are made.
+
+## Phase 4 — people and messaging
+
+**Follow graph.** `Follow` is a unique `(followerId, followedId)` pair inside
+one university, with denormalized `User.followerCount` / `followingCount`.
+`createMany({ skipDuplicates: true })` / `deleteMany` arbitrate concurrency, so
+only the statement that changed a row adjusts counters. Blocks remove follows
+both ways. `FollowDismissal` remembers “Not interested”; `User.discoverable`
+controls discovery and search. The Pulse Following chip intersects the viewer's
+follow set with the existing audience predicate.
+
+**Conversations.** `Conversation` (DM or GROUP), `ConversationMember` (role +
+state), `Message`, `MessageHide`, `MessageReaction` and `MessageReport` are
+tenant models. A DM has a sorted `dmKey` unique per university. `lastSeq` on the
+conversation is the sequence arbiter: a send claims the next value with
+`updateMany({ lastSeq: { increment: 1 } })` and reads it in the same
+transaction, so concurrent senders never share a seq. `clientMessageId` is
+unique per sender and conversation, so an outbox replay returns the original.
+
+**Authorization.** Every endpoint funnels through one membership lookup. Only a
+member whose row is `ACTIVE` reads a conversation. Non-members, removed members,
+blocked pairs, another university's users and nonexistent ids all throw the
+same `not_available` 404. Group permissions are a pure role table; a database
+trigger refuses to remove the last active owner. Group additions are direct
+only when a follow exists either way, otherwise the member starts `INVITED`.
+
+**Privacy.** A first-contact DM is `REQUESTED` at the recipient until accepted;
+read state is not recorded before that. `whoCanMessage` is EVERYONE,
+FOLLOWING or NOBODY. Blocks are symmetric and hide an existing DM from both
+inboxes without deleting it, so removing the block restores it.
+
+**Media.** Message images use the existing private-image adapter (authenticated
+Cloudinary or the local private folder) and are served only by
+`/api/messages/[id]/media` after a membership check, as a 120-second signed URL
+or local bytes. Group photos use the same path.
+
+**Not end-to-end encrypted.** Messages are stored server-side so members can read
+them on any device and private images can be authorised. This is stated in the
+privacy policy. Moderators have no general conversation access: a message report
+opens only the reported messages plus up to ten messages of context before and
+after.

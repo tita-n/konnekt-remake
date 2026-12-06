@@ -76,6 +76,17 @@ export const POLICIES = {
   follow: { limit: 100, windowSeconds: 24 * 60 * 60 },
   followYoung: { limit: 20, windowSeconds: 24 * 60 * 60 },
   peopleDiscovery: { limit: 120, windowSeconds: 60 },
+  messageBurst: { limit: 20, windowSeconds: 60 },
+  messageHourly: { limit: 600, windowSeconds: 60 * 60 },
+  messageDaily: { limit: 3_000, windowSeconds: 24 * 60 * 60 },
+  newConversationDaily: { limit: 20, windowSeconds: 24 * 60 * 60 },
+  newConversationYoung: { limit: 5, windowSeconds: 24 * 60 * 60 },
+  groupCreate: { limit: 5, windowSeconds: 24 * 60 * 60 },
+  groupMemberAction: { limit: 120, windowSeconds: 60 * 60 },
+  messageEdit: { limit: 60, windowSeconds: 60 * 60 },
+  messageReaction: { limit: 120, windowSeconds: 60 },
+  messageUpload: { limit: 20, windowSeconds: 60 * 60 },
+  messageReport: { limit: 20, windowSeconds: 24 * 60 * 60 },
 } as const satisfies Record<string, Policy>;
 
 export type PolicyName = keyof typeof POLICIES;

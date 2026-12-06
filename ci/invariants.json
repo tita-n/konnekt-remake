@@ -348,6 +348,55 @@
         "assigns and removes a scoped officer with an audit reason",
         "enforces the separate 10-per-day budget for broad officer posts"
       ]
+    },
+    {
+      "name": "Messaging not-available responses are identical",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "gives every unauthorized caller the identical not-available response"
+      ]
+    },
+    {
+      "name": "Message sequence stays unique and ordered under concurrency",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "keeps sequence numbers unique and ordered under concurrent sends and replays idempotently"
+      ]
+    },
+    {
+      "name": "A group always keeps exactly one owner",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "creates a group with direct members and invites, and keeps exactly one owner"
+      ]
+    },
+    {
+      "name": "Blocks hide DMs from both inboxes and recover on unblock",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "hides a blocked DM from both inboxes and recovers it when the block is removed"
+      ]
+    },
+    {
+      "name": "Message reports store only the reported ids",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "stores only the reported message ids in a message report"
+      ]
+    },
+    {
+      "name": "Deleted messages erase content and keep a tombstone",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "erases a deleted-for-everyone body and image while leaving a tombstone"
+      ]
+    },
+    {
+      "name": "Removed members lose access to future messages",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "removes a member's access to future messages"
+      ]
     }
   ]
 }

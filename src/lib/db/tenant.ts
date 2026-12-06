@@ -60,6 +60,12 @@ const TENANT_MODELS = [
   "Announcement",
   "AnnouncementAttachment",
   "AnnouncementAck",
+  "Conversation",
+  "ConversationMember",
+  "Message",
+  "MessageHide",
+  "MessageReaction",
+  "MessageReport",
 ] as const;
 
 const TENANT_MODEL_SET = new Set<string>(TENANT_MODELS);
