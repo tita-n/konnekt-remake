@@ -315,6 +315,16 @@ self-hosted WebSockets because serverless Vercel instances cannot hold socket
 state, and over SSE because it still spends a function invocation per open
 connection. The cost is the 500 MAU free cap, documented in `CAPACITY.md`.
 
+### Messaging screens are server-rendered with a local outbox
+
+The thread and inbox are server components using the same membership-checked
+service as the API; the browser cache is an offline read and an optimistic
+send, never the authorisation path. The outbox id is the `clientMessageId`, so
+a replay after reconnect cannot double-send. A failed 4xx keeps the item in the
+outbox marked failed rather than silently dropping the student's words; only
+a confirmed send or an explicit discard removes it. Group details derive
+permissions from the role returned by the server, not from the browser's guess.
+
 ### Messages are not end-to-end encrypted
 
 Messages are stored server-side so members can read them on any device and

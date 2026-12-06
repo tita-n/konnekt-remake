@@ -114,6 +114,20 @@
       "kind": "university",
       "slug": "nova-university",
       "field": "id"
+    },
+    "conversationId": {
+      "kind": "conversation",
+      "type": "DM",
+      "email": "student@nova.edu.ng",
+      "peerEmail": "levelmate@nova.edu.ng",
+      "field": "id"
+    },
+    "groupConversationId": {
+      "kind": "conversation",
+      "type": "GROUP",
+      "email": "student@nova.edu.ng",
+      "name": "CSC 204 study group",
+      "field": "id"
     }
   },
   "groups": [
@@ -472,6 +486,39 @@
           "path": "/inbox",
           "role": "student",
           "state": "inbox"
+        },
+        {
+          "id": "inbox-requests",
+          "path": "/inbox",
+          "role": "student",
+          "state": "requests",
+          "actions": [
+            { "type": "click", "role": "radio", "name": "Requests" }
+          ]
+        },
+        {
+          "id": "inbox-thread",
+          "path": "/inbox/{conversationId}",
+          "role": "student",
+          "state": "conversation"
+        },
+        {
+          "id": "inbox-info",
+          "path": "/inbox/{conversationId}/info",
+          "role": "student",
+          "state": "conversation details"
+        },
+        {
+          "id": "inbox-group",
+          "path": "/inbox/{groupConversationId}",
+          "role": "student",
+          "state": "group conversation"
+        },
+        {
+          "id": "inbox-group-info",
+          "path": "/inbox/{groupConversationId}/info",
+          "role": "student",
+          "state": "group details"
         },
         {
           "id": "people",

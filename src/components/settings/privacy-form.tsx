@@ -20,17 +20,20 @@ export function PrivacyForm({
   levelVisibility,
   showEventAttendance,
   discoverable,
+  whoCanMessage,
 }: {
   departmentVisibility: Visibility;
   levelVisibility: Visibility;
   showEventAttendance: boolean;
   discoverable: boolean;
+  whoCanMessage: "EVERYONE" | "FOLLOWING" | "NOBODY";
 }) {
   const [state, action, pending] = useActionState(updatePrivacyAction, emptyFormState);
   const [department, setDepartment] = useState<Visibility>(departmentVisibility);
   const [level, setLevel] = useState<Visibility>(levelVisibility);
   const [showGoing, setShowGoing] = useState(showEventAttendance);
   const [discoverableOn, setDiscoverableOn] = useState(discoverable);
+  const [messagePrivacy, setMessagePrivacy] = useState(whoCanMessage);
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
   const [attendanceBusy, setAttendanceBusy] = useState(false);
 
@@ -53,6 +56,7 @@ export function PrivacyForm({
       <input type="hidden" name="departmentVisibility" value={department} />
       <input type="hidden" name="levelVisibility" value={level} />
       <input type="hidden" name="discoverable" value={discoverableOn ? "true" : "false"} />
+      <input type="hidden" name="whoCanMessage" value={messagePrivacy} />
 
       <section className="rounded-card border border-border bg-surface p-4">
         <h2 className="text-h3 text-fg">Who can see your department?</h2>
@@ -91,6 +95,26 @@ export function PrivacyForm({
             className="size-5 accent-[var(--accent)]"
           />
         </label>
+      </section>
+
+      <section className="rounded-card border border-border bg-surface p-4">
+        <h2 className="text-h3 text-fg">Who can message you?</h2>
+        <p className="mt-1 text-small text-fg-muted">
+          First messages from people outside this rule become requests you can accept, decline or block. Students you
+          follow, and who follow you, can always reply in an existing conversation.
+        </p>
+        <div className="mt-3">
+          <SegmentedControl
+            label="Who can message you"
+            value={messagePrivacy}
+            onChange={setMessagePrivacy}
+            options={[
+              { value: "EVERYONE", label: "Everyone" },
+              { value: "FOLLOWING", label: "People I follow" },
+              { value: "NOBODY", label: "Nobody new" },
+            ]}
+          />
+        </div>
       </section>
 
       <section className="rounded-card border border-border bg-surface p-4">

@@ -17,6 +17,9 @@ const withSerwist = withSerwistInit({
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   devIndicators: false,
+  // Ably ships an ES5 browser bundle that Next's SWC pass mis-parses when it is
+  // treated as an external node module; transpiling keeps it in the client graph.
+  transpilePackages: ["ably"],
   outputFileTracingRoot: __dirname,
   poweredByHeader: false,
   experimental: {

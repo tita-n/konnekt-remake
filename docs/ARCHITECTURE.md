@@ -270,6 +270,26 @@ a 15-minute token whose only capability is `subscribe` on that user's channel.
 polls; it is the delivery contract, so `REALTIME_MODE=polling` is a complete
 deployment. See `docs/REALTIME.md`.
 
+**Client cache and outbox.** Inbox snapshots and the last loaded page of each
+conversation live in the existing account-scoped IndexedDB client cache, keyed
+by user, university, resource and scope version. A send is written to the
+per-account message outbox first, rendered optimistically, then replayed with
+its outbox id as `clientMessageId`; the server's unique constraint makes a
+replay idempotent. 4xx marks the queued row failed and keeps the text on the
+phone; network/5xx leaves it pending for the next foreground or online event.
+Logout deletes the database, so one student's cached chats cannot reach the
+next. The page itself is server-rendered from the same membership-checked
+service, never from cached data on a cold authenticated visit.
+
+**Screens.** `/inbox` has Chats and Requests tabs, an inline accept/decline/
+block flow and a new-message/group picker. `/inbox/[id]` is the thread:
+paginated newest-first API, load-earlier, 5s foreground refresh, five-field
+realtime pointer, reactions, reply, edit within the hour, delete-for-me and
+delete-for-everyone, image upload, in-conversation search and a report sheet
+that sends only the reported message ids. `/inbox/[id]/info` holds mute, pin,
+archive, group rename/photo, member add/remove/admin/transfer/leave and the DM
+block action. Settings → Privacy exposes `whoCanMessage`.
+
 **Not end-to-end encrypted.** Messages are stored server-side so members can read
 them on any device and private images can be authorised. This is stated in the
 privacy policy. Moderators have no general conversation access: a message report

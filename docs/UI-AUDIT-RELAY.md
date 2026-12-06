@@ -62,13 +62,14 @@ routes:
 Seeded IDs are never hard-coded. The `resolvers` block queries the seeded
 database at runtime: users by email, a public post by an author, the first
 hashtag, a community by name or membership, events and announcements by title,
-the pending report and verification request, and the Nova university record.
+the pending report and verification request, the seeded direct and group conversations, and the Nova university record.
 Run `npm run db:seed` before using the list.
 
 The route list covers welcome, find-university, student-email, ID-card and
 vouch signup, login, forgot/reset, public previews, every Pulse chip and
 composer type, post detail, drafts, bookmarks filters, hashtags, profiles,
-all settings pages, communities and every community tab, community creation
+all settings pages, inbox chats/requests, direct and group threads and details,
+communities and every community tab, community creation
 and owner settings, request/invite-only states, events and every event state
 plus ticket/scanner/dashboard/edit/create/My Events tabs, the official channel,
 all university-admin consoles, all platform consoles, and the offline,
