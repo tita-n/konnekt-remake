@@ -1,12 +1,12 @@
 ---
 title: Privacy Policy
-version: 2026-12-01
-updated: 1 December 2026
+version: 2026-12-05
+updated: 5 December 2026
 ---
 
 # Privacy Policy
 
-**Version 2026-12-01.** Konnekt handles personal data under the **Nigeria Data Protection Act 2023 (NDPA)**. This policy explains what we collect, why, who can see it and how to exercise your rights.
+**Version 2026-12-05.** Konnekt handles personal data under the **Nigeria Data Protection Act 2023 (NDPA)**. This policy explains what we collect, why, who can see it and how to exercise your rights.
 
 ## 1. What we collect
 
@@ -14,7 +14,8 @@ updated: 1 December 2026
 - **Student verification:** university, matric number, department, level, postgraduate status, and — only while a request is pending — a photo of your student ID or course registration slip.
 - **Security data:** hashed IP addresses, browser user-agent, session timestamps, and records of sign-in and security actions.
 - **Consent records:** the policy version you accepted and when.
-- **Preferences:** visibility settings for your department and level. Theme and Data saver choices stay on your device.
+- **Preferences:** visibility settings for your department and level, who can message you and read-receipt choices. Theme and Data saver choices stay on your device.
+- **Messages:** the content of direct and group messages you send, the images you attach, delivery and read state, reactions and reports. Message content is visible to the people in that conversation and, only when a report is filed, to university moderators as described in section 6.
 
 We do not collect your phone number, precise location, contacts, or advertising identifiers. We do not use third-party advertising trackers.
 
@@ -62,6 +63,8 @@ We respond to requests within the timelines required by law. If you believe we h
 ## 6. Security
 
 Passwords use Argon2id. Sessions are stored as hashes in `httpOnly`, `Secure`, `SameSite=Lax` cookies with CSRF protection. All access is authorised server-side and tenant-scoped. Sensitive actions are rate-limited and recorded in an append-only audit log. We never log passwords, ID images or full IP addresses.
+
+**Direct and group messages are not end-to-end encrypted.** They are stored on our servers so the people in the conversation can read them on any device, and private images are delivered through short-lived signed links after a membership check. Moderators do not have general access to conversations. If someone reports messages, the case shows only the reported messages plus up to ten messages of context before and after to university moderators and admins. Deleting your account erases the message bodies and images you authored and leaves a “Message deleted” tombstone for other members.
 
 ## 7. Children
 

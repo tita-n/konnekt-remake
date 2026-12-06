@@ -265,3 +265,42 @@ factual shared count, never a fabricated statistic.
 The Pulse Following chip intersects the viewer's follow list with the existing
 audience predicate and the joined-community branch. Following a student can
 never reveal a post published to a narrower academic audience.
+
+## Phase 4 — messaging (December 2026)
+
+### One membership lookup is the only door
+
+Every conversation endpoint resolves an ACTIVE `ConversationMember` first.
+Non-members, removed/left members, blocked DM pairs, other universities and
+nonexistent ids all throw the same `not_available` 404 before any message or
+media work. Block checks run inside that lookup, and the inbox filters the same
+pair out of both sides without deleting the conversation.
+
+### `lastSeq` is claimed with updateMany plus a read
+
+The tenant client verifies single-row `update`/`delete` ownership on the
+unscoped client, which cannot see a row created inside the same interactive
+transaction. The sequence claim therefore uses
+`updateMany({ lastSeq: { increment: 1 } })` followed by a same-transaction read.
+The row lock serialises concurrent senders, so seq values are unique and
+ordered, and a conversation created in that transaction is still visible.
+
+### Deletion has two distinct meanings
+
+Delete-for-me writes a `MessageHide` row for that member only. Delete-for-
+everyone sets `deletedForAll`, clears `body` and `mediaPublicId`, and renders one
+`Message deleted` tombstone to every member. The sender may do this within one
+hour; a group owner/admin may also do it under the group permission table.
+
+### Message reports are narrow by construction
+
+`MessageReport` stores the reporter, conversation, reason and the reported
+message ids only. The moderation view is responsible for adding the allowed ten
+messages of context before and after; no other conversation content is copied
+into the case or into audit metadata.
+
+### Messages are not end-to-end encrypted
+
+Messages are stored server-side so members can read them on any device and
+private images can be authorised per access. This is stated in the privacy
+policy and here, not implied away by the private-media delivery.
