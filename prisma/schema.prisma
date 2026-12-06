@@ -1291,10 +1291,12 @@ model PerformanceAggregate {
   hour            DateTime
   connectionClass String
   region          String   @default("unknown")
+  /// Which realtime transport this client used: ably, polling or none.
+  realtimeMode    String   @default("none")
   buckets         Json     @default("{}")
   updatedAt       DateTime @updatedAt
 
-  @@unique([routeTemplate, metric, hour, connectionClass, region])
+  @@unique([routeTemplate, metric, hour, connectionClass, region, realtimeMode])
   @@index([hour])
   @@index([routeTemplate, metric, hour])
 }

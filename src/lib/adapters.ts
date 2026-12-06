@@ -10,7 +10,7 @@
 export type AdapterMode = "real" | "local";
 
 export interface AdapterStatus {
-  service: "email" | "image-storage" | "rate-limit" | "bot-protection" | "error-tracking";
+  service: "email" | "image-storage" | "rate-limit" | "bot-protection" | "error-tracking" | "realtime";
   provider: string;
   mode: AdapterMode;
   requiredInProduction: boolean;
@@ -113,6 +113,14 @@ export function productionEnvironmentProblems(
       add(name, "must be an http(s) DSN");
     }
   }
+  const realtimeMode = value("REALTIME_MODE");
+  if (!realtimeMode) {
+    add("REALTIME_MODE", "is required in production (choose ably or polling)");
+  } else if (realtimeMode !== "ably" && realtimeMode !== "polling") {
+    add("REALTIME_MODE", "must be ably or polling");
+  } else if (realtimeMode === "ably" && !present("ABLY_API_KEY")) {
+    add("ABLY_API_KEY", "is required when REALTIME_MODE=ably");
+  }
   return problems;
 }
 
@@ -157,6 +165,13 @@ export function adapterStatus(env: Env = process.env): AdapterStatus[] {
       mode: has("SENTRY_DSN") ? "real" : "local",
       requiredInProduction: false,
       configured: has("SENTRY_DSN"),
+    },
+    {
+      service: "realtime",
+      provider: env.REALTIME_MODE === "ably" ? "ably" : "polling",
+      mode: env.REALTIME_MODE === "ably" && has("ABLY_API_KEY") ? "real" : "local",
+      requiredInProduction: false,
+      configured: env.REALTIME_MODE === "polling" || has("ABLY_API_KEY"),
     },
   ];
 }

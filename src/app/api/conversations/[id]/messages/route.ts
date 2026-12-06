@@ -1,6 +1,7 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { apiError, noStore, readJson, socialApi } from "@/lib/api/social";
-import { sendMessage } from "@/lib/services/messaging";
+import { publishMessagePointer } from "@/lib/realtime/gateway";
+import { pointerRecipients, sendMessage } from "@/lib/services/messaging";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const context = await socialApi(request, { mutation: true });
@@ -17,6 +18,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       kind: body.kind === "IMAGE" ? "IMAGE" : "TEXT",
       mediaPublicId: typeof body.mediaPublicId === "string" ? body.mediaPublicId : null,
       replyToMessageId: typeof body.replyToMessageId === "string" ? body.replyToMessageId : null,
+    });
+    // Pointer-only push after the response: recipients refetch through the
+    // authenticated API, and a transport failure cannot fail the send.
+    after(async () => {
+      try {
+        const { seq, recipientIds } = await pointerRecipients(context.viewer, id);
+        if (recipientIds.length === 0) return;
+        await publishMessagePointer(recipientIds, {
+          type: "message",
+          conversationId: id,
+          seq,
+          sentAt: new Date().toISOString(),
+          hint: "m",
+        });
+      } catch {
+        // The polling sync is the delivery safety net.
+      }
     });
     return noStore({ message }, { status: 201 });
   } catch (error) {

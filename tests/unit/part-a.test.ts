@@ -48,6 +48,8 @@ describe("service adapters", () => {
       TURNSTILE_SECRET_KEY: "x",
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: "y",
       SENTRY_DSN: "https://example.invalid/1",
+      REALTIME_MODE: "ably",
+      ABLY_API_KEY: "app.key:secret",
     });
     expect(status.every((adapter) => adapter.mode === "real")).toBe(true);
     expect(() => assertProductionServices({
@@ -64,6 +66,8 @@ describe("service adapters", () => {
       UPSTASH_REDIS_REST_TOKEN: "t",
       TURNSTILE_SECRET_KEY: "x",
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: "y",
+      REALTIME_MODE: "ably",
+      ABLY_API_KEY: "app.key:secret",
     })).not.toThrow();
   });
 

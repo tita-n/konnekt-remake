@@ -17,6 +17,8 @@ const BASE: Record<string, string> = {
   UPSTASH_REDIS_REST_TOKEN: "token",
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+  REALTIME_MODE: "ably",
+  ABLY_API_KEY: "app.key:secret",
 };
 
 function loadEnv(overrides: Record<string, string | undefined>): { status: number; output: string } {
@@ -101,6 +103,15 @@ describe("production environment validation", () => {
     const result = checkDeployEnv({});
     expect(result.status, result.output).toBe(0);
     expect(result.output).toContain("Environment check passed for staging");
+  });
+
+  it("requires an explicit realtime mode and its key in production", () => {
+    expect(loadEnv({ REALTIME_MODE: undefined }).status).not.toBe(0);
+    expect(loadEnv({ REALTIME_MODE: "polling" }).status).toBe(0);
+    const missingKey = loadEnv({ ABLY_API_KEY: undefined });
+    expect(missingKey.status).not.toBe(0);
+    expect(missingKey.output).toContain("ABLY_API_KEY");
+    expect(missingKey.output).not.toContain("secret");
   });
 
   it("accepts a staging rate-limit multiplier only inside 1 to 10", () => {
