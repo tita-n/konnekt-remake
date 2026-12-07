@@ -65,16 +65,39 @@ const MAX_DEFECT_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_SHOTS ?? "120"
 const MAX_SHOTS_PER_GROUP_THEME = Number.parseInt(process.env.UI_AUDIT_SHOTS_PER_GROUP ?? "10", 10);
 const MAX_OVERVIEW_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_OVERVIEWS ?? "40", 10);
 const OVERVIEW_WIDTHS = [390, 1280];
-/** Evidence shots: one opt-in screenshot per flagged route at the reading width, in
- *  both themes. See the capture site for why they exist. */
-// Budget note: 36 group overviews plus 24 evidence frames is the ceiling the
-// audit comment advertises ("max 60 per run" — a label in
-// `scripts/lib/ui-audit.mjs`, not something the runner enforces, which is why
-// this cap exists at all). Eleven flagged routes in both themes fits under it
-// with one route to spare; a bigger number here would quietly grow the results
-// branch instead of truncating it.
-const MAX_EVIDENCE_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_EVIDENCE ?? "24", 10);
+/** Evidence shots: one opt-in screenshot per flagged route, in both themes. See
+ *  the capture site for why they exist. */
+// Budget note: this is an output ceiling, never a measurement one — detection is
+// unchanged and hitting it is recorded in `reportingCaps`, so a truncated run
+// says so instead of looking clean. 24 was sized for the auth screens: 36 group
+// overviews plus 24 evidence frames is what the audit comment's "max 60 per run"
+// label advertises. The messaging, people and event surfaces need the same
+// treatment — a sheet, a dialog or a desktop two-pane layout is invisible to a
+// rule that only scores geometry — and they are measured at two widths, not one:
+// 390 for the phone lane the tests run at, 1280 for the two-pane layouts that
+// only exist above `lg`. 48 frames is the current list exactly: 24 flagged
+// routes in both themes (12 auth and state screens, 9 sheets and dialogs, the
+// profile and privacy screens, and 3 desktop lanes), so the published set is
+// 48 + 36 = 84 JPEGs. The "max 60" string lives in
+// `scripts/lib/ui-audit-comment.mjs`, a protected path for a UI branch, so that
+// label stays stale and the mismatch is called out in the PR instead of being
+// hidden by trimming the frames a reviewer needs.
+const MAX_EVIDENCE_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_EVIDENCE ?? "48", 10);
 const EVIDENCE_WIDTHS = [390];
+const EVIDENCE_WIDTH_DESKTOP = 1280;
+
+/**
+ * `evidence` is opt-in per route and says *which* frame is worth publishing:
+ * `true` (or `"390"`) is the reading width the tests and the phone layout live
+ * at, a number is that width — `1280` for a layout that only exists at `lg` and
+ * above, where a defect-free 390 frame would prove nothing about it. Anything
+ * else publishes nothing.
+ */
+function evidenceWidthFor(evidence) {
+  if (evidence === true) return EVIDENCE_WIDTHS[0];
+  const width = Number(evidence);
+  return Number.isFinite(width) && width > 0 ? width : null;
+}
 /** Per-page reporting caps, per rule. Caps bound output size, never detection:
  *  the cap reached is recorded so a run can tell "12 findings" from "12+ findings". */
 const CAPS = {
@@ -244,6 +267,55 @@ async function resolveTokens(prisma, resolvers) {
     } else if (spec.kind === "university") {
       const university = await prisma.university.findUnique({ where: { slug: spec.slug }, select: { id: true } });
       value = university?.id ?? null;
+    } else if (spec.kind === "message-report") {
+      const report = await prisma.messageReport.findFirst({
+        where: { status: spec.status },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      value = report?.id ?? null;
+    } else if (spec.kind === "conversation") {
+      /**
+       * Inbox conversations, because `/inbox/[id]` cannot be audited without a
+       * real id and a made-up one audits a 404 while looking clean. The viewer
+       * is named by email, so the resolver follows the seed instead of the
+       * other way round: a DM is the conversation whose members are exactly
+       * these two accounts, a group is matched by name so the seed can
+       * re-shuffle its fixture rows without editing this config.
+       */
+      const viewer = await prisma.user.findUnique({ where: { email: spec.email }, select: { id: true } });
+      if (!viewer) {
+        value = null;
+      } else if (spec.type === "GROUP") {
+        const group = await prisma.conversation.findFirst({
+          where: {
+            type: "GROUP",
+            ...(spec.name ? { name: spec.name } : {}),
+            members: { some: { userId: viewer.id } },
+          },
+          orderBy: { lastMessageAt: "desc" },
+          select: { id: true },
+        });
+        value = group?.[spec.field] ?? null;
+      } else {
+        const peer = await prisma.user.findUnique({ where: { email: spec.peerEmail }, select: { id: true } });
+        const dm = peer
+          ? await prisma.conversation.findFirst({
+              where: {
+                type: "DM",
+                members: { some: { userId: viewer.id }, every: { userId: { in: [viewer.id, peer.id] } } },
+              },
+              orderBy: { lastMessageAt: "desc" },
+              select: { id: true },
+            })
+          : null;
+        value = dm?.[spec.field] ?? null;
+      }
+    } else {
+      // A kind the engine has never heard of must not look like an unseeded
+      // database: the first reads "typo in design/audit-routes.json", the
+      // second sends whoever debugs to the seed.
+      throw new Error(`Unknown resolver kind "${spec.kind}" for "${name}" — design/responsive-audit/run.mjs cannot measure this route yet.`);
     }
     if (value === null || value === undefined) {
       throw new Error(`Could not resolve seeded id "${name}" (${spec.kind}); run npm run db:seed against the audit database.`);
@@ -253,7 +325,38 @@ async function resolveTokens(prisma, resolvers) {
   return out;
 }
 
+/**
+ * Drive one step of a route's `actions`.
+ *
+ * `click` reaches anything that opens without typing — tabs, chips, the message
+ * menu, a sheet. `fill` reaches the states that only exist once a student has
+ * typed: people search results, the in-conversation search, the group-name field
+ * that decides whether "Create group" is enabled. Before `fill` those screens
+ * were configured but never measured, which is the same class of mistake as an
+ * anonymous role on a session-gated page: the run reports the geometry of a
+ * screen nobody reaches that way, and 0 defects means nothing about the one
+ * that matters. A fill that cannot find its field is reported as an action error,
+ * never skipped.
+ */
 async function runAction(page, action) {
+  if (action.type === "fill") {
+    try {
+      let locator;
+      if (action.selector) locator = page.locator(action.selector).first();
+      else if (action.role) locator = page.getByRole(action.role, action.name ? { name: action.name, exact: action.exact !== false } : undefined).first();
+      else if (action.placeholder) locator = page.getByPlaceholder(action.placeholder, { exact: action.exact !== false }).first();
+      if (!locator) return false;
+      await locator.waitFor({ state: "visible", timeout: 2500 });
+      await locator.fill(String(action.value ?? ""));
+      // Typing schedules a debounced fetch in every one of these screens; the
+      // measurement has to happen after the results replace the skeleton, or the
+      // audit measures the loading state and calls it the search state.
+      await page.waitForTimeout(action.settle ?? 700);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   if (action.type !== "click") return false;
   try {
     let locator;
@@ -1162,7 +1265,8 @@ async function run() {
               }
             }
             // An **opt-in per-route evidence shot**, published for any route in
-            // `design/audit-routes.json` that carries `"evidence": true`. Without it, a
+            // `design/audit-routes.json` that carries `"evidence": true` (the reading
+            // width) or a width number (that width — see `evidenceWidthFor`). Without it, a
             // zero-defect run publishes one arbitrary overview per group per width and
             // theme and whichever lane reaches the group first names it — so a reviewer
             // who came to check a specific screen is handed a picture of someone else's
@@ -1170,9 +1274,10 @@ async function run() {
             // all. This decides what gets published, never what gets measured: no rule,
             // threshold or cap moves, and the shot is taken after the route's actions,
             // from the same state the audit scored.
+            const evidenceWidth = evidenceWidthFor(route.evidence);
             if (
-              route.evidence === true &&
-              EVIDENCE_WIDTHS.includes(width) &&
+              evidenceWidth !== null &&
+              width === evidenceWidth &&
               evidenceShotCount < MAX_EVIDENCE_SHOTS
             ) {
               const name = `shots/evidence-${route.id}-${width}-${task.theme}.jpg`;
