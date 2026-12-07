@@ -24,7 +24,7 @@ export async function GET(): Promise<NextResponse> {
   }
 
   const db = tenantDb(user.universityId);
-  const [account, requests, sessions, audit, nodes, drafts] = await Promise.all([
+  const [account, requests, sessions, audit, nodes, drafts, conversations, messages, messageReports] = await Promise.all([
     db.user.findFirst({
       where: { id: user.id },
       select: {
@@ -79,6 +79,38 @@ export async function GET(): Promise<NextResponse> {
       select: { type: true, contextKey: true, payload: true, audience: true, updatedAt: true },
       orderBy: { updatedAt: "desc" },
     }),
+    db.conversationMember.findMany({
+      where: { userId: user.id },
+      select: {
+        role: true,
+        state: true,
+        joinedAt: true,
+        lastReadSeq: true,
+        conversation: { select: { type: true, name: true, createdAt: true } },
+      },
+      orderBy: { joinedAt: "asc" },
+      take: 200,
+    }),
+    db.message.findMany({
+      where: { senderId: user.id },
+      select: {
+        conversationId: true,
+        seq: true,
+        kind: true,
+        body: true,
+        createdAt: true,
+        editedAt: true,
+        deletedForAll: true,
+      },
+      orderBy: { createdAt: "asc" },
+      take: 5_000,
+    }),
+    db.messageReport.findMany({
+      where: { reporterId: user.id },
+      select: { conversationId: true, reason: true, details: true, status: true, createdAt: true },
+      orderBy: { createdAt: "asc" },
+      take: 500,
+    }),
   ]);
 
   const lineage = user.departmentNodeId ? lineageFor(nodes, user.departmentNodeId) : null;
@@ -103,6 +135,9 @@ export async function GET(): Promise<NextResponse> {
       : null,
     verificationHistory: requests,
     drafts,
+    conversations,
+    messagesAuthored: messages,
+    messageReports,
     sessions,
     auditTrail: audit,
   };

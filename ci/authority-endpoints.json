@@ -95,6 +95,19 @@
       ]
     },
     {
+      "id": "admin.message_report_moderate",
+      "kind": "server-action",
+      "file": "src/app/admin/message-reports/actions.ts",
+      "symbol": "moderateMessageReportAction",
+      "role": "UNIVERSITY_ADMIN, MODERATOR",
+      "scope": "Own university only; reported messages plus ten either side",
+      "action": "Keep or remove reported messages and resolve the report",
+      "enforcement": [
+        "requireUniversityRole",
+        "writeAudit"
+      ]
+    },
+    {
       "id": "platform.role_grant",
       "kind": "server-action",
       "file": "src/app/platform/actions.ts",

@@ -816,6 +816,12 @@
           "state": "report detail"
         },
         {
+          "id": "admin-message-reports",
+          "path": "/admin/message-reports",
+          "role": "admin",
+          "state": "message report queue"
+        },
+        {
           "id": "admin-students",
           "path": "/admin/students",
           "role": "admin",

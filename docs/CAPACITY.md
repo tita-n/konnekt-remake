@@ -67,6 +67,23 @@ times the Hobby allowance, before any other request. Even a 5-minute cadence is
 
 Bold = over the free allowance.
 
+## Message moderation and export
+
+At 5,000 students and 20 messages/student/month there are ~100K messages/month.
+Even an aggressive 0.5% report rate is ~500 reports/month, so the queue read is
+not a capacity driver. The cost that matters is context: each report detail
+reads at most 21 rows by `(conversationId, seq)` and never scans the
+conversation. Removing a report touches only its reported ids plus one
+`ModerationAction` per message; both are primary-key writes.
+
+Exports are capped at 5,000 authored messages, 200 memberships and 500 filed
+reports per file, with three exports per user per day. A full export is served
+as one JSON response; at the cap it is a few megabytes, not a database problem.
+Deletion erases authored message content immediately. The 30-day deletion state
+is not automatically purged in Phase 4; until a purge worker exists,
+deleted-pending profile rows accumulate and must be handled before a large
+alumni cohort requests deletion.
+
 ## What breaks first
 
 1. **The Vercel Hobby commercial-use rule — immediately at launch.** A real

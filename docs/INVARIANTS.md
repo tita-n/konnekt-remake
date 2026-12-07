@@ -103,3 +103,5 @@
 | Removed members lose access to future messages | `tests/integration/messaging.test.ts` | `removes a member's access to future messages` |
 | Realtime pointers contain no content and tokens are subscribe-only | `tests/unit/realtime.test.ts` | `rebuilds the payload from five fields and drops everything else`; `requests a subscribe-only token for the user's own channel`; `publishes only the safe pointer and reports HTTP failure` |
 | Inbox sync fingerprint is stable until new mail arrives | `tests/integration/messaging.test.ts` | `returns a stable inbox fingerprint that changes on new mail` |
+| Message reports show only reported messages plus bounded context | `tests/integration/messaging.test.ts` | `queues a message report, shows only its context, and removes on decision` |
+| Account deletion erases authored messages | `tests/integration/messaging.test.ts` | `erases authored messages when the account is deleted` |

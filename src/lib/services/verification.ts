@@ -308,6 +308,12 @@ export async function requestAccountDeletion(userId: string, universityId: strin
     where: { id: userId },
     data: { status: "DELETED_PENDING", deletedRequestedAt: new Date(), purgeAfter: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
   });
+  // The privacy policy promises that deleting an account erases authored
+  // message bodies and images immediately, leaving a tombstone for members.
+  await db.message.updateMany({
+    where: { senderId: userId, deletedForAll: false },
+    data: { deletedForAll: true, deletedAt: new Date(), body: null, mediaPublicId: null },
+  });
   await revokeAllSessions(userId);
   await writeAudit({
     actorId: userId,

@@ -413,6 +413,20 @@
       "tests": [
         "returns a stable inbox fingerprint that changes on new mail"
       ]
+    },
+    {
+      "name": "Message reports show only reported messages plus bounded context",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "queues a message report, shows only its context, and removes on decision"
+      ]
+    },
+    {
+      "name": "Account deletion erases authored messages",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "erases authored messages when the account is deleted"
+      ]
     }
   ]
 }

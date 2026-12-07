@@ -16,9 +16,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const isAdmin = roles.includes("UNIVERSITY_ADMIN");
   const canModerate = isAdmin || roles.includes("MODERATOR");
   const db = tenantDb(user.universityId);
-  const [pendingCount, reportCount] = await Promise.all([
+  const [pendingCount, reportCount, messageReportCount] = await Promise.all([
     db.verificationRequest.count({ where: { status: "PENDING" } }),
     canModerate ? db.report.count({ where: { status: "PENDING" } }) : Promise.resolve(0),
+    canModerate ? db.messageReport.count({ where: { status: "PENDING" } }) : Promise.resolve(0),
   ]);
 
   return (
@@ -33,6 +34,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         isAdmin={isAdmin}
         canModerate={canModerate}
         reportCount={reportCount}
+        messageReportCount={messageReportCount}
       >
         {children}
       </AdminShell>

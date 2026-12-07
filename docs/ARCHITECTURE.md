@@ -294,4 +294,11 @@ block action. Settings → Privacy exposes `whoCanMessage`.
 them on any device and private images can be authorised. This is stated in the
 privacy policy. Moderators have no general conversation access: a message report
 opens only the reported messages plus up to ten messages of context before and
-after.
+after. The university console's **Message reports** queue is separate from post
+reports and can only keep or remove the reported messages.
+
+**Export.** `/api/account/export` adds the caller's authored messages,
+conversation memberships and filed message reports. It never includes another
+member's messages. Account deletion keeps the 30-day `DELETED_PENDING` record,
+but erases the caller's authored message bodies and media immediately, leaving
+the tombstone other members already see. No purge worker is part of Phase 4.
