@@ -4,6 +4,7 @@ import { accentCssVars } from "@/lib/domain/color";
 import { getTrendingTags } from "@/lib/services/posts";
 import { loadSocialViewer } from "@/lib/services/social";
 import { getOfficialPostingContext } from "@/lib/services/official";
+import { unreadInboxTotal } from "@/lib/services/messaging";
 import { canAnnounce } from "@/lib/auth/capabilities";
 import { TopBar } from "@/components/app/top-bar";
 import { BottomTabBar, DesktopLeftRail, DesktopTrendingRail } from "@/components/app/bottom-tab-bar";
@@ -23,6 +24,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   const viewer = await loadSocialViewer(user).catch(() => null);
   const trending = viewer ? await getTrendingTags(viewer, "all").catch(() => []) : [];
   const official = viewer ? await getOfficialPostingContext(viewer).catch(() => null) : null;
+  const unreadInbox = viewer ? await unreadInboxTotal(viewer).catch(() => 0) : 0;
   // Only the people who can actually open /official/compose see the option:
   // university/platform admins and staff assigned to an official account. A
   // bare OFFICIAL or community MODERATOR role is not enough.
@@ -32,7 +34,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
     <div style={accentCssVars(user.university.accentColor) as React.CSSProperties} className="min-h-dvh bg-bg">
       <TopBar user={user} university={user.university} />
       <div className="mx-auto w-full max-w-[1160px] px-0 sm:px-4 lg:grid lg:grid-cols-[220px_minmax(0,640px)_280px] lg:justify-center lg:gap-5 lg:pt-2">
-        <DesktopLeftRail canAnnounce={announce} />
+        <DesktopLeftRail canAnnounce={announce} unreadInbox={unreadInbox} />
         <main id="main" className="mx-auto w-full max-w-feed pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-12">
           {children}
         </main>
@@ -40,7 +42,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
       </div>
       <InstallPrompt />
       <RumReporter />
-      <BottomTabBar canAnnounce={announce} />
+      <BottomTabBar canAnnounce={announce} unreadInbox={unreadInbox} />
     </div>
   );
 }

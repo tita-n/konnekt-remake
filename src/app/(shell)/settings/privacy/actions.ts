@@ -12,6 +12,7 @@ const schema = z.object({
   departmentVisibility: visibilitySchema,
   levelVisibility: visibilitySchema,
   discoverable: z.enum(["true", "false"]).default("true"),
+  whoCanMessage: z.enum(["EVERYONE", "FOLLOWING", "NOBODY"]),
 });
 
 export async function updatePrivacyAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -20,6 +21,7 @@ export async function updatePrivacyAction(_prev: FormState, formData: FormData):
     departmentVisibility: formData.get("departmentVisibility"),
     levelVisibility: formData.get("levelVisibility"),
     discoverable: formData.get("discoverable") ?? "true",
+    whoCanMessage: formData.get("whoCanMessage"),
   });
   if (!parsed.success) return { error: "Choose an option for each setting." };
 
@@ -30,6 +32,7 @@ export async function updatePrivacyAction(_prev: FormState, formData: FormData):
       departmentVisibility: parsed.data.departmentVisibility,
       levelVisibility: parsed.data.levelVisibility,
       discoverable: parsed.data.discoverable === "true",
+      whoCanMessage: parsed.data.whoCanMessage,
     },
   });
   await writeAudit({
@@ -42,6 +45,7 @@ export async function updatePrivacyAction(_prev: FormState, formData: FormData):
       department: parsed.data.departmentVisibility,
       level: parsed.data.levelVisibility,
       discoverable: parsed.data.discoverable === "true",
+      whoCanMessage: parsed.data.whoCanMessage,
     },
   }).catch(() => undefined);
   revalidatePath("/settings/privacy");

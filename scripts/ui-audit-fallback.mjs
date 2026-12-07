@@ -96,6 +96,26 @@ async function resolveRouteTokens(routesFile) {
           select: { id: true, slug: true },
         });
         value = community?.[spec.field] ?? null;
+      } else if (spec.kind === "conversation") {
+        const user = await prisma.user.findUnique({ where: { email: spec.email }, select: { id: true } });
+        const peer = spec.peerEmail
+          ? await prisma.user.findUnique({ where: { email: spec.peerEmail }, select: { id: true } })
+          : null;
+        const conversation = user
+          ? await prisma.conversation.findFirst({
+              where: {
+                type: spec.type,
+                ...(spec.name ? { name: spec.name } : {}),
+                AND: [
+                  { members: { some: { userId: user.id } } },
+                  ...(peer ? [{ members: { some: { userId: peer.id } } }] : []),
+                ],
+              },
+              orderBy: { createdAt: "asc" },
+              select: { id: true },
+            })
+          : null;
+        value = conversation?.[spec.field] ?? null;
       } else if (spec.kind === "event") {
         const event = await prisma.event.findFirst({ where: { title: spec.title }, orderBy: { createdAt: "asc" }, select: { id: true } });
         value = event?.id ?? null;

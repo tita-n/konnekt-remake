@@ -10,12 +10,13 @@ import { csrfToken } from "@/lib/posts/client";
  * leaking one student's feed to the next.
  */
 const DB_NAME = "konnekt-offline";
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const FEED_STORE = "feeds";
 const OUTBOX_STORE = "outbox";
 const CHECKIN_STORE = "checkins";
 const DRAFT_STORE = "drafts";
 const CLIENT_CACHE_STORE = "client-cache";
+const MESSAGE_OUTBOX_STORE = "message-outbox";
 
 export interface CachedFeed {
   userId: string;
@@ -57,6 +58,21 @@ export interface OutboxItem {
  * server, so replaying the same row can never check a student in twice. Rows
  * are deleted only after the server confirms the scan or a duplicate.
  */
+/**
+ * A queued message. `id` is also the clientMessageId, so replaying a queued
+ * send is idempotent on the server and can never double-post.
+ */
+export interface MessageOutboxItem {
+  id: string;
+  userId: string;
+  conversationId: string;
+  createdAt: string;
+  attempts: number;
+  status: "pending" | "failed";
+  error?: string;
+  payload: { body: string | null; kind: "TEXT" | "IMAGE"; mediaPublicId: string | null; replyToMessageId: string | null };
+}
+
 export interface QueuedCheckIn {
   id: string;
   eventId: string;
@@ -81,6 +97,9 @@ function openDb(): Promise<IDBDatabase | null> {
       if (!db.objectStoreNames.contains(DRAFT_STORE)) db.createObjectStore(DRAFT_STORE, { keyPath: "key" });
       if (!db.objectStoreNames.contains(CLIENT_CACHE_STORE)) {
         db.createObjectStore(CLIENT_CACHE_STORE, { keyPath: "key" });
+      }
+      if (!db.objectStoreNames.contains(MESSAGE_OUTBOX_STORE)) {
+        db.createObjectStore(MESSAGE_OUTBOX_STORE, { keyPath: "id" });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -276,6 +295,25 @@ export async function updateOutbox(item: OutboxItem): Promise<void> {
   await withStore<IDBValidKey>(OUTBOX_STORE, "readwrite", (store) => store.put(item));
 }
 
+export async function enqueueMessageOutbox(item: MessageOutboxItem): Promise<void> {
+  await withStore<IDBValidKey>(MESSAGE_OUTBOX_STORE, "readwrite", (store) => store.put(item));
+}
+
+export async function listMessageOutbox(userId: string, conversationId?: string): Promise<MessageOutboxItem[]> {
+  const rows = await withStore<MessageOutboxItem[]>(MESSAGE_OUTBOX_STORE, "readonly", (store) => store.getAll());
+  return (rows ?? [])
+    .filter((item) => item.userId === userId && (!conversationId || item.conversationId === conversationId))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function updateMessageOutbox(item: MessageOutboxItem): Promise<void> {
+  await withStore<IDBValidKey>(MESSAGE_OUTBOX_STORE, "readwrite", (store) => store.put(item));
+}
+
+export async function removeMessageOutbox(id: string): Promise<void> {
+  await withStore<undefined>(MESSAGE_OUTBOX_STORE, "readwrite", (store) => store.delete(id));
+}
+
 export async function enqueueCheckIn(item: QueuedCheckIn): Promise<void> {
   await withStore<IDBValidKey>(CHECKIN_STORE, "readwrite", (store) => store.put(item));
 }
@@ -301,6 +339,45 @@ export async function removeQueuedCheckIn(id: string): Promise<void> {
  * The service worker is told to drop caches too, in case it holds a precache
  * entry not visible to this document.
  */
+/**
+ * Sends queued messages in order. 4xx marks the item failed (the content is
+ * still shown so the person can copy or discard it); network/5xx stops the
+ * loop and leaves it pending for the next foreground sync.
+ */
+export async function flushMessageOutbox(userId: string): Promise<{ sent: number; failed: number }> {
+  const items = await listMessageOutbox(userId);
+  let sent = 0;
+  let failed = 0;
+  for (const item of items) {
+    if (!navigator.onLine) break;
+    try {
+      const response = await fetch(`/api/conversations/${encodeURIComponent(item.conversationId)}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-konnekt-csrf": csrfToken() },
+        body: JSON.stringify({ ...item.payload, clientMessageId: item.id }),
+      });
+      if (response.ok) {
+        await removeMessageOutbox(item.id);
+        sent += 1;
+        continue;
+      }
+      if (response.status >= 500) break;
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      await updateMessageOutbox({
+        ...item,
+        status: "failed",
+        attempts: item.attempts + 1,
+        error: data.error ?? "Couldn't send this message.",
+      });
+      failed += 1;
+    } catch {
+      await updateMessageOutbox({ ...item, attempts: item.attempts + 1 });
+      break;
+    }
+  }
+  return { sent, failed };
+}
+
 export async function clearKonnektClientData(): Promise<void> {
   try {
     navigator.serviceWorker?.controller?.postMessage({ type: "KONNEKT_CLEAR_CACHES" });

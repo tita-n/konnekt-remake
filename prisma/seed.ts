@@ -14,6 +14,7 @@ import { assertSeedAllowed } from "./seed-guard";
 import { seedSocialContent } from "./seed-social";
 import { seedCommunities } from "./seed-communities";
 import { seedEvents } from "./seed-events";
+import { seedMessaging } from "./seed-messaging";
 
 try {
   assertSeedAllowed();
@@ -155,7 +156,7 @@ async function main() {
       vouchingEnabled: true,
       matricPattern: "^[A-Z]{2,4}/\\d{4}/\\d{3,4}$",
       labels: { college: "College", faculty: "Faculty", department: "Department" },
-      featureFlags: { campusVoice: false, communities: true, events: false, messaging: false },
+      featureFlags: { campusVoice: false, communities: true, events: false, messaging: true },
     },
     create: {
       name: "Nova University",
@@ -168,7 +169,7 @@ async function main() {
       vouchingEnabled: true,
       matricPattern: "^[A-Z]{2,4}/\\d{4}/\\d{3,4}$",
       labels: { college: "College", faculty: "Faculty", department: "Department" },
-      featureFlags: { campusVoice: false, communities: true, events: false, messaging: false },
+      featureFlags: { campusVoice: false, communities: true, events: false, messaging: true },
     },
   });
 
@@ -524,6 +525,14 @@ async function main() {
     adminId: uniAdmin.id,
     reviewerId: reviewer.id,
     demoAuthors,
+  });
+
+  await seedMessaging(db, {
+    universityId: university.id,
+    verifiedId: verified.id,
+    levelmateId: levelmate.id,
+    otherLevelId: otherLevel.id,
+    otherDeptId: otherDept.id,
   });
 
   const auditExists = await db.auditLog.findFirst({ where: { action: "seed.completed" } });

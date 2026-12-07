@@ -428,6 +428,17 @@ export interface ConversationPage {
   hasMore: boolean;
 }
 
+/** Sum of unread sequences across active conversations, for the nav badge. */
+export async function unreadInboxTotal(viewer: SocialViewer): Promise<number> {
+  const db = tenantDb(viewer.universityId);
+  const rows = await db.conversationMember.findMany({
+    where: { userId: viewer.userId, state: "ACTIVE" },
+    select: { lastReadSeq: true, conversation: { select: { lastSeq: true } } },
+    take: 100,
+  });
+  return rows.reduce((total, row) => total + Math.max(0, row.conversation.lastSeq - row.lastReadSeq), 0);
+}
+
 /** Latest page of messages, newest last. Cursor is a seq, never an offset. */
 export async function getConversationMessages(
   viewer: SocialViewer,

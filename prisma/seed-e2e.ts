@@ -12,6 +12,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { assertSeedAllowed, DEMO_PASSWORD } from "./seed-guard";
 import { assertSafeE2EDatabase } from "../scripts/e2e-guard";
+import { seedMessaging } from "./seed-messaging";
 
 try {
   assertSeedAllowed();
@@ -83,7 +84,7 @@ async function main() {
       vouchingEnabled: true,
       matricPattern: "^[A-Z]{2,4}/\\d{4}/\\d{3,4}$",
       labels: { college: "College", faculty: "Faculty", department: "Department" },
-      featureFlags: { campusVoice: false, communities: true, events: true, messaging: false },
+      featureFlags: { campusVoice: false, communities: true, events: true, messaging: true },
     },
     create: {
       name: "Nova University",
@@ -96,7 +97,7 @@ async function main() {
       vouchingEnabled: true,
       matricPattern: "^[A-Z]{2,4}/\\d{4}/\\d{3,4}$",
       labels: { college: "College", faculty: "Faculty", department: "Department" },
-      featureFlags: { campusVoice: false, communities: true, events: true, messaging: false },
+      featureFlags: { campusVoice: false, communities: true, events: true, messaging: true },
     },
   });
 
@@ -788,7 +789,7 @@ async function main() {
       vouchingEnabled: false,
       matricPattern: "^[A-Z]{2,4}/\\d{4}/\\d{3,4}$",
       labels: { college: "College", faculty: "Faculty", department: "Department" },
-      featureFlags: { campusVoice: false, communities: true, events: true, messaging: false },
+      featureFlags: { campusVoice: false, communities: true, events: true, messaging: true },
     },
     create: {
       name: "Lakeside University",
@@ -801,7 +802,7 @@ async function main() {
       vouchingEnabled: false,
       matricPattern: "^[A-Z]{2,4}/\\d{4}/\\d{3,4}$",
       labels: { college: "College", faculty: "Faculty", department: "Department" },
-      featureFlags: { campusVoice: false, communities: true, events: true, messaging: false },
+      featureFlags: { campusVoice: false, communities: true, events: true, messaging: true },
     },
   });
   const lakesideCollege = await db.academicNode.upsert({
@@ -849,6 +850,14 @@ async function main() {
       verifiedAt: new Date(),
       onboardingCompletedAt: new Date(),
     },
+  });
+
+  await seedMessaging(db, {
+    universityId: university.id,
+    verifiedId: student.id,
+    levelmateId: levelmate.id,
+    otherLevelId: otherLevel.id,
+    otherDeptId: otherDept.id,
   });
 
   void admin;
