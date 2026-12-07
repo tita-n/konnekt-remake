@@ -105,3 +105,5 @@
 | Inbox sync fingerprint is stable until new mail arrives | `tests/integration/messaging.test.ts` | `returns a stable inbox fingerprint that changes on new mail` |
 | Message reports show only reported messages plus bounded context | `tests/integration/messaging.test.ts` | `queues a message report, shows only its context, and removes on decision` |
 | Account deletion erases authored messages | `tests/integration/messaging.test.ts` | `erases authored messages when the account is deleted` |
+| Group read cursors are never exposed to peers | `tests/integration/messaging.test.ts` | `never exposes another member's read cursor in a group` |
+| A client resumes from its stored seq without a gap | `tests/integration/messaging.test.ts` | `fills a client gap with messages after the stored seq` |

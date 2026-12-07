@@ -19,13 +19,17 @@ those five fields, so extra properties cannot leak.
 On receipt the client fetches the authenticated conversation page and inbox
 sync. Authorisation is re-checked by that request; a pointer to a conversation
 the user has since left yields the same `not_available` 404 as any other
-non-member.
+non-member. Clients key messages by `(conversationId, seq)`, keep their last
+seq, and resume with `?afterSeq=`. A pointer more than one seq ahead of the
+stored cursor is a gap; the afterSeq loop fills every missing seq. Optimistic
+rows are matched by `clientMessageId`.
 
 ## Channels and tokens
 
 - Channel: `inbox:<userId>`. One channel per user, not per conversation.
-- `GET /api/realtime/token` returns a 15-minute Ably token with
-  `capability = {"inbox:<userId>": ["subscribe"]}` and `clientId = userId`.
+- `GET /api/realtime/token` returns a 15-minute Ably token (never more than
+  one hour) with `capability = {"inbox:<userId>": ["subscribe"]}` and
+  `clientId = userId`.
   It cannot publish, cannot read message history, and cannot see another user's
   channel.
 - The Ably root key stays server-side. It is used only by the publish path and
@@ -51,10 +55,19 @@ a transport failure can never fail a message that is already committed, and
 `unread`. Send it back as `?cursor=` or `If-None-Match`; unchanged inboxes get
 `304` with no body. A quiet poll is two indexed queries.
 
-Client cadence (implemented in PR 4): immediate sync on foreground, every 4s
-while a conversation is open and the socket is down, every 30s on the inbox,
-and no polling while the tab is hidden. This is the safety net, not the primary
-transport.
+Client cadence: the socket is connected only while `/inbox` or a thread is open.
+It is closed after 60 seconds hidden or without interaction and reconnects on
+the next visible interaction. Polling remains the safety net: immediate sync on
+foreground, every 5s in an open thread, every 30s on the inbox, and nothing
+while the tab is hidden. See `docs/CAPACITY.md` for the invocation math.
+
+## Pulse feed poll (not a gateway subscription)
+
+Feed viewers never connect to Ably. The **New posts** pill keeps its
+authenticated `GET /api/feed/new` ETag/304 check: 45-second base cadence only
+while the feed is visible and focused, stopped in Data saver and offline, with
+exponential backoff to five minutes after failures. Authorization is still
+rechecked server-side before any post is shared.
 
 ## Failure modes
 

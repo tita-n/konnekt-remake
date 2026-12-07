@@ -19,10 +19,10 @@ an unknown, foreign or hidden id is indistinguishable from a missing one.
 | `/api/people/dismiss` | POST | S | Own dismissal only | integration discovery |
 | `/api/conversations` | GET | S | Own `ACTIVE` memberships; blocked DM pairs filtered from both inboxes | integration inbox/block |
 | `/api/conversations` | POST | S | `whoCanMessage`, block and follow gates; 20 new/day (5 under 24h); group 5/day, ≤50 members | integration first-contact/group |
-| `/api/conversations/[id]` | GET | S | `ACTIVE` member only; newest-first seq cursor; hidden = missing | integration not-available matrix |
+| `/api/conversations/[id]` | GET | S | `ACTIVE` member only; newest-first cursor or `afterSeq` gap fill; hidden = missing; group peers' read cursors zero | integration not-available matrix, gap fill, group receipts |
 | `/api/conversations/[id]` | PATCH | S | Own member flags; group rename/photo requires role permission | service; UI e2e |
-| `/api/conversations/[id]/messages` | POST | S | `ACTIVE` member; 20/min, 600/h, 3,000/day; idempotent `clientMessageId`; duplicate-spam and strike budget | integration concurrency/idempotency |
-| `/api/conversations/[id]/read` | POST | S | Own read cursor only; monotonic; never before acceptance | service; UI poll |
+| `/api/conversations/[id]/messages` | POST | S | `ACTIVE` member; 20/min, 600/h, 3,000/day; idempotent `clientMessageId`; duplicate-spam and strike budget; 2s per-sender pace in groups over 10 active members | integration concurrency/idempotency/cooldown |
+| `/api/conversations/[id]/read` | POST | S | Own read cursor only; monotonic; never before acceptance; never exposed to group peers | service; UI poll; integration group receipts |
 | `/api/conversations/[id]/requests` | POST | S | Recipient/member only; accept/decline/block audited; block symmetric | integration first-contact |
 | `/api/conversations/[id]/members` | GET/POST/DELETE | S | Group role table; direct add only with a follow, else invite; owner transfer | integration group owner |
 | `/api/conversations/[id]/leave` | POST | S | Member only; last owner must transfer first | integration owner guard |
@@ -35,7 +35,7 @@ an unknown, foreign or hidden id is indistinguishable from a missing one.
 | `/api/messages/upload` | POST | S | 20/hour; type/size sniffed; private store only | service |
 | `/api/message-reports` | POST | S | Member; reported ids must belong to the conversation; 20/day; own messages refused | integration report context |
 | `/api/inbox/sync` | GET | S | Own inboxes; ETag/304; 240/minute in-memory | integration fingerprint |
-| `/api/realtime/token` | GET | S | 15-minute subscribe-only token on own `inbox:<id>`; 30/hour | unit capability/pointer |
+| `/api/realtime/token` | GET | S | 15-minute subscribe-only token (max 1 hour) on own `inbox:<id>`; 30/hour | unit capability/TTL |
 | `/admin/message-reports` | GET/POST | M | Same university; reported messages + 10 either side only; reason ≥8 chars; audit | integration moderation |
 
 ## Adversarial pass
@@ -50,8 +50,12 @@ an unknown, foreign or hidden id is indistinguishable from a missing one.
 | Forge a group role in the browser | Roles are read from `ConversationMember`; UI hides controls but the server re-checks the permission table. |
 | Replay an outbox send | `clientMessageId` unique per sender/conversation; replay returns the original message. |
 | Spam reactions/messages | Sliding windows plus duplicate-message and strike-halved budgets. |
-| Get a publish-capable Ably token | Token request asks for `subscribe` on one channel; root key never leaves the server. |
+| Get a publish-capable Ably token | Token request asks for `subscribe` on one channel; root key never leaves the server; TTL cannot exceed one hour. |
 | Use realtime to bypass polling | Events are five fields; `safePointer` rebuilds the object and a unit test asserts no content key survives. |
+| Infer who read a group message | Group headers serialize every other member's `lastReadSeq` as zero; only the viewer's own cursor is returned. |
+| Flood a large group | The server rechecks active member count and rejects a second message from one sender within two seconds. |
+| Lose a message when a pointer is missed | The client resumes from its stored `(conversationId, seq)` cursor with `?afterSeq=`, so a gap is filled from the authenticated API. |
+| Keep a free-plan connection open in the background | The client closes the gateway after 60 seconds hidden or idle and reconnects on interaction; polling covers the gap. |
 | Inject content into audit logs | Message reports record ids/reason/count only; moderation actions record the moderator reason, never message text. |
 | Cross-tenant moderation | `assertModerator` is role + same-university scoped; the tenant client is bound to the moderator's university. |
 
@@ -69,7 +73,10 @@ an unknown, foreign or hidden id is indistinguishable from a missing one.
 | Groups with owner/admin/member | role table + DB trigger | integration owner guard |
 | Private message/group images | private store + membership-checked delivery | service |
 | Rate limits and abuse budgets | messaging policies + strike multiplier | unit policy |
-| Realtime pointer only, polling fallback | gateway, token, sync ETag, breaker | unit realtime + integration sync |
+| Realtime pointer only, polling fallback | gateway, token, sync ETag, breaker; socket only while inbox/thread is visible and active | unit realtime + lifecycle + integration sync |
+| No feed gateway traffic | Pulse keeps the ETag/304 poll with 45s base, visibility/focus gating and adaptive backoff | unit feed-poll + `docs/CAPACITY.md` |
+| Gap-free ordered messages | `(conversationId, seq)` keys, stored lastSeq, `afterSeq`, gap detection, `clientMessageId` matching | unit sequence sync + integration afterSeq |
+| Large-group pacing and no group receipts | 2s server cooldown over 10 members; group peers' read cursors zero | integration cooldown/receipts |
 | Report review without conversation access | `/admin/message-reports` bounded context | integration moderation |
 | Export and deletion | export includes authored messages, memberships and reports; deletion erases authored bodies/media at request time and keeps the 30-day pending record | integration deletion test |
 | UI with shared primitives and 44px targets | inbox/thread/details built from `Button`, `Dialog`, `Avatar`, `TextField`, `SegmentedControl` | e2e axe + audit routes |

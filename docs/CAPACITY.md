@@ -61,11 +61,40 @@ times the Hobby allowance, before any other request. Even a 5-minute cadence is
    first, at roughly 830 registered students (at 60% active), not the message
    count. The paid entry step is Pro at $29/month for 1,000 MAU.
 2. **Polling must be adaptive and hidden-tab-aware.** No background polling, no
-   fixed 4s inbox poll, and a 304 costs a Vercel invocation the same as a 200.
+   fixed 4s inbox poll (the shipped cadence is 30s/5s only while visible), and a
+   304 costs a Vercel invocation the same as a 200.
 3. If Ably is unavailable for a long period, the system degrades to polling and
    will exhaust Vercel Hobby invocations before it exhausts Neon.
 
 Bold = over the free allowance.
+
+## Feed new-post poll math (7 December 2026)
+
+The Pulse **New posts** check is deliberately not on the gateway. It is an
+authenticated ETag/304 request, so a 304 still costs one Vercel invocation. It
+runs at a 45-second base cadence only while the feed is visible and focused,
+stops in Data saver and offline, and backs off to five minutes after failures.
+The feed never holds an Ably connection and never receives per-post fan-out.
+
+Assumptions at 3,000 monthly active students: half open Pulse on a given day
+(1,500 feed viewers), and a viewer keeps the feed visible for 5, 10 or 20
+minutes. At 45 seconds that is 6.7, 13.3 or 26.7 checks per viewer-day; at 60
+seconds it is 5, 10 or 20.
+
+| Feed viewers/day | Visible minutes | Checks/day at 45s | Vercel invocations/month | Share of 1M Hobby |
+| --- | --- | --- | --- | --- |
+| 1,500 | 5 | 10,000 | 300,000 | 30% |
+| 1,500 | 10 | 20,000 | 600,000 | 60% |
+| 1,500 | 20 | 40,000 | 1,200,000 | **over** |
+| 3,000 | 5 | 20,000 | 600,000 | 60% |
+
+At a 60-second cadence the same bands are roughly 20–25% lower (225,000 /
+450,000 / 900,000 / 450,000). Adaptive backoff applies only to failures; a
+successful 304 returns to 45 seconds, so it does not restrain this estimate.
+The poll therefore fits only while average visible feed time stays near five
+minutes per viewer-day. At ten minutes it already consumes over half the Hobby
+allowance before any other request; that is why the feed must not use the
+gateway and why the check stops when the tab is hidden.
 
 ## Message moderation and export
 

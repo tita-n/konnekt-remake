@@ -265,10 +265,15 @@ recipient's `inbox:<userId>` channel; polling treats publishes as no-ops. The
 send route schedules fan-out in Next's `after()` so transport failure cannot
 fail a committed message, and a three-strike, 30-second breaker demotes to
 polling. Browsers never receive the Ably root key: `/api/realtime/token` mints
-a 15-minute token whose only capability is `subscribe` on that user's channel.
+a 15-minute token (the ceiling is one hour) whose only capability is
+`subscribe` on that user's channel. The gateway is connected only while `/inbox`
+or a thread is open; after 60 seconds hidden or idle the client closes it and
+reconnects on the next interaction. `?afterSeq=` fills any gap from the client's
+stored seq, and `clientMessageId` replaces an optimistic row on replay.
 `/api/inbox/sync` returns both inboxes plus a version ETag and 304s unchanged
 polls; it is the delivery contract, so `REALTIME_MODE=polling` is a complete
-deployment. See `docs/REALTIME.md`.
+deployment. See `docs/REALTIME.md`. Pulse's New posts check is an ETag/304 poll,
+not a gateway subscription; feed viewers never hold Ably connections.
 
 **Client cache and outbox.** Inbox snapshots and the last loaded page of each
 conversation live in the existing account-scoped IndexedDB client cache, keyed
@@ -288,7 +293,9 @@ realtime pointer, reactions, reply, edit within the hour, delete-for-me and
 delete-for-everyone, image upload, in-conversation search and a report sheet
 that sends only the reported message ids. `/inbox/[id]/info` holds mute, pin,
 archive, group rename/photo, member add/remove/admin/transfer/leave and the DM
-block action. Settings → Privacy exposes `whoCanMessage`.
+block action. Groups over ten members pace each sender at one message every two
+seconds, and group headers expose no other member's read cursor. Settings →
+Privacy exposes `whoCanMessage`.
 
 **Not end-to-end encrypted.** Messages are stored server-side so members can read
 them on any device and private images can be authorised. This is stated in the

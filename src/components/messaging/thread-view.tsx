@@ -17,6 +17,7 @@ import {
   type MessageOutboxItem,
 } from "@/lib/offline/store";
 import type { ConversationPage, MessageView } from "@/lib/messaging/client-types";
+import { latestSequence, mergeMessagesBySequence, sequenceGapDetected } from "@/lib/messaging/sync";
 import { useMessaging } from "./messaging-provider";
 import { MessageBubble } from "./message-bubble";
 
@@ -25,12 +26,6 @@ interface Me {
   username: string;
   fullName: string;
   photoUrl: string | null;
-}
-
-function mergeMessages(previous: MessageView[], incoming: MessageView[]): MessageView[] {
-  const map = new Map(previous.map((message) => [message.id, message]));
-  for (const message of incoming) map.set(message.id, message);
-  return [...map.values()].sort((a, b) => a.seq - b.seq);
 }
 
 function outboxToMessage(item: MessageOutboxItem, me: Me): MessageView {
@@ -62,7 +57,7 @@ export function ThreadView({
   me: Me;
   universityId: string;
 }) {
-  const { userId, refresh } = useMessaging();
+  const { userId, pointer, refresh } = useMessaging();
   const [header, setHeader] = useState(initialPage.header);
   const [messages, setMessages] = useState(initialPage.messages);
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
@@ -79,40 +74,113 @@ export function ThreadView({
   const [results, setResults] = useState<MessageView[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [accepting, setAccepting] = useState(false);
+  const [cooldown, setCooldown] = useState(false);
   const bottom = useRef<HTMLDivElement | null>(null);
   const composer = useRef<HTMLTextAreaElement | null>(null);
   const firstLoad = useRef(true);
+  const lastSeq = useRef(initialPage.header.lastSeq);
+  const syncQueue = useRef<Promise<void>>(Promise.resolve());
+  const cooldownTimer = useRef<number | null>(null);
+  const largeGroup = header.type === "GROUP" && header.members.length > 10;
 
   const loadOutbox = useCallback(async () => {
     setOutbox(await listMessageOutbox(userId, conversationId).catch(() => []));
   }, [conversationId, userId]);
 
-  const loadLatest = useCallback(async () => {
-    try {
-      const response = await fetch(`/api/conversations/${conversationId}`, { headers: { Accept: "application/json" } });
-      if (!response.ok) return;
-      const page = (await response.json()) as ConversationPage;
-      setHeader(page.header);
-      setMessages((current) => mergeMessages(current, page.messages));
-      setNextCursor((current) => current ?? page.nextCursor);
-      setHasMore((current) => current || page.hasMore);
-      void writeClientCache<ConversationPage>(userId, universityId, "conversation", conversationId, page, "v1");
-      if (page.header.lastSeq > page.header.viewer.lastReadSeq) {
-        void fetch(`/api/conversations/${conversationId}/read`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-konnekt-csrf": csrfToken() },
-          body: JSON.stringify({ seq: page.header.lastSeq }),
-          keepalive: true,
-        }).then(() => refresh()).catch(() => undefined);
+  const markReadUpTo = useCallback(
+    (target: ConversationPage["header"]) => {
+      if (target.lastSeq <= target.viewer.lastReadSeq) return;
+      void fetch(`/api/conversations/${conversationId}/read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-konnekt-csrf": csrfToken() },
+        body: JSON.stringify({ seq: target.lastSeq }),
+        keepalive: true,
+      }).then(() => refresh()).catch(() => undefined);
+    },
+    [conversationId, refresh],
+  );
+
+  const performSync = useCallback(
+    async (options: { full?: boolean } = {}) => {
+      try {
+        if (options.full) {
+          // Edits, reactions and deletes keep their seq, so they cannot appear
+          // in an afterSeq window; a full page is the only way to see them.
+          const response = await fetch(`/api/conversations/${conversationId}`, {
+            headers: { Accept: "application/json" },
+          });
+          if (!response.ok) return;
+          const page = (await response.json()) as ConversationPage;
+          setHeader(page.header);
+          setMessages((current) => mergeMessagesBySequence(current, page.messages));
+          setNextCursor((current) => current ?? page.nextCursor);
+          setHasMore((current) => current || page.hasMore);
+          lastSeq.current = Math.max(lastSeq.current, page.header.lastSeq);
+          markReadUpTo(page.header);
+          return;
+        }
+
+        // Resume from the last seq we actually stored. Every response fills the
+        // range after it, so a dropped pointer or a closed socket leaves no hole.
+        let from = lastSeq.current;
+        let latestHeader: ConversationPage["header"] | null = null;
+        for (let index = 0; index < 20; index += 1) {
+          const response = await fetch(`/api/conversations/${conversationId}?afterSeq=${from}`, {
+            headers: { Accept: "application/json" },
+          });
+          if (!response.ok) return;
+          const page = (await response.json()) as ConversationPage;
+          latestHeader = page.header;
+          setHeader(page.header);
+          setMessages((current) => mergeMessagesBySequence(current, page.messages));
+          const newest = latestSequence(page.messages, from);
+          from = Math.max(from, newest);
+          lastSeq.current = from;
+          if (from >= page.header.lastSeq || page.messages.length < 30) break;
+        }
+        if (latestHeader) markReadUpTo(latestHeader);
+      } catch {
+        const cached = await readClientCache<ConversationPage>(userId, universityId, "conversation", conversationId, "v1");
+        if (cached) {
+          setHeader(cached.data.header);
+          setMessages((current) => (current.length ? current : cached.data.messages));
+          lastSeq.current = Math.max(lastSeq.current, cached.data.header.lastSeq);
+        }
       }
-    } catch {
-      const cached = await readClientCache<ConversationPage>(userId, universityId, "conversation", conversationId, "v1");
-      if (cached) {
-        setHeader(cached.data.header);
-        setMessages((current) => (current.length ? current : cached.data.messages));
-      }
-    }
-  }, [conversationId, refresh, universityId, userId]);
+    },
+    [conversationId, markReadUpTo, universityId, userId],
+  );
+
+  // Serialize syncs. A poll that started before an edit must finish before the
+  // edit's full refresh, never after it with an older body.
+  const loadLatest = useCallback(
+    (options: { full?: boolean } = {}) => {
+      const next = syncQueue.current.then(() => performSync(options));
+      syncQueue.current = next.catch(() => undefined);
+      return next;
+    },
+    [performSync],
+  );
+
+  useEffect(() => {
+    void writeClientCache<ConversationPage>(
+      userId,
+      universityId,
+      "conversation",
+      conversationId,
+      { header, messages, nextCursor, hasMore },
+      "v1",
+    );
+  }, [conversationId, hasMore, header, messages, nextCursor, universityId, userId]);
+
+  // A pointer is only a hint. If it is ahead by more than one, the afterSeq
+  // fetch fills every missing seq from our stored cursor.
+  useEffect(() => {
+    if (!pointer || pointer.conversationId !== conversationId) return;
+    if (pointer.seq <= lastSeq.current) return;
+    const gap = sequenceGapDetected(pointer.seq, lastSeq.current);
+    if (gap || pointer.seq > lastSeq.current) void loadLatest();
+  }, [conversationId, loadLatest, pointer]);
 
   useEffect(() => {
     void loadOutbox();
@@ -164,7 +232,7 @@ export function ThreadView({
       });
       if (response.ok) {
         const page = (await response.json()) as ConversationPage;
-        setMessages((current) => mergeMessages(page.messages, current));
+        setMessages((current) => mergeMessagesBySequence(page.messages, current));
         setNextCursor(page.nextCursor);
         setHasMore(page.hasMore);
       }
@@ -173,7 +241,21 @@ export function ThreadView({
     }
   };
 
+  const startCooldown = useCallback(() => {
+    if (!largeGroup) return;
+    setCooldown(true);
+    if (cooldownTimer.current) window.clearTimeout(cooldownTimer.current);
+    cooldownTimer.current = window.setTimeout(() => setCooldown(false), 2_000);
+  }, [largeGroup]);
+
+  useEffect(() => {
+    return () => {
+      if (cooldownTimer.current) window.clearTimeout(cooldownTimer.current);
+    };
+  }, []);
+
   const queue = async (input: MessageOutboxItem["payload"]) => {
+    startCooldown();
     const id = crypto.randomUUID();
     const item: MessageOutboxItem = {
       id,
@@ -198,7 +280,7 @@ export function ThreadView({
   };
 
   const send = async () => {
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busy || cooldown) return;
     setError(null);
     if (editing) {
       setBusy(true);
@@ -206,7 +288,7 @@ export function ThreadView({
         await apiPatch(`/api/messages/${editing.id}`, { body: text.trim() });
         setEditing(null);
         setText("");
-        await loadLatest();
+        await loadLatest({ full: true });
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Couldn't edit that message.");
       } finally {
@@ -355,7 +437,7 @@ export function ThreadView({
                 setText(target.body ?? "");
                 composer.current?.focus();
               }}
-              onChanged={() => void loadLatest()}
+              onChanged={() => void loadLatest({ full: true })}
             />
           </div>
         ))}
@@ -413,7 +495,7 @@ export function ThreadView({
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   className="sr-only"
-                  disabled={busy}
+                  disabled={busy || cooldown}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     event.target.value = "";
@@ -440,7 +522,7 @@ export function ThreadView({
               <Button
                 size="sm"
                 aria-label="Send message"
-                disabled={!text.trim() || busy}
+                disabled={!text.trim() || busy || cooldown}
                 loading={busy}
                 onClick={() => void send()}
                 className="size-11 rounded-full"
@@ -448,6 +530,7 @@ export function ThreadView({
                 {!busy ? <Send aria-hidden="true" className="size-4" /> : null}
               </Button>
             </div>
+            {cooldown ? <p className="mt-1 px-2 text-tiny text-fg-subtle">Large groups: wait a moment between messages.</p> : null}
             {error ? <p className="mt-1 px-2 text-tiny text-danger">{error}</p> : null}
           </div>
         )}

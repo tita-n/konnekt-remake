@@ -7,9 +7,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if ("response" in context) return context.response;
   try {
     const { id } = await params;
-    const cursorRaw = new URL(request.url).searchParams.get("cursor");
+    const searchParams = new URL(request.url).searchParams;
+    const cursorRaw = searchParams.get("cursor");
     const cursor = cursorRaw && /^\d+$/.test(cursorRaw) ? Number(cursorRaw) : null;
-    return noStore(await getConversationMessages(context.viewer, id, cursor));
+    const afterRaw = searchParams.get("afterSeq");
+    const afterSeq = afterRaw && /^\d+$/.test(afterRaw) ? Number(afterRaw) : null;
+    return noStore(await getConversationMessages(context.viewer, id, cursor, afterSeq));
   } catch (error) {
     return apiError(error);
   }

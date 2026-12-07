@@ -125,7 +125,7 @@ beforeAll(async () => {
     onboardingCompletedAt: new Date(),
     verifiedAt: new Date(),
   };
-  for (const name of ["alice", "bob", "carol", "dave"]) {
+  for (const name of ["alice", "bob", "carol", "dave", "erin", "frank", "grace", "heidi", "ivan", "judy", "mallory"]) {
     const row = await db.user.create({
       data: {
         ...base,
@@ -211,6 +211,82 @@ describe("conversations and messages", () => {
       clientMessageId: `alice-0-${suffix}`,
     });
     expect(replay.body).toBe(`alice 0 ${suffix}`);
+  });
+
+  it("fills a client gap with messages after the stored seq", async () => {
+    const alice = viewers.get("alice")!;
+    const carol = viewers.get("carol")!;
+    const { conversationId } = await startDirectConversation(alice, carol.username);
+    await ensureActive(carol, conversationId);
+    const base = (await getConversationMessages(alice, conversationId)).header.lastSeq;
+    for (let index = 0; index < 3; index += 1) {
+      await sendMessage(alice, conversationId, {
+        body: `delta ${index} ${suffix}`,
+        clientMessageId: `delta-${index}-${suffix}`,
+      });
+    }
+    const tail = await getConversationMessages(alice, conversationId, null, base + 1);
+    expect(tail.messages.map((row) => row.seq)).toEqual([base + 2, base + 3]);
+    expect(tail.hasMore).toBe(false);
+    expect((await getConversationMessages(alice, conversationId, null, base + 3)).messages).toEqual([]);
+  });
+
+  it("paces senders in a group over ten active members", async () => {
+    const alice = viewers.get("alice")!;
+    const others = ["bob", "carol", "dave", "erin", "frank", "grace", "heidi", "ivan", "judy", "mallory"];
+    const { conversationId } = await createGroup(alice, {
+      name: `Busy group ${suffix}`,
+      memberUsernames: others.map((name) => viewers.get(name)!.username),
+    });
+    const db = tenantDb(universityId);
+    await db.conversationMember.updateMany({
+      where: { conversationId, userId: { not: alice.userId } },
+      data: { state: "ACTIVE" },
+    });
+    const first = await sendMessage(alice, conversationId, {
+      body: `first paced ${suffix}`,
+      clientMessageId: `paced-1-${suffix}`,
+    });
+    await expect(
+      sendMessage(alice, conversationId, {
+        body: `too soon ${suffix}`,
+        clientMessageId: `paced-2-${suffix}`,
+      }),
+    ).rejects.toMatchObject({ status: 429, code: "send_cooldown" });
+
+    await db.message.update({ where: { id: first.id }, data: { createdAt: new Date(Date.now() - 3_000) } });
+    await expect(
+      sendMessage(alice, conversationId, {
+        body: `after pause ${suffix}`,
+        clientMessageId: `paced-3-${suffix}`,
+      }),
+    ).resolves.toMatchObject({ body: `after pause ${suffix}` });
+  });
+
+  it("never exposes another member's read cursor in a group", async () => {
+    const alice = viewers.get("alice")!;
+    const bob = viewers.get("bob")!;
+    const carol = viewers.get("carol")!;
+    const { conversationId } = await createGroup(alice, {
+      name: `No receipts ${suffix}`,
+      memberUsernames: [bob.username, carol.username],
+    });
+    const db = tenantDb(universityId);
+    await db.conversationMember.updateMany({
+      where: { conversationId, userId: { in: [bob.userId, carol.userId] } },
+      data: { state: "ACTIVE" },
+    });
+    const message = await sendMessage(alice, conversationId, {
+      body: `group read ${suffix}`,
+      clientMessageId: `group-read-${suffix}`,
+    });
+    await markRead(bob, conversationId, message.seq);
+
+    const aliceView = await getConversationMessages(alice, conversationId);
+    expect(aliceView.header.members.find((member) => member.userId === bob.userId)?.lastReadSeq).toBe(0);
+    expect(aliceView.header.members.find((member) => member.userId === alice.userId)?.lastReadSeq).toBeGreaterThan(0);
+    const bobView = await getConversationMessages(bob, conversationId);
+    expect(bobView.header.viewer.lastReadSeq).toBe(message.seq);
   });
 
   it("gives every unauthorized caller the identical not-available response", async () => {

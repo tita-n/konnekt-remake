@@ -330,3 +330,38 @@ permissions from the role returned by the server, not from the browser's guess.
 Messages are stored server-side so members can read them on any device and
 private images can be authorised per access. This is stated in the privacy
 policy and here, not implied away by the private-media delivery.
+
+## Phase 4 scaling amendment (December 2026)
+
+### The gateway is held only while the inbox is open
+
+The browser requests a token and connects only on `/inbox` and thread pages.
+It closes the socket after 60 seconds hidden or 60 seconds without interaction
+and reconnects on the next visible interaction; the 30s inbox poll and 5s thread
+poll continue as the fallback. Tokens stay at 15 minutes, below the one-hour
+ceiling, and are subscribe-only on `inbox:<userId>`.
+
+A pointer is a hint, not state. The client stores `(conversationId, seq)` keys
+and its last seq, fetches `?afterSeq=` on resume, and treats a pointer more than
+one seq ahead as a gap that the afterSeq loop must fill. Optimistic rows are
+matched by `clientMessageId`, so a replay replaces the local row instead of
+duplicating it. This is why a pointer never carries content and why a missed
+pointer cannot lose a message.
+
+### Pulse keeps the ETag poll and never uses the gateway
+
+Feed viewers do not hold Ably connections. The New posts pill keeps its
+authenticated ETag/304 check, now at a 45s base cadence only while visible and
+focused, stopped in Data saver and offline, with exponential backoff to five
+minutes after failures. Pushing per-post pointers would spend the message quota
+for every viewer and would hold connections against the free-plan cap; the
+server still authorises sharing per audience before anything is returned.
+
+### Large groups are paced and have no read receipts
+
+A group with more than ten active members enforces a two-second per-sender
+cooldown after the last non-system message, on the server and in the composer.
+The cooldown starts at the first real message, not at group creation. Group
+headers return every member's read cursor as zero except the viewer's own, so
+the API cannot power a read receipt; DM read cursors keep their existing
+behaviour. No group read pointer is published.

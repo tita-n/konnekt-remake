@@ -12,6 +12,9 @@ export const MESSAGE_PAGE_SIZE = 30;
 export const MESSAGE_SEARCH_WINDOW = 1_000;
 export const MESSAGE_TOMBSTONE = "Message deleted";
 export const MESSAGE_CONTEXT_AROUND_REPORT = 10;
+/** Larger groups get a short per-sender pause; DMs and small groups do not. */
+export const GROUP_SEND_COOLDOWN_MEMBERS = 10;
+export const GROUP_SEND_COOLDOWN_MS = 2_000;
 
 /** The fixed set of six reactions. Anything else is rejected server-side. */
 export const MESSAGE_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
@@ -78,6 +81,21 @@ export function canReadConversation(input: {
 export function canSend(input: { memberState: MemberState | null; conversationType: ConversationType }): boolean {
   if (input.memberState !== "ACTIVE") return false;
   return true;
+}
+
+/**
+ * Remaining cooldown for one sender in a group over ten active members. The
+ * clock starts at their last non-system message, so creating a group does not
+ * block the first real message.
+ */
+export function groupSendCooldownRemaining(input: {
+  activeMembers: number;
+  lastSentAt: Date | null;
+  now?: Date;
+}): number {
+  if (input.activeMembers <= GROUP_SEND_COOLDOWN_MEMBERS || !input.lastSentAt) return 0;
+  const elapsed = (input.now ?? new Date()).getTime() - input.lastSentAt.getTime();
+  return Math.max(0, GROUP_SEND_COOLDOWN_MS - elapsed);
 }
 
 export type GroupAction =
