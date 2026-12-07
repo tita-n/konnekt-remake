@@ -2,7 +2,15 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ConversationSummary, InboxSync } from "@/lib/messaging/client-types";
+import { REALTIME_IDLE_TIMEOUT_MS } from "@/lib/realtime/lifecycle";
 import { flushMessageOutbox, readClientCache, writeClientCache } from "@/lib/offline/store";
+
+export interface MessagePointer {
+  conversationId: string;
+  seq: number;
+  /** Changes even when two pointers carry the same seq. */
+  nonce: number;
+}
 
 interface MessagingContextValue {
   userId: string;
@@ -11,6 +19,7 @@ interface MessagingContextValue {
   unread: number;
   mode: "ably" | "polling" | "connecting";
   online: boolean;
+  pointer: MessagePointer | null;
   refresh: () => Promise<void>;
 }
 
@@ -48,6 +57,9 @@ export function MessagingProvider({
   const [unread, setUnread] = useState(() => initialChats.reduce((total, row) => total + row.unread, 0));
   const [mode, setMode] = useState<"ably" | "polling" | "connecting">("connecting");
   const [online, setOnline] = useState(true);
+  const [active, setActive] = useState(false);
+  const [pointer, setPointer] = useState<MessagePointer | null>(null);
+  const pointerCount = useRef(0);
   const cursor = useRef<string | undefined>(initialVersion);
   const inFlight = useRef(false);
 
@@ -108,6 +120,63 @@ export function MessagingProvider({
     };
   }, []);
 
+  // The gateway is only held while the inbox is visible and recently used.
+  // Hidden or idle for a minute closes it; the polling loop remains the safety
+  // net and wakes the connection again on the next interaction.
+  useEffect(() => {
+    let idleTimer = 0;
+    let hiddenTimer = 0;
+    let lastActivity = Date.now();
+
+    const armIdle = () => {
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => {
+        if (!document.hidden && Date.now() - lastActivity >= REALTIME_IDLE_TIMEOUT_MS) {
+          setActive(false);
+        }
+      }, REALTIME_IDLE_TIMEOUT_MS);
+    };
+
+    const wake = () => {
+      lastActivity = Date.now();
+      if (document.visibilityState === "visible" && navigator.onLine) setActive(true);
+      armIdle();
+    };
+
+    const onActivity = () => {
+      if (!document.hidden) wake();
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        window.clearTimeout(hiddenTimer);
+        hiddenTimer = window.setTimeout(() => setActive(false), REALTIME_IDLE_TIMEOUT_MS);
+      } else {
+        window.clearTimeout(hiddenTimer);
+        wake();
+      }
+    };
+
+    const onOnline = () => wake();
+    const onOffline = () => setActive(false);
+    const activityEvents = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"];
+    activityEvents.forEach((name) => window.addEventListener(name, onActivity, { passive: true }));
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    if (document.visibilityState === "visible" && navigator.onLine) wake();
+    else armIdle();
+
+    return () => {
+      activityEvents.forEach((name) => window.removeEventListener(name, onActivity));
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      window.clearTimeout(idleTimer);
+      window.clearTimeout(hiddenTimer);
+    };
+  }, []);
+
   const drain = useCallback(async () => {
     if (!navigator.onLine) return;
     const result = await flushMessageOutbox(userId).catch(() => ({ sent: 0, failed: 0 }));
@@ -135,10 +204,15 @@ export function MessagingProvider({
   }, [drain, refresh]);
 
   useEffect(() => {
+    if (!active) {
+      setMode("polling");
+      return;
+    }
     let cancelled = false;
     let close: (() => void) | null = null;
 
     (async () => {
+      setMode("connecting");
       const issued = await fetchToken();
       if (cancelled) return;
       if (issued.mode !== "ably" || !issued.token) {
@@ -166,7 +240,14 @@ export function MessagingProvider({
         client.connection.on("failed", () => setMode("polling"));
         client.connection.on("suspended", () => setMode("polling"));
         const channel = client.channels.get(`inbox:${userId}`);
-        await channel.subscribe(() => void refresh());
+        await channel.subscribe((message) => {
+          const data = message.data as { conversationId?: unknown; seq?: unknown } | null;
+          if (data && typeof data.conversationId === "string" && typeof data.seq === "number" && Number.isFinite(data.seq)) {
+            pointerCount.current += 1;
+            setPointer({ conversationId: data.conversationId, seq: data.seq, nonce: pointerCount.current });
+          }
+          void refresh();
+        });
         if (cancelled) client.close();
       } catch {
         setMode("polling");
@@ -177,7 +258,7 @@ export function MessagingProvider({
       cancelled = true;
       close?.();
     };
-  }, [refresh, userId]);
+  }, [active, refresh, userId]);
 
   // Polling cadence. Foreground only; 30s idle inbox, faster only inside an
   // open thread, which asks for its own refresh.
@@ -189,8 +270,8 @@ export function MessagingProvider({
   }, [refresh]);
 
   const value = useMemo(
-    () => ({ userId, chats, requests, unread, mode, online, refresh }),
-    [userId, chats, requests, unread, mode, online, refresh],
+    () => ({ userId, chats, requests, unread, mode, online, pointer, refresh }),
+    [userId, chats, requests, unread, mode, online, pointer, refresh],
   );
 
   return <MessagingContext.Provider value={value}>{children}</MessagingContext.Provider>;

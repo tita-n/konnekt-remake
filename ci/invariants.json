@@ -427,6 +427,20 @@
       "tests": [
         "erases authored messages when the account is deleted"
       ]
+    },
+    {
+      "name": "Group read cursors are never exposed to peers",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "never exposes another member's read cursor in a group"
+      ]
+    },
+    {
+      "name": "A client resumes from its stored seq without a gap",
+      "file": "tests/integration/messaging.test.ts",
+      "tests": [
+        "fills a client gap with messages after the stored seq"
+      ]
     }
   ]
 }

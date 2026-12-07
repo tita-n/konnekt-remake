@@ -11,6 +11,7 @@ import {
   dmKeyFor,
   firstMessageFlags,
   groupAddOutcome,
+  groupSendCooldownRemaining,
   isAllowedReaction,
   isDuplicateSpam,
   MESSAGE_MAX_LENGTH,
@@ -258,6 +259,28 @@ function memberView(row: {
   };
 }
 
+/**
+ * Read receipts are a DM feature. In a group only the viewer's own cursor is
+ * returned; other members' read positions are never serialized.
+ */
+function visibleMemberView(
+  row: {
+    userId: string;
+    role: string;
+    state: string;
+    lastReadSeq: number;
+    user: UserCard;
+  },
+  viewerId: string,
+  conversationType: string,
+): MemberView {
+  const view = memberView(row);
+  if (conversationType === "GROUP" && view.userId !== viewerId) {
+    return { ...view, lastReadSeq: 0 };
+  }
+  return view;
+}
+
 function displayName(
   conversation: { type: string; name: string | null },
   members: MemberView[],
@@ -281,7 +304,7 @@ async function headerFor(
     orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
     select: { userId: true, role: true, state: true, lastReadSeq: true, user: { select: userCard } },
   });
-  const mapped = members.map(memberView);
+  const mapped = members.map((row) => visibleMemberView(row, viewer.userId, member.conversation.type));
   return {
     id: member.conversation.id,
     type: member.conversation.type,
@@ -395,7 +418,9 @@ export async function listConversations(
       return !other || !isHiddenAuthor(relationships, other.userId, viewer.userId);
     })
     .map((row) => {
-    const members = row.conversation.members.map(memberView);
+    const members = row.conversation.members.map((member) =>
+      visibleMemberView(member, viewer.userId, row.conversation.type),
+    );
     const last = row.conversation.messages[0] ?? null;
     const snippet = snippetFor(last);
     return {
@@ -444,32 +469,36 @@ export async function getConversationMessages(
   viewer: SocialViewer,
   conversationId: string,
   cursor?: number | null,
+  afterSeq?: number | null,
 ): Promise<ConversationPage> {
   const db = tenantDb(viewer.universityId);
   const member = await requireMembership(db, viewer, conversationId, {
     states: ["ACTIVE", "REQUESTED", "INVITED"],
   });
   const header = await headerFor(db, viewer, conversationId);
+  const delta = typeof afterSeq === "number" && Number.isInteger(afterSeq) && afterSeq >= 0;
   const rows = await db.message.findMany({
     where: {
       conversationId,
-      ...(cursor ? { seq: { lt: cursor } } : {}),
+      ...(delta ? { seq: { gt: afterSeq } } : cursor ? { seq: { lt: cursor } } : {}),
     },
-    orderBy: { seq: "desc" },
+    orderBy: { seq: delta ? "asc" : "desc" },
     take: MESSAGE_PAGE_SIZE + 1,
     relationLoadStrategy: "join",
     select: messageSelect,
   });
   const page = rows.slice(0, MESSAGE_PAGE_SIZE);
   const hidden = await hiddenMessageIds(db, viewer.userId, page.map((row) => row.id));
+  const ordered = delta ? page : page.slice().reverse();
   return {
     header,
-    messages: page
-      .slice()
-      .reverse()
-      .map((row) => messageView(row, viewer.userId, hidden.has(row.id))),
-    nextCursor: rows.length > MESSAGE_PAGE_SIZE ? (page[page.length - 1]?.seq ?? null) : null,
-    hasMore: rows.length > MESSAGE_PAGE_SIZE,
+    messages: ordered.map((row) => messageView(row, viewer.userId, hidden.has(row.id))),
+    nextCursor: delta
+      ? null
+      : rows.length > MESSAGE_PAGE_SIZE
+        ? (page[page.length - 1]?.seq ?? null)
+        : null,
+    hasMore: delta ? false : rows.length > MESSAGE_PAGE_SIZE,
   };
 }
 
@@ -768,6 +797,29 @@ export async function sendMessage(
       select: { id: true },
     });
     if (blocked) notAvailable();
+  }
+
+  if (member.conversation.type === "GROUP") {
+    const [activeMembers, lastSent] = await Promise.all([
+      db.conversationMember.count({ where: { conversationId, state: "ACTIVE" } }),
+      db.message.findFirst({
+        where: { conversationId, senderId: viewer.userId, kind: { not: "SYSTEM" } },
+        orderBy: { seq: "desc" },
+        select: { createdAt: true },
+      }),
+    ]);
+    const remaining = groupSendCooldownRemaining({
+      activeMembers,
+      lastSentAt: lastSent?.createdAt ?? null,
+    });
+    if (remaining > 0) {
+      throw new SocialError(
+        "Give the group a couple of seconds between messages.",
+        429,
+        "send_cooldown",
+        Math.ceil(remaining / 1_000),
+      );
+    }
   }
 
   await assertMessagingLimit(db, viewer, "messageBurst");

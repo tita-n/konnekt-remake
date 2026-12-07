@@ -1,4 +1,5 @@
 import "server-only";
+import { REALTIME_TOKEN_TTL_MS } from "./lifecycle";
 import {
   inboxChannel,
   safePointer,
@@ -8,7 +9,7 @@ import {
 } from "./types";
 
 const REST = "https://rest.ably.io";
-const TOKEN_TTL_MS = 15 * 60 * 1000;
+const TOKEN_TTL_MS = REALTIME_TOKEN_TTL_MS;
 
 export interface AblyOptions {
   apiKey: string;
@@ -23,8 +24,9 @@ function splitKey(apiKey: string): { name: string; secret: string } | null {
 
 /**
  * Ably REST gateway. The server key never reaches the browser: clients receive
- * a 15-minute token whose capability is `subscribe` on their own inbox channel
- * only. Publishing is done server-side with the root key.
+ * a token of at most one hour (currently 15 minutes) whose capability is
+ * `subscribe` on their own inbox channel only. Publishing is done server-side
+ * with the root key.
  */
 export class AblyGateway implements RealtimeGateway {
   readonly mode = "ably" as const;

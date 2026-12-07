@@ -11,6 +11,12 @@ import {
 } from "@/lib/realtime/gateway";
 import { PollingGateway } from "@/lib/realtime/polling";
 import { safePointer } from "@/lib/realtime/types";
+import {
+  REALTIME_IDLE_TIMEOUT_MS,
+  REALTIME_TOKEN_MAX_TTL_MS,
+  REALTIME_TOKEN_TTL_MS,
+  shouldHoldRealtimeConnection,
+} from "@/lib/realtime/lifecycle";
 
 const event = {
   type: "message" as const,
@@ -84,6 +90,16 @@ describe("gateway selection and breaker", () => {
   });
 });
 
+describe("gateway connection lifecycle", () => {
+  it("holds the socket only while visible, online and recently active", () => {
+    const base = { visible: true, online: true, idleForMs: 0 };
+    expect(shouldHoldRealtimeConnection(base)).toBe(true);
+    expect(shouldHoldRealtimeConnection({ ...base, visible: false })).toBe(false);
+    expect(shouldHoldRealtimeConnection({ ...base, online: false })).toBe(false);
+    expect(shouldHoldRealtimeConnection({ ...base, idleForMs: REALTIME_IDLE_TIMEOUT_MS })).toBe(false);
+  });
+});
+
 describe("Ably gateway", () => {
   it("requests a subscribe-only token for the user's own channel", async () => {
     const fetchImpl = vi.fn(async () => response({ token: "tok_123", expires: 1_800_000_000_000 }));
@@ -93,9 +109,11 @@ describe("Ably gateway", () => {
     expect(token).toEqual({ token: "tok_123", expiresAt: 1_800_000_000_000 });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain("/keys/app.key/requestToken");
-    const body = JSON.parse(String(init.body)) as { capability: string; clientId: string };
+    const body = JSON.parse(String(init.body)) as { capability: string; clientId: string; ttl: number };
     expect(body.clientId).toBe("user_9");
     expect(JSON.parse(body.capability)).toEqual({ "inbox:user_9": ["subscribe"] });
+    expect(body.ttl).toBe(REALTIME_TOKEN_TTL_MS);
+    expect(body.ttl).toBeLessThanOrEqual(REALTIME_TOKEN_MAX_TTL_MS);
   });
 
   it("publishes only the safe pointer and reports HTTP failure", async () => {

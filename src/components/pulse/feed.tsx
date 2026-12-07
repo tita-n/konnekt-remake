@@ -6,6 +6,7 @@ import { ArrowUp, Check, Clock, CloudOff, Loader2, Plus, RefreshCw, TrendingUp, 
 import type { DraftView, FeedFilter, FeedFilterOption, FeedPage, TrendingTag } from "@/lib/posts/types";
 import { formatCompactCount } from "@/lib/domain/card-presentation";
 import { apiGet } from "@/lib/posts/client";
+import { FEED_POLL_BASE_MS, feedPollAllowed, nextFeedPollDelay } from "@/lib/posts/feed-poll";
 import {
   cacheFeed,
   clientCacheFresh,
@@ -24,8 +25,6 @@ import { useToast } from "@/components/providers/toast-provider";
 import { cn } from "@/lib/utils";
 import { PostCard } from "./post-card";
 import { ContinueDraftCard } from "./continue-draft-card";
-
-const NEW_POST_POLL_MS = 45_000;
 
 function useDataSaver(): boolean {
   const [saveData, setSaveData] = useState(false);
@@ -147,36 +146,68 @@ export function PulseFeed({
     }
   }
 
+  // New posts are an ETag/304 poll, never a gateway connection. It runs only
+  // while Pulse is visible and focused, stops in Data saver and offline, and
+  // backs off from 45s to five minutes after failures.
   useEffect(() => {
-    if (!online || dataSaver) return;
     let cancelled = false;
+    let timer = 0;
+    let delay = FEED_POLL_BASE_MS;
+
+    const schedule = (nextDelay: number) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void check(), nextDelay);
+    };
+
     const check = async () => {
-      if (document.visibilityState !== "visible" || !document.hasFocus() || !latest.current) return;
+      if (cancelled) return;
+      const allowed = feedPollAllowed({
+        visible: document.visibilityState === "visible",
+        focused: document.hasFocus(),
+        online,
+        dataSaver,
+      });
+      if (!allowed || !latest.current) {
+        delay = FEED_POLL_BASE_MS;
+        schedule(delay);
+        return;
+      }
+      let outcome: "ok" | "failed" = "ok";
       try {
         const headers: HeadersInit = etag.current ? { "If-None-Match": etag.current } : {};
         const response = await fetch(`/api/feed/new?filter=${filter}&since=${encodeURIComponent(latest.current)}`, {
           headers,
         });
-        if (cancelled || response.status === 304) return;
-        if (!response.ok) return;
-        etag.current = response.headers.get("ETag");
-        const data = (await response.json()) as { count?: number };
-        setNewCount(typeof data.count === "number" ? data.count : 0);
+        if (cancelled) return;
+        if (response.status !== 304 && !response.ok) outcome = "failed";
+        if (response.status !== 304 && response.ok) {
+          etag.current = response.headers.get("ETag");
+          const data = (await response.json()) as { count?: number };
+          setNewCount(typeof data.count === "number" ? data.count : 0);
+        }
       } catch {
-        // Best effort polling.
+        outcome = "failed";
       }
+      delay = nextFeedPollDelay(delay, outcome);
+      schedule(delay);
     };
-    const timer = window.setInterval(check, NEW_POST_POLL_MS);
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") void check();
+
+    const wake = () => {
+      if (cancelled) return;
+      delay = FEED_POLL_BASE_MS;
+      schedule(0);
     };
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", onVisibility);
+
+    schedule(delay);
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", wake);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", onVisibility);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("online", wake);
     };
   }, [online, dataSaver, filter]);
 
