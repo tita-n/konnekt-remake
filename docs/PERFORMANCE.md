@@ -155,6 +155,27 @@ The QR renderer is route-local to the ticket screen. Shared JS and middleware ar
 unchanged, so Pulse, auth, signup and the Phase 2 community routes keep their
 previous budgets. The extra page weight is entirely in the new event routes.
 
+## Phase 4 build snapshot
+
+Measured with `npm run build` on 2026-12-06 after the Phase 4 pages landed. The
+entry is the first-load JS reported by the build budget script.
+
+| Metric | Phase 3 | Phase 4 |
+| --- | --- | --- |
+| Shared first-load JS | 104 kB | 104 kB |
+| Middleware | 34.1 kB | 34.5 kB |
+| `/inbox` | new | 138 kB first load |
+| `/inbox/[id]` | new | 136 kB first load |
+| `/inbox/[id]/info` | new | 130 kB first load |
+| `/admin/message-reports` | new | 121 kB first load |
+
+Shared JS is unchanged. The 0.4 kB middleware increase is the `/inbox` and
+message API matcher list. The thread route is the largest new screen because it
+carries the composer, reaction sheet, image cropper and report sheet; the
+messaging provider is mounted per route group rather than in the root layout, so
+Pulse, auth and the Phase 3 event routes keep their previous budgets. Realtime
+payloads stay pointer-only; see `docs/CAPACITY.md` for the invocation math.
+
 ## Wire-level follow-up (1 December 2026)
 
 The previous harness delayed every TCP chunk, inflating a query split into

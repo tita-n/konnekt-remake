@@ -40,6 +40,7 @@ export function AdminShell({
   isAdmin,
   canModerate,
   reportCount,
+  messageReportCount = 0,
 }: {
   children: React.ReactNode;
   university: { name: string; shortName: string; logoUrl: string | null; accentColor: string; status: string };
@@ -48,6 +49,7 @@ export function AdminShell({
   isAdmin: boolean;
   canModerate: boolean;
   reportCount: number;
+  messageReportCount?: number;
 }) {
   const pathname = usePathname();
   const nav: NavItem[] = [
@@ -55,6 +57,7 @@ export function AdminShell({
     { href: "/admin/students", label: "Students", icon: Users, adminOnly: true },
     { href: "/admin/verification", label: "Verification", icon: ClipboardCheck, badge: pendingCount },
     { href: "/admin/reports", label: "Reports", icon: Flag, moderatorOnly: true, badge: reportCount, dangerBadge: true },
+    { href: "/admin/message-reports", label: "Message reports", icon: MessagesSquare, moderatorOnly: true, badge: messageReportCount, dangerBadge: true },
     { href: "/admin/communities", label: "Communities", icon: MessagesSquare, moderatorOnly: true },
     { href: "/admin/events", label: "Events", icon: CalendarDays, moderatorOnly: true },
     { href: "/admin/announcements", label: "Announcements", icon: Megaphone, moderatorOnly: true },

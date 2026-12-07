@@ -72,6 +72,17 @@ test.describe("messaging", () => {
     await scan(page, "inbox requests");
   });
 
+  test("a moderator reviews a message report with bounded context", async ({ page }) => {
+    test.setTimeout(90_000);
+    await loginAs(page, "admin");
+    await page.goto("/admin/message-reports", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Message reports" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "CSC 204 study group" })).toBeVisible();
+    await expect(page.getByText("Reported", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Keep messages" })).toBeVisible();
+    await scan(page, "message report queue");
+  });
+
   test("group thread and details are usable and accessible", async ({ page }) => {
     test.setTimeout(90_000);
     await loginAs(page, "student");

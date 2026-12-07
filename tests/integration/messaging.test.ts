@@ -18,8 +18,15 @@ import {
   startDirectConversation,
   toggleReaction,
 } from "@/lib/services/messaging";
+import type { SessionUser } from "@/lib/auth/session";
 import { getInboxSync } from "@/lib/services/inbox-sync";
+import {
+  getMessageReportDetail,
+  listMessageReports,
+  moderateMessageReport,
+} from "@/lib/services/message-moderation";
 import { pointerRecipients } from "@/lib/services/messaging";
+import { requestAccountDeletion } from "@/lib/services/verification";
 import { toggleBlock } from "@/lib/services/moderation";
 import { __resetMemoryRateLimits } from "@/lib/security/rate-limit";
 
@@ -394,6 +401,74 @@ describe("conversations and messages", () => {
     expect(recipients.recipientIds).toContain(users.get("bob")!);
     expect(recipients.recipientIds).not.toContain(users.get("alice")!);
     expect(recipients.seq).toBeGreaterThan(0);
+  });
+
+  it("queues a message report, shows only its context, and removes on decision", async () => {
+    const alice = viewers.get("alice")!;
+    const bob = viewers.get("bob")!;
+    const { conversationId } = await startDirectConversation(alice, bob.username);
+    await ensureActive(bob, conversationId);
+    const marker = `reported message ${suffix}`;
+    const message = await sendMessage(bob, conversationId, {
+      body: marker,
+      clientMessageId: `reported-${suffix}`,
+    });
+    const report = await reportMessages(alice, conversationId, [message.id], "SPAM", "unsolicited");
+    const moderator = {
+      id: alice.userId,
+      universityId,
+      roles: [{ role: "MODERATOR", universityId }],
+    } as unknown as SessionUser;
+
+    await expect(
+      listMessageReports({ ...moderator, roles: [] } as unknown as SessionUser),
+    ).rejects.toThrow(/moderation/i);
+
+    const queue = await listMessageReports(moderator);
+    expect(queue.map((row) => row.id)).toContain(report.id);
+    const detail = await getMessageReportDetail(moderator, report.id);
+    expect(detail?.messages.find((row) => row.id === message.id)?.reported).toBe(true);
+    expect(detail?.messages.length).toBeLessThanOrEqual(21);
+
+    await moderateMessageReport(moderator, { reportId: report.id, decision: "REMOVE", reason: "Repeated unsolicited message" });
+    const page = await getConversationMessages(bob, conversationId);
+    expect(page.messages.find((row) => row.id === message.id)?.body).toBe("Message deleted");
+    expect(await getMessageReportDetail(moderator, report.id)).toMatchObject({ status: "RESOLVED" });
+  });
+
+  it("erases authored messages when the account is deleted", async () => {
+    const alice = viewers.get("alice")!;
+    const db = tenantDb(universityId);
+    const row = await db.user.create({
+      data: {
+        universityId,
+        email: `msg-delete-${suffix}@a-${suffix}.edu.ng`,
+        username: `msgdelete${suffix}`.slice(0, 30),
+        fullName: "Msg delete",
+        passwordHash: "not-a-real-hash",
+        emailVerified: true,
+        status: "VERIFIED",
+        consentPolicyVersion: "2026-01-01",
+        consentAcceptedAt: new Date(),
+        departmentNodeId: departmentId,
+        level: 300,
+        onboardingCompletedAt: new Date(),
+        verifiedAt: new Date(),
+      },
+      select: { id: true, username: true },
+    });
+    const leaver = await makeViewer(row.id, row.username, universityId);
+    const { conversationId } = await startDirectConversation(leaver, alice.username);
+    await ensureActive(alice, conversationId);
+    const marker = `delete me ${suffix}`;
+    const message = await sendMessage(leaver, conversationId, { body: marker, clientMessageId: `delete-${suffix}` });
+
+    await requestAccountDeletion(row.id, universityId);
+
+    const page = await getConversationMessages(alice, conversationId);
+    const tombstone = page.messages.find((item) => item.id === message.id);
+    expect(tombstone?.body).toBe("Message deleted");
+    expect(JSON.stringify(page)).not.toContain(marker);
   });
 
   it("keeps every new table inside the tenant client", async () => {

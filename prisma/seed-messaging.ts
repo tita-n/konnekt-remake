@@ -128,4 +128,25 @@ export async function seedMessaging(db: PrismaClient, input: SeedMessagingInput)
       data: { lastReadSeq: 3 },
     });
   }
+
+  const reportCount = await db.messageReport.count({ where: { conversationId: group.id } });
+  if (reportCount === 0) {
+    const reported = await db.message.findFirst({
+      where: { conversationId: group.id, senderId: input.otherLevelId },
+      orderBy: { seq: "desc" },
+      select: { id: true },
+    });
+    if (reported) {
+      await db.messageReport.create({
+        data: {
+          universityId,
+          conversationId: group.id,
+          reporterId: input.verifiedId,
+          messageIds: [reported.id],
+          reason: "SPAM",
+          details: "Demo report for the moderation queue.",
+        },
+      });
+    }
+  }
 }

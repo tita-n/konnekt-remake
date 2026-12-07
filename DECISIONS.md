@@ -609,6 +609,28 @@ bucket estimates, which is enough to find a route regression.
 A sampled session is not measured at all when `saveData` is set, when offline,
 or when the browser lacks `PerformanceObserver`/`sendBeacon`. The client never
 retries or queues a failed beacon.
+## Message moderation (December 2026)
+
+### Report review is bounded context, not conversation access
+
+A moderator opening a message report gets the reported ids plus at most ten
+messages either side, capped at 21 rows. The report itself stores only ids, the
+reason and optional details — never a copy of the text. A decision is KEEP or
+REMOVE only; removing nulls body and media on every reported message, writes one
+`ModerationAction` per message, resolves the report and audits the count. Reusing
+the post-report suspend/warn flow would have implied conversation-wide access
+and account sanctions that the message report does not justify.
+
+### Data export includes messaging; deletion erases content now
+
+The account export adds the user's authored messages, conversation
+memberships (conversation type/name, not other members' content) and reports
+they filed. Account deletion keeps the 30-day `DELETED_PENDING` record, but
+authored message bodies and media are erased in the same request and replaced
+with the “Message deleted” tombstone other members already see. That matches
+the privacy policy and avoids leaving readable content behind during the grace
+period. The profile row itself is still purged after the 30 days.
+
 ## Admin safety (December 2026)
 
 ### Platform recovery is a workflow, not a console action
