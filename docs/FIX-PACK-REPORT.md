@@ -206,7 +206,8 @@ All decisions are in `DECISIONS.md` under "Staging fix pack (December 2026)".
 - `npm run check:test-floor` could not run locally because it expects the CI
   reports `test-results/{unit,integration,e2e}.json`; the floor was raised to
   unit 356 / integration 148 for CI to enforce.
-- Item 7's "PRs merged and staging deploy confirmed" is not claimed: the work is
-  verified locally on `main` and has not been split into small PRs or merged.
-  Splitting the six items into separate branches and waiting for each CI run was
-  not possible in this session; the local tree is the complete fix pack.
+- The work is on `fix/staging-fix-pack` and draft PR #62. It is one consolidated
+  PR rather than the requested small PRs per item; splitting and waiting for CI
+  on each was not possible in this session. Nothing is merged, no force-push was
+  used, and CI is not claimed green.
+- Item 7's "PRs merged and staging deploy confirmed" is not claimed.
