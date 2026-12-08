@@ -77,9 +77,11 @@ function storeTicketCode(eventId: string, code: string) {
 export function EventDetail({
   detail,
   currentUser,
+  shareAudiences,
 }: {
   detail: EventDetailResult;
   currentUser: { id: string; fullName: string; photoUrl: string | null };
+  shareAudiences: Array<{ id: string; label: string; path?: string[]; levels?: number[] }>;
 }) {
   const router = useRouter();
   const { event, permissions } = detail;
@@ -92,6 +94,12 @@ export function EventDetail({
   const [menuOpen, setMenuOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareable, setShareable] = useState(event.shareable);
+  const [feedComment, setFeedComment] = useState("");
+  const [feedAudienceId, setFeedAudienceId] = useState(shareAudiences[0]?.id ?? "");
+  const [feedLevels, setFeedLevels] = useState<number[]>([]);
+  const [feedBusy, setFeedBusy] = useState(false);
+  const [feedNotice, setFeedNotice] = useState<string | null>(null);
+  const feedAudience = shareAudiences.find((audience) => audience.id === feedAudienceId);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
@@ -150,6 +158,29 @@ export function EventDetail({
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't update sharing.");
+    }
+  };
+
+  const shareToFeed = async () => {
+    if (!feedAudience || feedBusy) return;
+    setFeedBusy(true);
+    setFeedNotice(null);
+    try {
+      await apiPost("/api/posts", {
+        type: "POST",
+        body: feedComment.slice(0, 500),
+        sharedEventId: event.id,
+        ...(feedAudience.path
+          ? { audience: { path: feedAudience.path, levels: feedLevels } }
+          : { audienceId: feedAudience.id }),
+      });
+      setFeedComment("");
+      setFeedNotice("Shared to your feed.");
+      router.refresh();
+    } catch (err) {
+      setFeedNotice(err instanceof Error ? err.message : "Couldn't share this event.");
+    } finally {
+      setFeedBusy(false);
     }
   };
 
@@ -389,6 +420,11 @@ export function EventDetail({
           Organisers can see the name, department and level of students who RSVP. You can hide your
           attendance from other students in Settings → Privacy.
         </p>
+        {detail.sharedByCount > 0 ? (
+          <p className="mt-1 text-tiny text-fg-subtle">
+            Shared {detail.sharedByCount} {detail.sharedByCount === 1 ? "time" : "times"} to Pulse
+          </p>
+        ) : null}
 
         {rsvpStatus === "WAITLISTED" ? (
           <p className="mt-3 rounded-card border border-warning/40 bg-warning-soft p-3 text-small font-semibold text-fg">
@@ -594,6 +630,9 @@ export function EventDetail({
         <SheetAction onClick={() => { setMenuOpen(false); setShareOpen(true); }} icon={<Share2 aria-hidden="true" className="size-5" />}>
           Share event
         </SheetAction>
+        <SheetAction onClick={() => { setMenuOpen(false); setShareOpen(true); }} icon={<MessageCircle aria-hidden="true" className="size-5" />}>
+          Share to feed
+        </SheetAction>
         {permissions.canCancel ? (
           <SheetAction onClick={() => { setMenuOpen(false); setCancelOpen(true); }} icon={<X aria-hidden="true" className="size-5" />} danger>
             Cancel event
@@ -649,6 +688,78 @@ export function EventDetail({
             <ButtonLink href={`/e/${event.id}`} variant="ghost">
               Open preview
             </ButtonLink>
+          </div>
+
+          <div className="border-t border-border pt-3">
+            <p className="text-small font-semibold text-fg">Share to feed</p>
+            <p className="mt-1 text-tiny text-fg-muted">
+              Adds a post with this event card. Only people who can see the event see its details.
+            </p>
+            <label htmlFor="event-share-comment" className="mt-2 block text-tiny font-semibold text-fg">
+              Comment (optional)
+            </label>
+            <textarea
+              id="event-share-comment"
+              value={feedComment}
+              onChange={(change) => setFeedComment(change.target.value.slice(0, 500))}
+              rows={3}
+              maxLength={500}
+              placeholder="Why should people come?"
+              className="mt-1 w-full rounded-button border border-border bg-bg px-3 py-2 text-small text-fg"
+            />
+            <p className="mt-1 text-right text-tiny text-fg-subtle">{feedComment.length}/500</p>
+            <label htmlFor="event-share-audience" className="mt-2 block text-tiny font-semibold text-fg">
+              Post audience
+            </label>
+            <select
+              id="event-share-audience"
+              value={feedAudienceId}
+              onChange={(change) => {
+                setFeedAudienceId(change.target.value);
+                setFeedLevels([]);
+                setFeedNotice(null);
+              }}
+              className="mt-1 min-h-11 w-full rounded-button border border-border bg-bg px-3 text-small text-fg"
+            >
+              {shareAudiences.map((audience) => (
+                <option key={audience.id} value={audience.id}>
+                  {audience.label}
+                </option>
+              ))}
+            </select>
+            {feedAudience?.path && (feedAudience.levels ?? []).length > 0 ? (
+              <fieldset className="mt-2">
+                <legend className="text-tiny font-semibold text-fg">Levels (none means all)</legend>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {(feedAudience.levels ?? []).map((level) => {
+                    const checked = feedLevels.includes(level);
+                    return (
+                      <label key={level} className="inline-flex min-h-11 items-center gap-1.5 text-small text-fg">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setFeedLevels((current) =>
+                              current.includes(level) ? current.filter((item) => item !== level) : [...current, level],
+                            )
+                          }
+                          className="size-5 accent-[var(--accent)]"
+                        />
+                        {level}L
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ) : null}
+            <Button className="mt-2 w-full" loading={feedBusy} onClick={() => void shareToFeed()} disabled={!feedAudience}>
+              Share to feed
+            </Button>
+            {feedNotice ? (
+              <p role="status" className="mt-2 text-small text-fg-muted">
+                {feedNotice}
+              </p>
+            ) : null}
           </div>
           <FormMessage error={error} message={null} />
         </div>

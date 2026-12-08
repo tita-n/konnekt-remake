@@ -38,6 +38,7 @@ import { BottomSheet, Dialog } from "@/components/ui/overlays";
 import { useToast } from "@/components/providers/toast-provider";
 import { cn, formatCount, timeAgo } from "@/lib/utils";
 import { RichText } from "./rich-text";
+import { EventShareCard } from "./event-share-card";
 
 function editedRecently(post: PostView): boolean {
   if (!post.editedAt) return false;
@@ -490,6 +491,8 @@ export function PostCard({
                 </p>
               </Link>
             ) : null}
+
+            {local.eventCard ? <EventShareCard card={local.eventCard} /> : null}
 
             {local.media.length > 0 ? (
               <MediaGrid media={local.media} onOpen={(index) => { setViewerIndex(index); setViewerZoomed(false); setViewerOpen(true); }} />

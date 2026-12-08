@@ -84,10 +84,13 @@ an unknown, foreign or hidden id is indistinguishable from a missing one.
 
 ## Known limits
 
-- There is no scheduled purge worker; account deletion erases message content
-  immediately but the profile row stays `DELETED_PENDING` until an operator purge,
-  not an automated hard delete.
-- Realtime Ably push is exercised at the unit/contract layer only; CI has no
-  Ably key, so the browser falls back to polling.
+- Account deletion erases message content immediately and keeps a
+  `DELETED_PENDING` tombstone. After the 30-day grace period the identity fields
+  and auth artefacts are purged by `account-purge.ts`, called by a daily staging
+  workflow and lazily at sign-in; the row itself remains because authored posts
+  and moderation history reference it.
+- Realtime Ably push is exercised at the unit/contract layer in CI (no Ably key)
+  and against the real service by `staging-realtime.yml` when `ABLY_API_KEY` is
+  present in the staging environment.
 - The UI audit relay is only triggered for `ui/**` branches; Phase 4 validation
   used the audit route list plus Playwright axe scans.

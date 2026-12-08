@@ -1,5 +1,7 @@
 import "server-only";
 import { platformDb } from "@/lib/db/platform";
+import { tenantDb } from "@/lib/db/tenant";
+import { purgeAccount } from "@/lib/services/account-purge";
 import { verifyPassword } from "@/lib/auth/password";
 import { normalizeMatric } from "@/lib/domain/matric";
 
@@ -42,6 +44,7 @@ export async function authenticate(
       email: true,
       username: true,
       passwordHash: true,
+      purgeAfter: true,
       university: { select: { status: true, slug: true } },
     },
   });
@@ -49,6 +52,13 @@ export async function authenticate(
   const passwordOk = user ? await verifyPassword(user.passwordHash, password) : await verifyPassword(DUMMY_HASH, password);
 
   if (!user || !passwordOk) return { ok: false, reason: "INVALID" };
+  // Lazy purge: if the grace period expired while no worker ran, erase the
+  // account now and treat the sign-in as an unknown account. Never let an
+  // expired deletion be cancelled by logging back in.
+  if (user.status === "DELETED_PENDING" && user.purgeAfter && user.purgeAfter <= new Date()) {
+    await purgeAccount(tenantDb(user.universityId), user.id).catch(() => undefined);
+    return { ok: false, reason: "INVALID" };
+  }
   // DELETED_PENDING users can still sign in to cancel their deletion.
   if (user.university.status === "OFF") return { ok: false, reason: "UNIVERSITY_OFF" };
 

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { loginAs } from "./helpers";
+import { login, loginAs } from "./helpers";
 
 const SERIOUS = new Set(["serious", "critical"]);
 
@@ -81,6 +81,85 @@ test.describe("messaging", () => {
     await expect(page.getByText("Reported", { exact: true }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Keep messages" })).toBeVisible();
     await scan(page, "message report queue");
+  });
+
+  test("the Inbox tab opens the real inbox with a new-message control", async ({ page }) => {
+    test.setTimeout(90_000);
+    await loginAs(page, "student");
+    await page.goto("/pulse", { waitUntil: "networkidle" });
+    await page.locator('a[href="/inbox"]:visible').first().click();
+    await page.waitForURL(/\/inbox$/, { timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Chats/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Requests/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New message" })).toBeVisible();
+    await scan(page, "inbox entry point");
+  });
+
+  test("the new message sheet offers search, recents, follows and groups", async ({ page }) => {
+    test.setTimeout(90_000);
+    await loginAs(page, "student");
+    await page.goto("/inbox", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "New message" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "New message" })).toBeVisible();
+    await expect(dialog.getByLabel("Search students")).toBeVisible();
+    await expect(dialog.getByRole("radio", { name: "Create group" })).toBeVisible();
+    await expect(dialog.getByText(/Recent|People you follow/).first()).toBeVisible();
+    await scan(page, "new message sheet");
+  });
+
+  test("another student's profile offers Message next to Follow and opens a chat", async ({ page }) => {
+    test.setTimeout(90_000);
+    await loginAs(page, "student");
+    await page.goto("/profile/aisha_bello", { waitUntil: "networkidle" });
+    const message = page.getByRole("button", { name: /^(Message|Send message request to) Aisha Bello/ });
+    await expect(message).toBeVisible();
+    await expect(page.getByRole("button", { name: /Follow|Following/ }).first()).toBeVisible();
+    await message.click();
+    await page.waitForURL(/\/inbox\/[^/]+$/, { timeout: 20_000 });
+    await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
+  });
+
+  test("people rows and follower lists expose a named Message action", async ({ page }) => {
+    test.setTimeout(90_000);
+    await loginAs(page, "student");
+    await page.goto("/people", { waitUntil: "networkidle" });
+    const rowAction = page.getByRole("button", { name: /^(Message|Send message request to) / }).first();
+    await expect(rowAction).toBeVisible();
+    await rowAction.click();
+    await page.waitForURL(/\/inbox\/[^/]+$/, { timeout: 20_000 });
+
+    await page.goto("/profile/aisha_bello/followers", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Followers", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(Message|Send message request to) / }).first()).toBeVisible();
+  });
+
+  test("an empty inbox offers Find people and New message", async ({ page }) => {
+    test.setTimeout(90_000);
+    await login(page, "quiet@nova.edu.ng");
+    await page.goto("/inbox", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Your inbox is quiet" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Find people" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New message" }).first()).toBeVisible();
+    await page.getByRole("radio", { name: /Requests/ }).click();
+    await expect(page.getByText(/Requests are first messages/)).toBeVisible();
+  });
+
+  test("a first follow shows a one-time hint pointing at Message", async ({ page }) => {
+    test.setTimeout(90_000);
+    await login(page, "quiet@nova.edu.ng");
+    await page.goto("/profile/aisha_bello", { waitUntil: "networkidle" });
+    const follow = page.getByRole("button", { name: "Follow", exact: true });
+    if (await follow.isVisible().catch(() => false)) {
+      await follow.click();
+    } else {
+      await page.getByRole("button", { name: "Following", exact: true }).click();
+      await page.getByRole("button", { name: "Follow", exact: true }).click();
+    }
+    await expect(page.getByText(/You can start a chat with the Message button above/)).toBeVisible();
+    await page.getByRole("button", { name: "Dismiss messaging hint" }).click();
+    await expect(page.getByText(/You can start a chat with the Message button above/)).toHaveCount(0);
   });
 
   test("group thread and details are usable and accessible", async ({ page }) => {

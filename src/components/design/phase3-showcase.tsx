@@ -252,7 +252,7 @@ export function Phase3Showcase({ screen }: { screen: string }) {
     const [event, over] = map[screen] ?? [EVENTS.open, {}];
     return (
       <main className="mx-auto w-full max-w-feed pb-4">
-        <EventDetail detail={detailFor(event, over)} currentUser={PEOPLE[0]!} />
+        <EventDetail detail={detailFor(event, over)} currentUser={PEOPLE[0]!} shareAudiences={[]} />
       </main>
     );
   }

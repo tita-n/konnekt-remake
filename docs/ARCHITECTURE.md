@@ -308,4 +308,16 @@ reports and can only keep or remove the reported messages.
 conversation memberships and filed message reports. It never includes another
 member's messages. Account deletion keeps the 30-day `DELETED_PENDING` record,
 but erases the caller's authored message bodies and media immediately, leaving
-the tombstone other members already see. No purge worker is part of Phase 4.
+the tombstone other members already see. Once `purgeAfter` passes,
+`src/lib/services/account-purge.ts` erases the remaining identifying fields and
+auth artefacts; a daily staging workflow calls the secret-protected cron route,
+and sign-in runs the same purge lazily. The row itself stays as a tombstone
+because posts and moderation history reference it.
+
+**Event shares.** A share is a normal `Post` with a nullable `sharedEventId`, so
+it inherits post limits, moderation, reports and audience rules instead of a
+parallel object. A partial unique index allows one share per user, event and
+audience kind. Serialization builds a viewer-checked `eventCard` with the
+viewer's RSVP and falls back to an unavailable card with no event fields, so a
+narrower event cannot leak through the feed, hashtag pages, previews or a cached
+payload. A shared-by count is a count of live share posts.

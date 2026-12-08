@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth/guards";
 import { loadSocialViewer } from "@/lib/services/social";
 import { getEventDetail } from "@/lib/services/events";
+import { composerAudiences } from "@/lib/services/posts";
+import { advancedAudienceScopes } from "@/lib/services/audience";
 import { EventDetail } from "@/components/events/event-detail";
 
 export const dynamic = "force-dynamic";
@@ -20,11 +22,26 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   const detail = await getEventDetail(viewer, id).catch(() => null);
   if (!detail) notFound();
 
+  const [audiences, advanced] = await Promise.all([
+    Promise.resolve(composerAudiences(viewer)),
+    advancedAudienceScopes(viewer, "post"),
+  ]);
+  const shareAudiences = [
+    ...audiences.map((audience) => ({ id: audience.id, label: audience.label })),
+    ...advanced.map((scope) => ({
+      id: `advanced:${scope.id}`,
+      label: `${scope.label} (levels)`.trim(),
+      path: scope.path,
+      levels: scope.levels,
+    })),
+  ];
+
   return (
     <div className="mx-auto w-full max-w-2xl">
       <EventDetail
         detail={detail}
         currentUser={{ id: viewer.userId, fullName: viewer.fullName, photoUrl: viewer.photoUrl }}
+        shareAudiences={shareAudiences}
       />
     </div>
   );

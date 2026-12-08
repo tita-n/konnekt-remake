@@ -261,6 +261,18 @@ async function main() {
     level: 300,
     matric: "SWE/2023/0021",
   });
+  // Verified, with no conversations and no follows, so the empty inbox and the
+  // first-follow messaging hint have deterministic fixtures in e2e.
+  await account({
+    email: "quiet@nova.edu.ng",
+    username: "sade_adebayo",
+    fullName: "Sade Adebayo",
+    status: "VERIFIED",
+    departmentKey: "swe",
+    level: 300,
+    matric: "SWE/2023/0912",
+    bio: "New to Konnekt and still finding my way around campus.",
+  });
   const otherDept = await account({
     email: "otherdept@nova.edu.ng",
     username: "ngozi_eze",
@@ -288,6 +300,13 @@ async function main() {
     level: 100,
     matric: "SWE/2026/0001",
   });
+  // One deterministic follow so follower lists are not empty in e2e. Counter
+  // updates mirror the follow service, not a display shortcut.
+  if (!(await db.follow.findFirst({ where: { followerId: fresher.id, followedId: levelmate.id } }))) {
+    await db.follow.create({ data: { universityId: university.id, followerId: fresher.id, followedId: levelmate.id } });
+    await db.user.update({ where: { id: levelmate.id }, data: { followerCount: { increment: 1 } } });
+    await db.user.update({ where: { id: fresher.id }, data: { followingCount: { increment: 1 } } });
+  }
   const officer = await account({
     email: "officer@nova.edu.ng",
     username: "college_officer",

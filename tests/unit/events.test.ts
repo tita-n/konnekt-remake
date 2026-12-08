@@ -261,9 +261,11 @@ describe("announcement rules", () => {
     expect(canSeeAnnouncement(path, { ...base, status: "SCHEDULED" }, now)).toBe(false);
     expect(canSeeAnnouncement(path, { ...base, publishedAt: new Date("2026-11-26T09:00:00.000Z") }, now)).toBe(false);
     expect(canSeeAnnouncement(path, { ...base, audiencePath: [UNI, "other"] }, now)).toBe(false);
-    // One public branch plus every non-level scope prefix twice: once for an
-    // empty level set and once for the viewer's current level.
-    expect(visibleAnnouncementFilter(path, now).OR).toHaveLength(1 + 2 * (path.length - 2));
+    // One public branch, the public path narrowed to the viewer's level, and
+    // every non-level scope prefix twice: once for an empty level set and once
+    // for the viewer's current level. The public-level branch is what makes a
+    // CUSTOM university-wide level audience reach the candidate query.
+    expect(visibleAnnouncementFilter(path, now).OR).toHaveLength(2 + 2 * (path.length - 2));
   });
 
   it("validates schedules, critical limits and PDF attachments", () => {

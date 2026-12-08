@@ -71,10 +71,19 @@ test.describe("Events and the official channel", () => {
     const eventUrl = page.url();
 
     await switchUser(page, "levelmate@nova.edu.ng");
+    // The real hub, not just the detail page, must list another student's
+    // university-audience event.
+    await page.goto("/events", { waitUntil: "networkidle" });
+    await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible({ timeout: 20_000 });
     await page.goto(eventUrl, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await page.getByRole("button", { name: "I'm going", exact: true }).click();
     await expect(page.getByRole("heading", { name: "You're going!" })).toBeVisible();
+
+    // A student at another university must never see it in the hub.
+    await switchUser(page, "student@lakeside.edu.ng");
+    await page.goto("/events", { waitUntil: "networkidle" });
+    await expect(page.getByText(title)).toHaveCount(0);
   });
 
   test("a full event waitlists a student and promotes them when a seat opens", async ({ page }) => {
