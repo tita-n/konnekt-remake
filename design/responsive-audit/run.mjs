@@ -338,6 +338,72 @@ async function resolveTokens(prisma, resolvers) {
  * that matters. A fill that cannot find its field is reported as an action error,
  * never skipped.
  */
+/**
+ * The live collectors of the run in progress, so a crash still leaves a report.
+ *
+ * When the engine died mid-run the workflow published nothing: the sticky audit
+ * comment fell back to "could not produce `summary.json`" and whoever pushed was
+ * sent to a log they may not be able to read at all. The failure then looked
+ * identical whether the config had a typo, a seeded session had expired or a
+ * page started answering 5xx — three different jobs. Nothing is softened here:
+ * the run still exits non-zero, and `UI_AUDIT_STRICT` still fails on defects.
+ * The only change is that a broken audit now says which routes broke it.
+ */
+let crashContext = null;
+
+async function writeCrashReport(reason) {
+  // A completed run has already written the full report; the crash path must not
+  // replace it with the partial one.
+  if (!crashContext || crashContext.reported) return;
+  const { defects = [], routeErrors = [], screenshots = [], skipped = [], widths = [], themes = [], outDir, startedAt = Date.now(), args = {}, routeStates = 0, resolverError = null } = crashContext;
+  const evidence = [...new Map(routeErrors.map((entry) => [`${entry.route}|${entry.message}`, entry])).values()].slice(0, 12);
+  const summary = {
+    schemaVersion: 1,
+    engine: "design/responsive-audit",
+    generatedAt: new Date().toISOString(),
+    branch: process.env.UI_AUDIT_BRANCH ?? process.env.GITHUB_HEAD_REF ?? null,
+    commit: process.env.UI_AUDIT_COMMIT ?? process.env.GITHUB_SHA ?? null,
+    runNumber: Number.parseInt(args.run ?? process.env.UI_AUDIT_RUN ?? "0", 10) || 0,
+    prNumber: Number.parseInt(args.pr ?? process.env.UI_AUDIT_PR ?? "0", 10) || 0,
+    durationMs: Date.now() - startedAt,
+    widths,
+    themes,
+    fatal: reason,
+    routeErrors,
+    routesSkipped: skipped,
+    resolverError,
+    screenshots,
+    // The published comment only renders `defects`, so the failure has to travel
+    // as rows there — under a rule name nobody can mistake for a layout bug.
+    defects: [
+      ...evidence.map((entry) => ({
+        route: entry.path ?? entry.route,
+        state: "audit infrastructure",
+        routeId: entry.route,
+        group: "infrastructure",
+        groupLabel: "Audit infrastructure",
+        width: entry.width ?? 0,
+        theme: entry.theme ?? "n/a",
+        rule: "audit-infrastructure",
+        selector: entry.message,
+        value: `the run stopped before measuring everything: ${reason}`.slice(0, 220),
+        severity: "critical",
+      })),
+      ...defects,
+    ],
+    distinct: [],
+    totals: {
+      routeStates,
+      defects: defects.length,
+      distinctDefects: 0,
+      screenshots: screenshots.length,
+      routeErrors: routeErrors.length,
+    },
+  };
+  await writeFile(path.join(outDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+  console.error(`Wrote a crash report to ${path.join(outDir, "summary.json")} (${routeErrors.length} route errors, ${defects.length} defects measured before the crash)`);
+}
+
 async function runAction(page, action) {
   if (action.type === "fill") {
     try {
@@ -1142,6 +1208,7 @@ async function run() {
   const routeErrors = [];
   const cappedNotes = new Map();
   const screenshots = [];
+  crashContext = { defects, routeErrors, screenshots, skipped, resolverError, widths, themes, outDir, startedAt, args, routeStates: 0 };
   let defectShotCount = 0;
   let overviewShotCount = 0;
   let evidenceShotCount = 0;
@@ -1207,6 +1274,7 @@ async function run() {
             }
             await page.waitForTimeout(80);
             routeStates += 1;
+            crashContext.routeStates = routeStates;
 
             const finalPath = new URL(page.url()).pathname;
             if (task.role !== "anonymous" && finalPath.startsWith("/login")) {
@@ -1329,13 +1397,18 @@ async function run() {
     await browser.close();
   }
 
+  // Two conditions that mean the run measured nothing useful — a server answering
+  // 5xx, and authenticated routes bouncing to login. They stay fatal, but they are
+  // collected here so the summary is written first and names the routes instead
+  // of leaving "0 defects" next to a red tick.
+  const infrastructureFailures = [];
   const serverErrors = routeErrors.filter((entry) => /^HTTP 5/.test(entry.message));
   if (serverErrors.length > 20) {
-    throw new Error(`Audit server returned ${serverErrors.length} 5xx responses; treating as infrastructure failure`);
+    infrastructureFailures.push(`Audit server returned ${serverErrors.length} 5xx responses; treating as infrastructure failure`);
   }
   const loginRedirects = routeErrors.filter((entry) => entry.message === "redirected to login");
   if (loginRedirects.length > 5) {
-    throw new Error(`Authenticated audit routes redirected to login ${loginRedirects.length} times; check the seeded sessions`);
+    infrastructureFailures.push(`Authenticated audit routes redirected to login ${loginRedirects.length} times; check the seeded sessions`);
   }
 
   defects.sort(
@@ -1385,6 +1458,7 @@ async function run() {
     resolverError,
     seedKeys: Object.keys(tokens),
     routeErrors,
+    fatal: infrastructureFailures.length > 0 ? infrastructureFailures.join("; ") : null,
     reportingCaps: [...cappedNotes.values()],
     defects,
     distinct,
@@ -1410,6 +1484,7 @@ async function run() {
   };
 
   await writeFile(path.join(outDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+  crashContext.reported = true;
   const markdown = buildSummaryMarkdown(summary, { resultsPath: `${prNumber}/${runNumber}` });
   const byRule = new Map();
   for (const item of distinct) byRule.set(item.rule, (byRule.get(item.rule) ?? 0) + 1);
@@ -1443,9 +1518,19 @@ async function run() {
     `UI audit (${summary.engine}): ${defects.length} defects / ${distinct.length} distinct, ${screenshots.length} screenshots, ${routeErrors.length} route errors in ${Math.round((Date.now() - startedAt) / 1000)}s`,
   );
   console.log(`Wrote ${path.join(outDir, "summary.json")}`);
+
+  // Fatal, and still fatal once the report exists: `UI_AUDIT_STRICT` only reads
+  // defect counts, so an infrastructure failure has to fail the step by itself or
+  // a broken audit server would look like a clean UI run.
+  if (infrastructureFailures.length > 0) throw new Error(infrastructureFailures.join("; "));
 }
 
-await run().catch((error) => {
-  console.error(error instanceof Error ? error.stack ?? error.message : error);
+await run().catch(async (error) => {
+  const reason = error instanceof Error ? error.stack ?? error.message : String(error);
+  console.error(reason);
+  // Anything that escaped the run — a config typo, a resolver the engine does not
+  // know, a page that threw inside the measurement pass — still owes the branch a
+  // report, because "no summary" tells a reviewer nothing about which.
+  await writeCrashReport(reason.split("\n")[0].slice(0, 300)).catch(() => undefined);
   process.exit(1);
 });
