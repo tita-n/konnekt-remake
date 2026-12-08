@@ -571,7 +571,7 @@
             { "type": "click", "role": "button", "name": "New message" },
             { "type": "click", "role": "radio", "name": "Create group" },
             { "type": "fill", "role": "textbox", "name": "Group name", "value": "CSC 204 reading group" },
-            { "type": "fill", "role": "textbox", "name": "Search students", "value": "Aisha", "settle": 900 },
+            { "type": "fill", "role": "textbox", "name": "Search students", "value": "Aisha", "settle": 2500 },
             { "type": "click", "selector": "dialog[open] button:has-text(\"Aisha Bello\")" }
           ]
         },

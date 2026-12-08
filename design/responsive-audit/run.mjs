@@ -1370,7 +1370,17 @@ async function run() {
             // status and moving on keeps the defect list to things that exist, and
             // the route error below is still fatal through the infrastructure gate.
             if (status && status >= 500) {
-              routeErrors.push({ route: route.id, path: route.path, width, theme: task.theme, message: `HTTP ${status}` });
+              // Keep a short, tag-stripped excerpt so the report says which server
+              // fault it was instead of only the status code.
+              const detail = await response.text().catch(() => "");
+              routeErrors.push({
+                route: route.id,
+                path: route.path,
+                width,
+                theme: task.theme,
+                message: `HTTP ${status}`,
+                detail: detail.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240),
+              });
               notMeasured.set(route.id, (notMeasured.get(route.id) ?? 0) + 1);
               continue;
             }
