@@ -33,6 +33,7 @@ export function FollowButton({
     setBusy(true);
     try {
       await apiPost<{ following: boolean }>("/api/follow", { username, follow: next });
+      if (next) window.dispatchEvent(new CustomEvent("konnekt:followed", { detail: { username } }));
     } catch (error) {
       setFollowing(!next);
       toast({

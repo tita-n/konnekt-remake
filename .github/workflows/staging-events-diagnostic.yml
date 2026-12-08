@@ -1,0 +1,50 @@
+name: Staging events diagnostic
+
+# Read-only. Counts only: events by audience/status/organiser, upcoming events
+# and how many the Events hub loader shows a synthetic viewer of each kind.
+# No titles, names, usernames, ids or other personal data are printed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  events:
+    runs-on: ubuntu-latest
+    # The only environment this job may use. No production environment exists.
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Refuse any environment other than staging
+        env:
+          EVENTS_DIAGNOSTIC_ENV: ${{ vars.EVENTS_DIAGNOSTIC_ENV }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENTS_DIAGNOSTIC_ENV:-staging}" != "staging" ]; then
+            echo "::error::This diagnostic is staging-only."
+            exit 1
+          fi
+      - name: Count events
+        env:
+          EVENTS_DIAGNOSTIC_ENV: staging
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::DATABASE_URL is not set in the staging environment."
+            exit 1
+          fi
+          node --conditions=react-server --import tsx scripts/events-diagnostic.ts | tee events-diagnostic.json
+          {
+            echo "## Events diagnostic (counts only)"
+            echo '```json'
+            cat events-diagnostic.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

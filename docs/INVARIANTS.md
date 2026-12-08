@@ -107,3 +107,5 @@
 | Account deletion erases authored messages | `tests/integration/messaging.test.ts` | `erases authored messages when the account is deleted` |
 | Group read cursors are never exposed to peers | `tests/integration/messaging.test.ts` | `never exposes another member's read cursor in a group` |
 | A client resumes from its stored seq without a gap | `tests/integration/messaging.test.ts` | `fills a client gap with messages after the stored seq` |
+| Event shares never leak a narrower event | `tests/integration/event-share.test.ts` | `never leaks a narrower event to a viewer outside its audience`; `rejects sharing a hidden or nonexistent event` |
+| Account purge erases identifying data and is idempotent | `tests/integration/account-purge.test.ts` | `erases personal data but keeps the tombstone and authored content`; `is idempotent` |

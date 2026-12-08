@@ -89,6 +89,9 @@ rechecked server-side before any post is shared.
 4. Verify `GET /api/realtime/token` returns `mode: "ably"` and a token, and that
    the browser connects to `inbox:<id>` only.
 5. To disable push without a deploy, set `REALTIME_MODE=polling` and redeploy.
+6. Run **Actions → Staging realtime round trip** once `ABLY_API_KEY` is set. It
+   mints a subscribe-only token, subscribes to a throwaway `inbox:` channel,
+   publishes a pointer with the root key and verifies the five-field payload.
 
 Free-package headroom and the math for the 5,000-student target are in
 `docs/CAPACITY.md`.

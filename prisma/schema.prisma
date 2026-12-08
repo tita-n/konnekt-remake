@@ -697,6 +697,8 @@ model Post {
   audienceLevels    Int[]        @default([])
   audienceKind      AudienceKind @default(PUBLIC)
   repostOfId        String?
+  /// Set when this post shares an event to the feed; null for every other post.
+  sharedEventId     String?
   /// Set for a REPOST row; null for every other post type.
   repostKind        RepostKind?
   questionTitle     String?
@@ -720,8 +722,9 @@ model Post {
   author          User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
   communityId     String?
   community       Community?     @relation(fields: [communityId], references: [id], onDelete: SetNull)
-  repostOf        Post?          @relation("Reposts", fields: [repostOfId], references: [id], onDelete: SetNull)
-  reposts         Post[]         @relation("Reposts")
+    repostOf        Post?        @relation("Reposts", fields: [repostOfId], references: [id], onDelete: SetNull)
+  reposts         Post[]       @relation("Reposts")
+  sharedEvent     Event?       @relation("EventShares", fields: [sharedEventId], references: [id], onDelete: SetNull)
   acceptedComment Comment?       @relation("AcceptedAnswer", fields: [acceptedCommentId], references: [id], onDelete: SetNull)
   media           PostMedia[]
   poll            Poll?
@@ -738,6 +741,7 @@ model Post {
   @@index([repostOfId])
   @@index([createdAt])
   @@index([universityId, authorId, repostKind, createdAt])
+  @@index([universityId, sharedEventId])
 }
 
 model PostRevision {
@@ -1387,6 +1391,7 @@ model Event {
   place           CampusPlace?     @relation(fields: [placeId], references: [id], onDelete: SetNull)
 
   rsvps    EventRsvp[]
+  sharedPosts Post[] @relation("EventShares")
   tickets  EventTicket[]
   staff    EventStaff[]
   checkIns EventCheckIn[]

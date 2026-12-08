@@ -1,0 +1,44 @@
+name: Staging realtime round trip
+
+# Optional. Staging-only: names the staging environment and refuses to run from
+# a non-main ref. Proves the Ably publish/subscribe path with a real key; when
+# the secret is absent it records a notice and exits successfully because CI's
+# contract tests remain the merge gate.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: staging-realtime
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  round-trip:
+    name: Publish and receive a pointer
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: staging
+    env:
+      ABLY_API_KEY: ${{ secrets.ABLY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Round trip through Ably
+        run: |
+          set -euo pipefail
+          if [ -z "${ABLY_API_KEY:-}" ]; then
+            echo "::notice title=Realtime round trip skipped::ABLY_API_KEY is not set in the staging environment."
+            exit 0
+          fi
+          node --import tsx scripts/realtime-roundtrip.ts

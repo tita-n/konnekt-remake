@@ -14,7 +14,7 @@ import {
   validatePollOptions,
   visibleAudiencePaths,
 } from "@/lib/domain/posts";
-import { visibleAudienceConditions } from "@/lib/domain/audience";
+import { isPublicScope, visibleAudienceConditions } from "@/lib/domain/audience";
 import { audienceOptionsFor, buildStudentPath, canSee } from "@/lib/domain/academic";
 import { decodeTimeCursor, encodeTimeCursor } from "@/lib/posts/cursor";
 
@@ -152,7 +152,11 @@ describe("audience visibility", () => {
       const filter = visibleAudienceConditions(viewer);
       const inFilter = filter.some((clause) => {
         if ("audienceKind" in clause) {
-          return clause.audienceKind === post.audienceKind && clause.audienceLevels.equals.length === 0;
+          if (clause.audienceKind !== post.audienceKind) return false;
+          if (!isPublicScope(post.audiencePath)) return false;
+          const levels = post.audienceLevels ?? [];
+          if ("has" in clause.audienceLevels) return levels.includes(Number(clause.audienceLevels.has));
+          return clause.audienceLevels.equals.length === 0 && levels.length === 0;
         }
         const pathMatches =
           clause.audiencePath.equals.length === post.audiencePath.length &&

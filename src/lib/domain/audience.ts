@@ -134,6 +134,12 @@ export function visibleAudienceConditions(viewerPath: StudentPath): AudienceCond
           audienceLevels: { has: level },
         }),
       ),
+    // University-wide ("PUBLIC" scope) targeting narrowed to the viewer's
+    // level. The stored kind for this combination is CUSTOM, so the branch is
+    // keyed on the path rather than the kind. Without it a CUSTOM audience such
+    // as Freshers' 100L is readable by canSeeAudience but never reaches the
+    // candidate rows.
+    { audiencePath: { equals: ["PUBLIC"] }, audienceLevels: { has: level } },
   ];
 }
 

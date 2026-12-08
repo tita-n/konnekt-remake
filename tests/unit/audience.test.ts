@@ -181,9 +181,15 @@ describe("scope and level plumbing", () => {
   it("builds a filter with the level predicate in the same clause as the path", () => {
     const filter = { OR: visibleAudienceConditions(path(300)) };
     const pathClauses = filter.OR.filter((clause) => "audiencePath" in clause);
-    expect(pathClauses).toHaveLength(6);
-    expect(pathClauses.filter((clause) => "has" in clause.audienceLevels)).toHaveLength(3);
+    // Public, three scope prefixes, their three level-narrowed variants, and the
+    // university-wide "PUBLIC" scope narrowed to the viewer's level.
+    expect(pathClauses).toHaveLength(7);
+    expect(pathClauses.filter((clause) => "has" in clause.audienceLevels)).toHaveLength(4);
     expect(filter.OR[0]).toEqual({ audienceKind: "PUBLIC", audienceLevels: { equals: [] } });
+    expect(pathClauses).toContainEqual({
+      audiencePath: { equals: ["PUBLIC"] },
+      audienceLevels: { has: 300 },
+    });
   });
 
   it("renders plain-language level phrases", () => {

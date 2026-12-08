@@ -352,6 +352,21 @@ async function main() {
     interests: ["Design", "Coding", "Photography"],
   });
 
+  // A verified student with no conversations or follows, so the empty inbox
+  // and first-follow guidance can be exercised without inventing state in a
+  // test. Never linked from demo navigation.
+  await upsertUser({
+    email: "quiet@nova.edu.ng",
+    username: "sade_adebayo",
+    fullName: "Sade Adebayo",
+    status: "VERIFIED",
+    departmentKey: "dept-swe",
+    level: 300,
+    matric: "SWE/2023/0912",
+    bio: "New to Konnekt and still finding my way around campus.",
+    interests: ["Music"],
+  });
+
   const otherLevel = await upsertUser({
     email: "otherlevel@nova.edu.ng",
     username: "tunde_adeyemi",

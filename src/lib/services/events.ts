@@ -519,6 +519,8 @@ export interface EventDetailResult {
     replies: Array<{ id: string; body: string; createdAt: string; author: { id: string; username: string; fullName: string; photoUrl: string | null } }>;
   }>;
   commentCount: number;
+  /** Active feed shares; counts only, never the sharers' identities. */
+  sharedByCount: number;
   changeLog: MaterialChange[];
   rsvpOpen: boolean;
   checkInOpen: boolean;
@@ -537,7 +539,7 @@ export async function getEventDetail(
   if (!viewerCanSeeRow(viewer, row, context)) throw EVENT_NOT_AVAILABLE;
 
   const actor = await loadEventActorContext(db, viewer, row);
-  const [rsvp, ticket, attendeeRows, hiddenAttendees, updates, commentRows, changeLog] = await Promise.all([
+  const [rsvp, ticket, attendeeRows, hiddenAttendees, updates, commentRows, changeLog, sharedByCount] = await Promise.all([
     db.eventRsvp.findUnique({
       where: { eventId_userId: { eventId: row.id, userId: viewer.userId } },
       select: { status: true },
@@ -592,6 +594,7 @@ export async function getEventDetail(
       },
     }),
     Promise.resolve(parseMaterialChanges(row.materialChanges)),
+    db.post.count({ where: { sharedEventId: row.id, status: "ACTIVE" } }),
   ]);
 
   const visibleAttendees = attendeeRows.filter(
@@ -663,6 +666,7 @@ export async function getEventDetail(
       })),
     })),
     commentCount: visibleComments.reduce((sum, comment) => sum + 1 + comment.replies.length, 0),
+    sharedByCount,
     changeLog,
     rsvpOpen: rsvpIsOpen(row),
     checkInOpen: window.open,

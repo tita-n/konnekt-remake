@@ -649,3 +649,42 @@ database-backed last-platform-admin guard. Role changes revoke the target's
 sessions. Suspending a platform admin deliberately keeps their sessions so the
 platform console remains reachable; the shared app API rejects suspended
 sessions.
+
+## Staging fix pack (December 2026)
+
+### Event shares are posts with one event reference
+
+A shared event is a normal `Post` with a nullable `sharedEventId`, created
+through `createPost` so post limits, moderation, reports and audience rules all
+apply unchanged. One student may share one event once per audience kind; a
+partial unique index enforces it without blocking a later re-share to a
+different audience. The share carries an optional comment and never copies the
+event; serialization embeds a viewer-checked card and renders a neutral
+unavailable card when the viewer cannot see the event, so a narrower event
+cannot leak through the feed, a hashtag page, a preview or a cached payload.
+
+### Purge is anonymisation, not row deletion
+
+Accounts past `purgeAfter` have every identifying field and auth artefact
+erased, but the user row remains as a `DELETED_PENDING` tombstone. Posts,
+comments, reports and moderation actions reference it, several relations are
+`Restrict`, and hard deletion would either fail or erase the moderation trail.
+The tombstone cannot sign in (email, username and password hash are gone) and
+the status is already rejected by every app guard. A daily staging workflow
+sweeps expired accounts; the same purge runs lazily at sign-in so an expired
+account can never be resurrected by logging back in.
+
+### Realtime is proven against Ably in staging, not in CI
+
+CI has no Ably key and must stay deterministic, so the loop is covered at the
+contract layer there. A separate staging-only workflow mints a subscribe-only
+token for one inbox channel, subscribes with it, publishes a pointer with the
+root key and asserts the payload has exactly the five contract fields. It skips
+with a notice when the secret is absent.
+
+### Review frames cover the new messaging and event-share states
+
+`design/audit-routes.json` adds the empty inbox and the new-message sheet, and
+`npm run shots` now captures inbox, inbox-thread, new-message and people into
+`design/review/`. The audit contract stays the source of truth; the frames are
+the human-review artefact.

@@ -441,6 +441,22 @@
       "tests": [
         "fills a client gap with messages after the stored seq"
       ]
+    },
+    {
+      "name": "Event shares never leak a narrower event",
+      "file": "tests/integration/event-share.test.ts",
+      "tests": [
+        "never leaks a narrower event to a viewer outside its audience",
+        "rejects sharing a hidden or nonexistent event"
+      ]
+    },
+    {
+      "name": "Account purge erases identifying data and is idempotent",
+      "file": "tests/integration/account-purge.test.ts",
+      "tests": [
+        "erases personal data but keeps the tombstone and authored content",
+        "is idempotent"
+      ]
     }
   ]
 }
