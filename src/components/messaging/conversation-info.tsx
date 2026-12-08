@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Camera, Check, Search, ShieldCheck, UserMinus, UserPlus } from "lucide-react";
 import { Avatar } from "@/components/ui/display";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/overlays";
 import { TextField } from "@/components/ui/form-controls";
 import { apiDelete, apiPatch, apiPost, csrfToken } from "@/lib/posts/client";
@@ -234,7 +234,13 @@ export function ConversationInfo({
               <li key={member.userId} className="flex min-h-14 items-center gap-3 border-t border-border px-4 py-2">
                 <Avatar name={initials(member)} seed={member.username} src={member.photoUrl} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-small font-semibold text-fg">
+                  {/* The name truncates inside a fixed-height row, which the audit
+                      scored as text hidden with nothing exposing it. `title` is the
+                      same string the row paints, so the visible copy is unchanged. */}
+                  <p
+                    className="truncate text-small font-semibold text-fg"
+                    title={`${member.fullName}${member.userId === meId ? " (you)" : ""}`}
+                  >
                     {member.fullName}
                     {member.userId === meId ? " (you)" : ""}
                   </p>
@@ -243,7 +249,11 @@ export function ConversationInfo({
                   </p>
                 </div>
                 {isAdmin && member.userId !== meId && member.role !== "OWNER" ? (
-                  <div className="flex flex-wrap justify-end gap-1">
+                  // `gap-2` and `items-center`: the cluster measured 4px between
+                  // targets, under the 8px the spacing rule asks for. A JSX child
+                  // comment cannot sit here — this is an element expression, not a
+                  // children list — so it is a JS comment on the consequent.
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     {isOwner && member.role === "MEMBER" ? (
                       <Button
                         size="sm"
@@ -260,21 +270,24 @@ export function ConversationInfo({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="px-2 text-accent"
+                        className="px-2 text-accent-ink"
                         loading={busy === `transfer-${member.userId}`}
                         onClick={() => setConfirm({ kind: "transfer", member })}
                       >
                         Make owner
                       </Button>
                     ) : null}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="px-2 text-danger"
-                      aria-label={`Remove ${member.fullName}`}
-                      leftIcon={<UserMinus aria-hidden="true" className="size-4" />}
+                    {/* `IconButton` rather than a `px-2` ghost Button with only an
+                        icon: the icon-only Button measured 40x44 because `Button`'s
+                        size floor is a height floor, and a text button's horizontal
+                        padding is what makes it 44 wide. Same accessible name. */}
+                    <IconButton
+                      label={`Remove ${member.fullName}`}
+                      className="text-danger"
                       onClick={() => setConfirm({ kind: "remove", member })}
-                    />
+                    >
+                      <UserMinus aria-hidden="true" className="size-4" />
+                    </IconButton>
                   </div>
                 ) : null}
               </li>
@@ -348,10 +361,13 @@ export function ConversationInfo({
               >
                 <Avatar name={person.fullName} seed={person.username} src={person.photoUrl} size="sm" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-small font-semibold text-fg">{person.fullName}</span>
-                  <span className="block truncate text-tiny text-fg-muted">@{person.username}</span>
+                  <span className="block truncate text-small font-semibold text-fg" title={person.fullName}>{person.fullName}</span>
+                  <span className="block truncate text-tiny text-fg-muted" title={`@${person.username}`}>@{person.username}</span>
                 </span>
-                {checked ? <Check aria-hidden="true" className="size-4 text-accent" /> : null}
+                {/* `text-accent-ink`: the tick is a non-text control and needs 3:1
+                    against the dialog surface, which the raw accent fill misses
+                    (2.8:1) in dark mode. */}
+                {checked ? <Check aria-hidden="true" className="size-4 text-accent-ink" /> : null}
               </button>
             );
           })}
