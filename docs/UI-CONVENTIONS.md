@@ -42,6 +42,19 @@ rules are for presentation changes only.
 - Use the responsive shell classes rather than new fixed widths. The feed is
   `max-w-feed`; admin consoles use the sidebar on desktop and horizontal
   navigation on mobile.
+- Split a layout on the **container**, not the window, when the element lives
+  inside the shell's content lane: `src/styles/inbox.css` declares
+  `.inbox-lane` / `.thread-lane` and `@container` rules for the inbox panes and
+  the chat measure. A `lg:` test inside a `max-w-feed` (40rem) column asks the
+  wrong question — the window is 1024px and the lane is 640px, so the breakpoint
+  says there is room when there is not. Container queries are already a shared
+  primitive here (`overflow-x-auto lg:hidden` was never enough; `has-[]` variants
+  are used across the product), and the shell widens its own middle track for
+  routes that render a lane, through one `:has()` rule.
+  Two rules of containment apply: an element with `container-type` becomes the
+  containing block for `position: fixed` descendants, so no container may wrap
+  the chat composer or a fixed bar; and `@container` needs the container to be a
+  proper *ancestor* — an element cannot query itself.
 
 ## Components
 

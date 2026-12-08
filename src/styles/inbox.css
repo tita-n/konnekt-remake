@@ -1,0 +1,126 @@
+/*
+ * Two-pane inbox and the container-query layouts.
+ *
+ * Why container queries instead of `lg:`: what decides whether a conversation
+ * list and a detail pane can sit side by side is the width of the *content
+ * lane*, not the width of the window. The shell caps that lane at `max-w-feed`
+ * (40rem) on every route, so a `lg:` (64rem) breakpoint tested inside it is
+ * measuring a box 40rem wide — the media query says "there is room" while the
+ * lane says there is not. Here the lane declares its own width and the layouts
+ * ask it, which is also what makes the same component behave correctly in a
+ * narrow reader column and in a wide one.
+ *
+ * One constraint shapes the structure: `container-type: inline-size` implies
+ * layout containment, which makes the container the containing block for
+ * `position: fixed` descendants. The chat composer is fixed on phones, so no
+ * container may be its ancestor — `.thread-lane` wraps the header and the
+ * messages only, and the composer stays a sibling of it. That is also why the
+ * chat screen is not split into two panes here: a real master-detail for chat
+ * means fixed-height panes with internal scrolling, which changes how the thread
+ * scrolls. It is recorded as the remaining item in the PR rather than done
+ * quietly under a layout assumption.
+ */
+
+.inbox-lane,
+.thread-lane {
+  container-type: inline-size;
+}
+
+.inbox-lane {
+  container-name: inbox;
+}
+
+.thread-lane {
+  container-name: thread;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+/*
+ * The signed-in shell's three-column frame (`src/app/(shell)/layout.tsx`).
+ *
+ * The inbox subtree is the one place in the product where a list and a detail
+ * pane are meant to share a lane, so the frame, the middle track and `main`
+ * widen together — and only for routes that actually render a lane, through
+ * `:has()`. `:has()` is already an established technique in this codebase
+ * (Tailwind's `has-[]` variants use it) and doing it in CSS keeps the shell
+ * server-rendered instead of turning `main` into a client component that reads
+ * the pathname.
+ *
+ * The rule sits inside a `min-width: 64rem` query because the grid it overrides
+ * is itself `lg:` — below that the shell is one column and there is nothing to
+ * widen. Specificity, not `!important`, wins the cascade against the utilities:
+ * `.shell-frame:has(…)` is (0,2,0) against `max-w-[1160px]` and
+ * `lg:grid-cols-[…]` at (0,1,0).
+ *
+ * 46rem of lane is what the panes below need (20rem list + 19rem preview + gap).
+ * At a 1024px window the frame's arithmetic still leaves the lane ~28rem, and the
+ * container query then keeps a single column — correct, not a fallback: at that
+ * width there genuinely is no room for two.
+ */
+@media (min-width: 64rem) {
+  .shell-frame:has(.inbox-lane, .thread-lane) {
+    max-width: 80rem;
+    grid-template-columns: 220px minmax(0, 46rem) 280px;
+  }
+
+  .shell-frame:has(.inbox-lane, .thread-lane) > main {
+    max-width: 46rem;
+  }
+}
+
+/* ---------- inbox: list + preview ---------- */
+
+.inbox-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.inbox-preview-pane {
+  display: none;
+}
+
+/* Requests has no detail pane, so the list keeps the single centered column the
+   page has always had rather than sitting in a 20rem track with dead air. */
+@container inbox (min-width: 42rem) {
+  .inbox-panes--single {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+}
+
+@container inbox (min-width: 42rem) {
+  .inbox-panes {
+    grid-template-columns: minmax(17rem, 20rem) minmax(0, 19rem);
+  }
+
+  .inbox-preview-pane {
+    display: block;
+  }
+}
+
+/* ---------- chat: reading measure ---------- */
+
+/*
+ * The thread column capped itself at 760px no matter what lane it was in. With
+ * the cap expressed as a container query it tracks the lane instead: the phone
+ * measure is untouched, and a bubble never stretches wider than one eye
+ * movement can cover. The two-class selectors below are load-bearing:
+ * `.max-w-[86%]` is a Tailwind utility and this file is imported before
+ * `@tailwind utilities`, so at equal specificity the utility wins on source
+ * order alone.
+ */
+@container thread (min-width: 42rem) {
+  .thread-lane .thread-scroll {
+    max-width: 44rem;
+  }
+
+  .thread-scroll .message-bubble {
+    max-width: min(86%, 34rem);
+  }
+}

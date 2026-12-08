@@ -33,7 +33,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   return (
     <div style={accentCssVars(user.university.accentColor) as React.CSSProperties} className="min-h-dvh bg-bg">
       <TopBar user={user} university={user.university} />
-      <div className="mx-auto w-full max-w-[1160px] px-0 sm:px-4 lg:grid lg:grid-cols-[220px_minmax(0,640px)_280px] lg:justify-center lg:gap-5 lg:pt-2">
+      <div className="shell-frame mx-auto w-full max-w-[1160px] px-0 sm:px-4 lg:grid lg:grid-cols-[220px_minmax(0,640px)_280px] lg:justify-center lg:gap-5 lg:pt-2">
         <DesktopLeftRail canAnnounce={announce} unreadInbox={unreadInbox} />
         <main id="main" className="mx-auto w-full max-w-feed pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-12">
           {children}

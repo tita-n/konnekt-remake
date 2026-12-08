@@ -108,7 +108,7 @@ export function MessageBubble({
           className="mt-5"
         />
       ) : null}
-      <div className={`flex min-w-0 max-w-[86%] flex-col ${own ? "items-end" : "items-start"}`}>
+      <div className={`message-bubble flex min-w-0 max-w-[86%] flex-col ${own ? "items-end" : "items-start"}`}>
         {!own && ownGroup ? (
           <p className="mb-0.5 px-1 text-tiny font-semibold text-fg-muted">{message.sender.fullName}</p>
         ) : null}
