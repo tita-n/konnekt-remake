@@ -76,7 +76,10 @@ export const POLICIES = {
   accountPurgeCron: { limit: 30, windowSeconds: 10 * 60 },
   follow: { limit: 100, windowSeconds: 24 * 60 * 60 },
   followYoung: { limit: 20, windowSeconds: 24 * 60 * 60 },
-  peopleDiscovery: { limit: 120, windowSeconds: 60 },
+  // A page load, a chip switch and a few searches are one human burst. The
+  // audit's 5-way concurrency showed 120/min rejecting real page loads, which
+  // a server component then renders as a 500. Per-instance only; still a cap.
+  peopleDiscovery: { limit: 600, windowSeconds: 60 },
   messageBurst: { limit: 20, windowSeconds: 60 },
   messageHourly: { limit: 600, windowSeconds: 60 * 60 },
   messageDaily: { limit: 3_000, windowSeconds: 24 * 60 * 60 },

@@ -80,6 +80,7 @@ describe("rate limit policy kinds", () => {
   });
 
   it("covers the phase 4 read surfaces", () => {
+    expect(POLICIES.peopleDiscovery).toEqual({ limit: 600, windowSeconds: 60 });
     expect(POLICY_KINDS.peopleDiscovery).toBe("read");
     expect(POLICY_KINDS.inboxSync).toBe("read");
     expect(POLICY_KINDS.usernameCheck).toBe("read");
