@@ -91,6 +91,10 @@ const SHOTS = [
   { name: "event-ticket-generated", path: "/events/seed-event-scanner/ticket", viewports: ["mobile"], auth: "student", action: "ticket" },
   { name: "event-scan-offline", path: "/events/seed-event-scanner/scan", viewports: ["mobile"], auth: "student", action: "offline" },
   { name: "my-events", path: "/events/mine", viewports: ["mobile"], auth: "student" },
+  { name: "inbox", path: "/inbox", viewports: ["mobile", "desktop"], auth: "student" },
+  { name: "inbox-new-message", path: "/inbox", viewports: ["mobile"], auth: "student", action: "new-message" },
+  { name: "inbox-thread", path: "/inbox", viewports: ["mobile"], auth: "student", action: "open-thread" },
+  { name: "people", path: "/people", viewports: ["mobile"], auth: "student" },
   { name: "official-channel", path: "/official", viewports: ["mobile", "desktop"], auth: "student" },
   { name: "announcement-detail", path: "/official/a/seed-announcement-registration", viewports: ["mobile"], auth: "student" },
   { name: "admin-events", path: "/admin/events", viewports: ["desktop"], auth: "admin" },
@@ -165,6 +169,12 @@ async function run() {
                 image.addEventListener("error", resolve, { once: true });
               });
             });
+          } else if (shot.action === "new-message") {
+            await page.getByRole("button", { name: "New message", exact: true }).first().click();
+            await page.getByRole("dialog", { name: "New message" }).waitFor();
+          } else if (shot.action === "open-thread") {
+            await page.locator('a[href^="/inbox/"]:visible').first().click();
+            await page.waitForURL(/\/inbox\/[^/]+$/, { timeout: 15_000 });
           } else if (shot.action === "ticket") {
             const generate = page.getByRole("button", { name: /Generate ticket|Show a new code/ });
             await generate.click();

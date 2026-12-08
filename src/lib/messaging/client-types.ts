@@ -68,6 +68,26 @@ export interface InboxSync {
   unread: number;
 }
 
+export interface MessageAccessView {
+  canMessage: boolean;
+  delivery: "INBOX" | "REQUEST" | null;
+  reason: "blocked" | "nobody" | "not_followed" | "inactive" | "self" | null;
+  /** One-line label for the Message control, or the disabled explanation. */
+  label: string;
+}
+
+export interface MessageSuggestion {
+  id: string;
+  username: string;
+  fullName: string;
+  photoUrl: string | null;
+}
+
+export interface MessageSuggestions {
+  recent: MessageSuggestion[];
+  following: MessageSuggestion[];
+}
+
 export interface MessageOutboxView extends MessageView {
   pending: "sending" | "failed";
   outboxId: string;

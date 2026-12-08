@@ -29,6 +29,7 @@ import {
   type PostAudienceKind,
 } from "@/lib/domain/posts";
 import { canAccessCommunityAction, type CommunityAccess } from "@/lib/domain/community";
+import { canSeeEventInCommunity } from "@/lib/domain/events";
 import {
   assertCommunityAction,
   joinedActiveCommunityIds,
@@ -72,6 +73,7 @@ import type {
   FeedPage,
   HashtagPage,
   PostDetailPayload,
+  PostEventCardView,
   PostMediaView,
   PostView,
   TrendingTag,
@@ -88,6 +90,7 @@ import {
   type SocialViewer,
 } from "./social";
 import { authorizeAudience } from "./audience";
+import { coverUrl } from "./events";
 import { followedIds } from "./follow";
 
 const FEED_PAGE_SIZE = 10;
@@ -144,6 +147,7 @@ function serializePost(
     relationships: RelationshipSets;
     access: CommunityAccess | null;
     accessMap: Map<string, CommunityAccess>;
+    eventRsvps: Map<string, string>;
   },
 ): PostView {
   const isOwner = row.authorId === input.viewerId;
@@ -198,6 +202,47 @@ function serializePost(
   const communityViewer = row.communityId
     ? postViewerCommunityState(input.access)
     : { canInteract: true, isMember: false, role: null, muted: false };
+  const sharedEvent = row.sharedEvent;
+  const eventUnavailable =
+    Boolean(row.sharedEventId) &&
+    (!sharedEvent ||
+      sharedEvent.status === "REMOVED" ||
+      !canSeeEventInCommunity(
+        input.viewerPath,
+        sharedEvent,
+        sharedEvent.communityId ? (input.accessMap.get(sharedEvent.communityId) ?? null) : null,
+      ));
+  const eventCard = !row.sharedEventId
+    ? null
+    : eventUnavailable || !sharedEvent
+      ? {
+          id: "",
+          title: "",
+          startsAt: "",
+          endsAt: "",
+          venueName: "",
+          timezone: "Africa/Lagos",
+          coverUrl: null,
+          status: "REMOVED" as const,
+          cancelReason: null,
+          goingCount: 0,
+          unavailable: true,
+          viewerRsvp: null,
+        }
+      : {
+          id: sharedEvent.id,
+          title: sharedEvent.title,
+          startsAt: sharedEvent.startsAt.toISOString(),
+          endsAt: sharedEvent.endsAt.toISOString(),
+          venueName: sharedEvent.venueName,
+          timezone: sharedEvent.timezone,
+          coverUrl: coverUrl(sharedEvent.coverPublicId),
+          status: sharedEvent.status,
+          cancelReason: sharedEvent.status === "CANCELLED" ? sharedEvent.cancelReason : null,
+          goingCount: sharedEvent.goingCount,
+          unavailable: false,
+          viewerRsvp: (input.eventRsvps.get(sharedEvent.id) as PostEventCardView["viewerRsvp"]) ?? null,
+        };
 
   return {
     id: row.id,
@@ -241,6 +286,7 @@ function serializePost(
           createdAt: repostOf.createdAt.toISOString(),
           author: repostUnavailable ? hiddenRepostAuthor : authorView(repostOf.author),
         },
+    eventCard: removed ? null : eventCard,
     commentCount: row.commentCount,
     reactionCount: row.reactionCount,
     repostCount: row.repostCount,
@@ -274,7 +320,8 @@ async function serializeRows(
     ...(row.communityId ? [row.communityId] : []),
     ...(row.repostOf?.communityId ? [row.repostOf.communityId] : []),
   ]);
-  const [state, pollVotes, access, relationships] = await Promise.all([
+  const sharedEventIds = rows.flatMap((row) => (row.sharedEventId ? [row.sharedEventId] : []));
+  const [state, pollVotes, access, relationships, eventRsvps] = await Promise.all([
     preloaded?.state ??
       viewerPostState(
         db,
@@ -290,7 +337,14 @@ async function serializeRows(
         : Promise.resolve([])),
     preloaded?.access ?? loadCommunityAccessMap(db, viewer.userId, communityIds),
     relationshipsInput ? Promise.resolve(relationshipsInput) : loadRelationships(db, viewer.userId),
+    sharedEventIds.length > 0
+      ? db.eventRsvp.findMany({
+          where: { userId: viewer.userId, eventId: { in: sharedEventIds } },
+          select: { eventId: true, status: true },
+        })
+      : Promise.resolve([]),
   ]);
+  const eventRsvpMap = new Map(eventRsvps.map((row) => [row.eventId, row.status]));
   const votes = new Map(pollVotes.map((vote) => [vote.pollId, vote.optionId]));
   return rows.map((row) =>
     serializePost(row, {
@@ -306,6 +360,7 @@ async function serializeRows(
       relationships,
       access: row.communityId ? (access.get(row.communityId) ?? null) : null,
       accessMap: access,
+      eventRsvps: eventRsvpMap,
     }),
   );
 }
@@ -1191,6 +1246,8 @@ export interface CreatePostInput {
   pollOptions?: string[];
   pollDurationDays?: number;
   repostOfId?: string;
+  /** Share an event to the feed. The post is an ordinary post with an embedded card. */
+  sharedEventId?: string;
   communityId?: string;
   media?: Array<{ publicId: string; url?: string; width: number; height: number; alt?: string }>;
   idempotencyKey?: string;
@@ -1418,6 +1475,23 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
   const body = input.body.replace(/\r\n/g, "\n").trim();
   if (body.length > MAX_POST_LENGTH) throw new SocialError("Posts can be up to 2,000 characters.");
 
+  let sharedEventId: string | null = null;
+  if (input.sharedEventId) {
+    if (input.type !== "POST") throw new SocialError("An event can only be shared as a post.");
+    const event = await db.event.findFirst({
+      where: { id: input.sharedEventId },
+      select: { id: true, status: true, audienceKind: true, audiencePath: true, audienceLevels: true, communityId: true },
+    });
+    const eventAccess = event?.communityId
+      ? (await loadCommunityAccessMap(db, viewer.userId, [event.communityId])).get(event.communityId) ?? null
+      : null;
+    if (!event || event.status === "REMOVED" || !canSeeEventInCommunity(viewer.studentPath, event, eventAccess)) {
+      throw new SocialError("This event isn't available.", 404, "not_available");
+    }
+    sharedEventId = event.id;
+    if (body.length > 500) throw new SocialError("An event comment can be up to 500 characters.");
+  }
+
   let audience: { audiencePath: string[]; audienceLevels: number[]; audienceKind: PostAudienceKind };
   let communityId: string | null = null;
   let questionTitle: string | null = null;
@@ -1468,14 +1542,14 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
     poll = { endsAt: pollEndsAt(input.pollDurationDays ?? 1), options };
     media = [];
   }
-  if (input.type === "POST" && !body && media.length === 0) {
+  if (input.type === "POST" && !body && media.length === 0 && !sharedEventId) {
     throw new SocialError("Write something or attach an image.");
   }
   if (input.type === "QUESTION" && !body) {
     throw new SocialError("Add a little detail so people can help.");
   }
 
-  if (!poll && body.length === 0 && media.length === 0) {
+  if (!poll && body.length === 0 && media.length === 0 && !sharedEventId) {
     throw new SocialError("Write something first.");
   }
 
@@ -1488,6 +1562,21 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
   });
   if (body && recent.some((row) => row.type === input.type && isDuplicateBody(row.body, body))) {
     throw new SocialError("You just posted that. Give it a few minutes before repeating it.");
+  }
+
+  if (sharedEventId) {
+    const duplicate = await db.post.findFirst({
+      where: {
+        authorId: viewer.userId,
+        sharedEventId,
+        audienceKind: audience.audienceKind,
+        status: { not: "DELETED" },
+      },
+      select: { id: true },
+    });
+    if (duplicate) {
+      throw new SocialError("You've already shared this event with that audience.", 409, "duplicate_share");
+    }
   }
 
   const flag = shouldFlagForReview(`${questionTitle ?? ""}\n${body}`);
@@ -1503,6 +1592,7 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
         audienceLevels: audience.audienceLevels,
         audienceKind: audience.audienceKind,
         ...(communityId ? { communityId } : {}),
+        ...(sharedEventId ? { sharedEventId } : {}),
         rankAt: now,
         ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
         ...(questionTitle ? { questionTitle } : {}),

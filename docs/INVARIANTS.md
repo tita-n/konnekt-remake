@@ -28,6 +28,7 @@
 | Community discovery and request joins are server-authorized | `tests/integration/communities.test.ts` | `keeps invite-only communities out of discovery for outsiders`; `keeps request joins pending until a moderator approves them`; `never exposes another university's communities through the tenant client` |
 | Communities always retain at least one owner | `tests/integration/communities.test.ts` | `transfers ownership and protects the last owner from leaving`; `the database refuses to remove the last owner even outside the service` |
 | Invite-only communities are indistinguishable from missing ones | `e2e/communities.spec.ts` | `invite-only communities are indistinguishable from missing ones for outsiders` |
+| Read endpoints never depend on Redis | `tests/unit/rate-limit-policy.test.ts` | `keeps every read policy out of Redis` |
 
 ## Production hardening invariants
 
@@ -107,3 +108,5 @@
 | Account deletion erases authored messages | `tests/integration/messaging.test.ts` | `erases authored messages when the account is deleted` |
 | Group read cursors are never exposed to peers | `tests/integration/messaging.test.ts` | `never exposes another member's read cursor in a group` |
 | A client resumes from its stored seq without a gap | `tests/integration/messaging.test.ts` | `fills a client gap with messages after the stored seq` |
+| Event shares never leak a narrower event | `tests/integration/event-share.test.ts` | `never leaks a narrower event to a viewer outside its audience`; `rejects sharing a hidden or nonexistent event` |
+| Account purge erases identifying data and is idempotent | `tests/integration/account-purge.test.ts` | `erases personal data but keeps the tombstone and authored content`; `is idempotent` |

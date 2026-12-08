@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BellOff, Pin, Users } from "lucide-react";
 import { Avatar } from "@/components/ui/display";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/feedback";
 import { SegmentedControl } from "@/components/ui/navigation";
 import { apiPost } from "@/lib/posts/client";
@@ -174,7 +174,10 @@ export function InboxView() {
             onChange={setBox}
             options={[
               { value: "chats", label: "Chats" },
-              { value: "requests", label: "Requests" },
+              {
+                value: "requests",
+                label: requests.length > 0 ? `Requests (${requests.length})` : "Requests",
+              },
             ]}
           />
         </div>
@@ -196,14 +199,26 @@ export function InboxView() {
               compact
               title="Your inbox is quiet"
               description="Start a conversation with a classmate, or accept a message request when one arrives."
-              action={<StartConversationButton />}
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <ButtonLink href="/people" variant="secondary" leftIcon={<Users aria-hidden="true" className="size-4" />}>
+                    Find people
+                  </ButtonLink>
+                  <StartConversationButton />
+                </div>
+              }
             />
           ) : (
             <EmptyState
               illustration="inbox"
               compact
               title="No message requests"
-              description="First messages from people you don't follow wait here until you accept them."
+              description="Requests are first messages from people you don't follow. They wait here until you accept, decline or block them."
+              action={
+                <ButtonLink href="/people" variant="secondary" leftIcon={<Users aria-hidden="true" className="size-4" />}>
+                  Find people
+                </ButtonLink>
+              }
             />
           )
         ) : box === "chats" ? (

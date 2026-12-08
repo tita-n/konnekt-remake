@@ -21,6 +21,9 @@ import type { PostView } from "@/lib/posts/types";
 import type { ProfileReply } from "@/lib/services/posts";
 import type { FollowState } from "@/lib/services/follow";
 import { FollowButton } from "@/components/people/follow-button";
+import { MessageButton } from "@/components/messaging/message-button";
+import { FirstFollowHint } from "@/components/messaging/first-follow-hint";
+import type { MessageAccessView } from "@/lib/messaging/client-types";
 import { formatDate } from "@/lib/utils";
 
 function InterestIcon({ label }: { label: string }) {
@@ -47,6 +50,7 @@ export function ProfileView({
   replies = [],
   bookmarks = [],
   followState = null,
+  messageAccess = null,
 }: {
   profile: ProfileData;
   university: { name: string; shortName: string; accentColor: string };
@@ -58,6 +62,7 @@ export function ProfileView({
   replies?: ProfileReply[];
   bookmarks?: PostView[];
   followState?: FollowState | null;
+  messageAccess?: MessageAccessView | null;
 }) {
   const academicChips: Array<{ label: string; kind: "faculty" | "department" | "level" | "hidden" }> = [];
   if (canViewDepartment && profile.facultyName) {
@@ -230,11 +235,21 @@ export function ProfileView({
         ) : null}
 
         {!isSelf && followState ? (
-          <div className="mt-3.5 flex items-center gap-2.5">
+          <div className="mt-3.5 flex items-start gap-2.5">
             {followState.canFollow ? (
               <FollowButton
                 username={profile.username}
                 initialFollowing={followState.isFollowing}
+                fullWidth
+              />
+            ) : null}
+            {messageAccess ? (
+              <MessageButton
+                username={profile.username}
+                fullName={profile.fullName}
+                canMessage={messageAccess.canMessage}
+                delivery={messageAccess.delivery}
+                label={messageAccess.label}
                 fullWidth
               />
             ) : null}
@@ -245,6 +260,7 @@ export function ProfileView({
             ) : null}
           </div>
         ) : null}
+        {!isSelf ? <FirstFollowHint name={profile.fullName} /> : null}
 
         {isSelf ? (
           <div className="mt-3.5 flex items-center gap-2.5">

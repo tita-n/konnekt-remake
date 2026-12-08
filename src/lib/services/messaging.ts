@@ -27,6 +27,7 @@ import {
 } from "@/lib/domain/messaging";
 import { SocialError } from "@/lib/posts/errors";
 import { rateLimit } from "@/lib/security/rate-limit";
+import type { MessageAccessView } from "@/lib/messaging/client-types";
 import { isHiddenAuthor, loadRelationships, type SocialViewer } from "./social";
 
 const NOT_AVAILABLE = "This conversation isn't available.";
@@ -451,6 +452,130 @@ export interface ConversationPage {
   messages: MessageView[];
   nextCursor: number | null;
   hasMore: boolean;
+}
+
+/**
+ * The decision a profile or people row uses to describe messaging. It mirrors
+ * the same table `findOrCreateDm` enforces, so the UI can disable the control
+ * with a reason instead of letting the student discover the rule by failure.
+ */
+export async function getMessageAccess(
+  viewer: SocialViewer,
+  targetId: string,
+): Promise<MessageAccessView> {
+  if (targetId === viewer.userId) {
+    return { canMessage: false, delivery: null, reason: "self", label: "This is your profile" };
+  }
+  const db = tenantDb(viewer.universityId);
+  const target = await db.user.findFirst({
+    where: { id: targetId },
+    select: { id: true, status: true, whoCanMessage: true, universityId: true },
+  });
+  if (!target || target.universityId !== viewer.universityId) {
+    return { canMessage: false, delivery: null, reason: "inactive", label: "This student isn't available" };
+  }
+  const [block, follows] = await Promise.all([
+    db.block.findFirst({
+      where: {
+        OR: [
+          { userId: viewer.userId, blockedUserId: target.id },
+          { userId: target.id, blockedUserId: viewer.userId },
+        ],
+      },
+      select: { id: true },
+    }),
+    db.follow.findFirst({
+      where: { followerId: target.id, followedId: viewer.userId },
+      select: { id: true },
+    }),
+  ]);
+  const access = canStartConversation({
+    whoCanMessage: target.whoCanMessage as WhoCanMessage,
+    recipientFollowsSender: Boolean(follows),
+    blockedEitherWay: Boolean(block),
+    recipientActive: target.status === "VERIFIED" || target.status === "ALUMNI",
+  });
+  if (!access.allowed) {
+    const label =
+      access.reason === "nobody"
+        ? "Not accepting messages"
+        : access.reason === "not_followed"
+          ? "Only accepts messages from people they follow"
+          : access.reason === "blocked"
+            ? "Not available"
+            : "This account can't receive messages";
+    return { canMessage: false, delivery: null, reason: access.reason, label };
+  }
+  return {
+    canMessage: true,
+    delivery: access.delivery,
+    reason: null,
+    label: access.delivery === "REQUEST" ? "Send request" : "Message",
+  };
+}
+
+export interface MessageSuggestion {
+  id: string;
+  username: string;
+  fullName: string;
+  photoUrl: string | null;
+}
+
+export interface MessageSuggestions {
+  recent: MessageSuggestion[];
+  following: MessageSuggestion[];
+}
+
+/**
+ * Starting points for the New message sheet: recent conversation partners and
+ * the people this student follows. Both lists use the same block-filter as the
+ * inbox, so a hidden account never appears here either.
+ */
+export async function listMessageSuggestions(viewer: SocialViewer): Promise<MessageSuggestions> {
+  const db = tenantDb(viewer.universityId);
+  const relationships = await loadRelationships(db, viewer.userId);
+  const [memberships, follows] = await Promise.all([
+    db.conversationMember.findMany({
+      where: { userId: viewer.userId, state: "ACTIVE" },
+      orderBy: { conversation: { lastMessageAt: "desc" } },
+      take: 20,
+      select: {
+        conversation: {
+          select: {
+            members: {
+              where: { state: "ACTIVE" },
+              select: { user: { select: { ...userCard, department: { select: { name: true } } } } },
+            },
+          },
+        },
+      },
+    }),
+    db.follow.findMany({
+      where: { followerId: viewer.userId },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { followed: { select: { ...userCard, department: { select: { name: true } } } } },
+    }),
+  ]);
+  const seen = new Set<string>();
+  const recent: MessageSuggestion[] = [];
+  for (const membership of memberships) {
+    for (const member of membership.conversation.members) {
+      const person = member.user;
+      if (person.id === viewer.userId || seen.has(person.id)) continue;
+      if (isHiddenAuthor(relationships, person.id, viewer.userId)) continue;
+      seen.add(person.id);
+      recent.push({ id: person.id, username: person.username, fullName: person.fullName, photoUrl: person.photoUrl });
+      if (recent.length >= 8) break;
+    }
+    if (recent.length >= 8) break;
+  }
+  const following = follows
+    .map((row) => row.followed)
+    .filter((person) => !seen.has(person.id) && !isHiddenAuthor(relationships, person.id, viewer.userId))
+    .slice(0, 8)
+    .map((person) => ({ id: person.id, username: person.username, fullName: person.fullName, photoUrl: person.photoUrl }));
+  return { recent, following };
 }
 
 /** Sum of unread sequences across active conversations, for the nav badge. */

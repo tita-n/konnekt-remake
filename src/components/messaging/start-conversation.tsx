@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, MessageSquarePlus, Search } from "lucide-react";
+import { Check, Search, SquarePen, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/overlays";
 import { TextField } from "@/components/ui/form-controls";
 import { Avatar } from "@/components/ui/display";
 import { SegmentedControl } from "@/components/ui/navigation";
 import { apiPost } from "@/lib/posts/client";
+import type { MessageSuggestion, MessageSuggestions } from "@/lib/messaging/client-types";
 import { useMessaging } from "./messaging-provider";
 
 interface Person {
@@ -26,11 +27,20 @@ export function StartConversationButton({ compact = false }: { compact?: boolean
   const [mode, setMode] = useState<"DM" | "GROUP">("DM");
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<Person[]>([]);
+  const [suggestions, setSuggestions] = useState<MessageSuggestions>({ recent: [], following: [] });
   const [selected, setSelected] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    void fetch("/api/conversations/suggestions", { headers: { Accept: "application/json" } })
+      .then((response) => (response.ok ? response.json() : { recent: [], following: [] }))
+      .then((data: MessageSuggestions) => setSuggestions(data))
+      .catch(() => setSuggestions({ recent: [], following: [] }));
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -59,6 +69,14 @@ export function StartConversationButton({ compact = false }: { compact?: boolean
     setName("");
     setError(null);
     setBusy(false);
+  };
+
+  const selectSuggestion = (person: MessageSuggestion) => {
+    if (mode === "GROUP") {
+      setSelected((current) => (current.includes(person.username) ? current : [...current, person.username]));
+      return;
+    }
+    void start(person.username);
   };
 
   const start = async (username: string) => {
@@ -99,7 +117,7 @@ export function StartConversationButton({ compact = false }: { compact?: boolean
     <>
       <Button
         size={compact ? "sm" : "md"}
-        leftIcon={<MessageSquarePlus aria-hidden="true" className="size-4" />}
+        leftIcon={<SquarePen aria-hidden="true" className="size-4" />}
         onClick={() => setOpen(true)}
         aria-label="New message"
       >
@@ -131,9 +149,37 @@ export function StartConversationButton({ compact = false }: { compact?: boolean
           }}
           options={[
             { value: "DM", label: "Direct message" },
-            { value: "GROUP", label: "Group" },
+            { value: "GROUP", label: "Create group" },
           ]}
         />
+
+        {query.trim().length < 2 ? (
+          <div className="mt-3 space-y-3">
+            {suggestions.recent.length > 0 ? (
+              <SuggestionGroup
+                label="Recent"
+                people={suggestions.recent}
+                mode={mode}
+                selected={selected}
+                onSelect={selectSuggestion}
+              />
+            ) : null}
+            {suggestions.following.length > 0 ? (
+              <SuggestionGroup
+                label="People you follow"
+                people={suggestions.following}
+                mode={mode}
+                selected={selected}
+                onSelect={selectSuggestion}
+              />
+            ) : null}
+            {suggestions.recent.length === 0 && suggestions.following.length === 0 ? (
+              <p className="px-1 text-small text-fg-muted">
+                Search by name or username to find a classmate.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         {mode === "GROUP" ? (
           <div className="mt-3">
@@ -203,5 +249,56 @@ export function StartConversationButton({ compact = false }: { compact?: boolean
         {error ? <p className="mt-3 text-small text-danger">{error}</p> : null}
       </Dialog>
     </>
+  );
+}
+
+function SuggestionGroup({
+  label,
+  people,
+  mode,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  people: MessageSuggestion[];
+  mode: "DM" | "GROUP";
+  selected: string[];
+  onSelect: (person: MessageSuggestion) => void;
+}) {
+  return (
+    <div>
+      <p className="px-1 pb-1 text-tiny font-semibold uppercase tracking-wide text-fg-subtle">{label}</p>
+      <ul className="overflow-hidden rounded-button border border-border">
+        {people.map((person) => {
+          const checked = selected.includes(person.username);
+          return (
+            <li key={person.id} className="border-b border-border last:border-b-0">
+              <button
+                type="button"
+                onClick={() => onSelect(person)}
+                aria-pressed={mode === "GROUP" ? checked : undefined}
+                className="flex min-h-14 w-full items-center gap-3 px-2 py-2 text-left hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+              >
+                <Avatar name={person.fullName} seed={person.username} src={person.photoUrl} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-small font-semibold text-fg">{person.fullName}</span>
+                  <span className="block truncate text-tiny text-fg-muted">@{person.username}</span>
+                </span>
+                {mode === "GROUP" ? (
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-8 items-center justify-center rounded-full border ${checked ? "border-accent bg-accent text-accent-fg" : "border-border text-fg-muted"}`}
+                  >
+                    {checked ? <Check className="size-4" /> : <Users className="size-4" />}
+                  </span>
+                ) : (
+                  <span className="text-tiny font-semibold text-accent-ink">Message</span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

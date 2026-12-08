@@ -7,6 +7,7 @@
     "student-pending": "pending@nova.edu.ng",
     "student-rejected": "rejected@nova.edu.ng",
     "student-suspended": "suspended@nova.edu.ng",
+    "student-empty": "quiet@nova.edu.ng",
     "admin": "admin@nova.edu.ng",
     "platform": "admin@konnekt.ng",
     "deleted": "deleted@nova.edu.ng"
@@ -490,6 +491,21 @@
           "role": "student",
           "state": "inbox",
           "evidence": 1280
+        },
+        {
+          "id": "inbox-empty",
+          "path": "/inbox",
+          "role": "student-empty",
+          "state": "empty inbox"
+        },
+        {
+          "id": "inbox-new-message",
+          "path": "/inbox",
+          "role": "student",
+          "state": "new message sheet",
+          "actions": [
+            { "type": "click", "role": "button", "name": "New message" }
+          ]
         },
         {
           "id": "inbox-requests",

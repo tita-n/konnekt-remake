@@ -61,6 +61,27 @@ export interface PostCommunityView {
   privacy: "PUBLIC" | "REQUEST" | "INVITE_ONLY";
 }
 
+export type EventCardRsvp = "GOING" | "INTERESTED" | "WAITLISTED" | null;
+
+/**
+ * The event embedded in a feed post. An unavailable card carries no title,
+ * date, venue or cover; a hidden event and a nonexistent one look the same.
+ */
+export interface PostEventCardView {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  venueName: string;
+  timezone: string;
+  coverUrl: string | null;
+  status: "SCHEDULED" | "CANCELLED" | "REMOVED";
+  cancelReason: string | null;
+  goingCount: number;
+  unavailable: boolean;
+  viewerRsvp: EventCardRsvp;
+}
+
 export interface PostView {
   id: string;
   type: PostTypeView;
@@ -80,6 +101,7 @@ export interface PostView {
   media: PostMediaView[];
   poll: PollView | null;
   repostOf: RepostSourceView | null;
+  eventCard?: PostEventCardView | null;
   commentCount: number;
   reactionCount: number;
   repostCount: number;

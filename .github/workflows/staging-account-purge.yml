@@ -1,0 +1,47 @@
+name: Staging account purge
+
+# Staging-only and daily. Erases accounts whose 30-day deletion grace period has
+# elapsed. If the secret is absent it records a notice and exits successfully:
+# the same purge also runs lazily when an expired account tries to sign in.
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: staging-account-purge
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  purge:
+    name: Purge expired deletions
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      APP_URL: ${{ secrets.APP_URL }}
+      ACCOUNT_PURGE_SECRET: ${{ secrets.ACCOUNT_PURGE_SECRET }}
+    steps:
+      - name: Call the purge endpoint
+        run: |
+          set -euo pipefail
+          if [ -z "${ACCOUNT_PURGE_SECRET:-}" ]; then
+            echo "::notice title=Account purge skipped::ACCOUNT_PURGE_SECRET is not set in the staging environment."
+            exit 0
+          fi
+          if [ -z "${APP_URL:-}" ]; then
+            echo "::error title=Account purge misconfigured::APP_URL is not set in the staging environment."
+            exit 1
+          fi
+          status=$(curl -sS -o /tmp/purge-body -w "%{http_code}" -X POST "${APP_URL%/}/api/cron/account-purge" \
+            -H "Authorization: Bearer ${ACCOUNT_PURGE_SECRET}" \
+            -H "Cache-Control: no-store")
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error title=Account purge failed::HTTP ${status}"
+            cat /tmp/purge-body
+            exit 1
+          fi
+          echo "Account purge accepted (HTTP ${status})."

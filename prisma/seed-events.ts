@@ -190,8 +190,8 @@ export async function seedEvents(
     organiserKind: "COMMUNITY",
     creatorId: verified!.id,
     communityId: community?.id ?? undefined,
-    audienceKind: "PUBLIC",
-    audiencePath: swePublicPath,
+    audienceKind: "COMMUNITY",
+    audiencePath: [],
     going: [
       { userId: verified!.id },
       { userId: levelmate!.id },

@@ -11,6 +11,7 @@ import { Avatar, Skeleton } from "@/components/ui/display";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { useToast } from "@/components/providers/toast-provider";
 import { FollowButton } from "./follow-button";
+import { MessageIconButton } from "@/components/messaging/message-button";
 
 export function PeopleExplorer({ initial }: { initial: PeopleCard[] }) {
   const [chip, setChip] = useState<DiscoveryChip>("department");
@@ -162,6 +163,7 @@ export function PeopleExplorer({ initial }: { initial: PeopleCard[] }) {
                 ) : (
                   <FollowButton username={person.username} initialFollowing={false} />
                 )}
+                <MessageIconButton username={person.username} fullName={person.fullName} />
                 <button
                   type="button"
                   onClick={() => void dismiss(person)}

@@ -3,6 +3,7 @@ import type { FollowListEntry } from "@/lib/services/follow";
 import { Avatar } from "@/components/ui/display";
 import { EmptyState } from "@/components/ui/feedback";
 import { FollowButton } from "./follow-button";
+import { MessageIconButton } from "@/components/messaging/message-button";
 
 export function FollowList({
   entries,
@@ -45,7 +46,10 @@ export function FollowList({
             </span>
           ) : null}
           {!person.isSelf ? (
-            <FollowButton username={person.username} initialFollowing={person.isFollowing} />
+            <>
+              <MessageIconButton username={person.username} fullName={person.fullName} />
+              <FollowButton username={person.username} initialFollowing={person.isFollowing} />
+            </>
           ) : null}
         </li>
       ))}
