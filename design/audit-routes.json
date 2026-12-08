@@ -556,7 +556,7 @@
             { "type": "click", "role": "radio", "name": "Group" },
             { "type": "fill", "role": "textbox", "name": "Group name", "value": "CSC 204 reading group" },
             { "type": "fill", "role": "textbox", "name": "Search students", "value": "Aisha", "settle": 900 },
-            { "type": "click", "role": "button", "name": "Add Aisha Bello" }
+            { "type": "click", "role": "button", "name": "Aisha Bello", "exact": false }
           ]
         },
         {

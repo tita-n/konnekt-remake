@@ -281,6 +281,7 @@ required for informational mode.
 | Login button disabled | The dev login server did not receive `TURNSTILE_BYPASS=1`, or it is running in production mode. |
 | Rows redirect to `/login` | The dev and production servers have different `AUTH_SECRET` or database URLs, or the cookies were saved from another host. |
 | All routes 500 | Check the production server log and `/api/health`; the job treats a widespread 5xx as infrastructure failure. |
+| One route 500s at every width and theme | That page renders a rate-limited service, and the audit job has no real Redis: `UPSTASH_REDIS_REST_URL=https://example.invalid`, and the limiter fails closed in production. `peopleDiscovery` (120/min) denies every `/people` render, so the page never paints. The run counts such states as **not measured** — neither defects nor passes — and names them; unblocking them needs a Redis service container in the job or the policy in `MEMORY_ONLY_POLICIES`, both protected paths. |
 | Screenshots are unstyled | The production build was not used, or the page was captured before its CSS loaded. The fallback waits for stylesheets and network idle. |
 | Comment missing | The PR must be open and the token needs `pull-requests: write`; dispatch requires an open PR for the branch. |
 | Push rejected | Pull the results branch and re-run; concurrent PRs share the branch and a different PR may have published first. |

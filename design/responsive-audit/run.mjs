@@ -421,7 +421,7 @@ async function writeCrashReport(reason) {
  * all one screen's biggest cluster is a digest that hides nine other kinds of
  * problem. It changes nothing measured — `::notice` / `::error` text only.
  */
-function emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures }) {
+function emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures, notMeasured }) {
   const LIMIT = 10;
   const escape = (value) =>
     String(value ?? "").replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
@@ -434,8 +434,20 @@ function emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures })
     const key = entry.message.replace(/[0-9a-f]{8,}/g, "…").slice(0, 60);
     errorKinds.set(key, (errorKinds.get(key) ?? 0) + 1);
   }
+  // Which routes errored matters more than how often: 78 identical 500s on one
+  // route id is one problem, the same count across 20 route ids is a dead server.
+  const errorRoutes = new Map();
+  for (const entry of routeErrors ?? []) {
+    const key = entry.message.replace(/[0-9a-f]{8,}/g, "…").slice(0, 60);
+    const set = errorRoutes.get(key) ?? new Set();
+    set.add(entry.route);
+    errorRoutes.set(key, set);
+  }
   if (errorKinds.size > 0) {
-    lines.push(["error", `route errors · ${(routeErrors ?? []).length} · ${[...errorKinds].map(([k, n]) => `${k}×${n}`).join(" | ").slice(0, 500)}`]);
+    lines.push(["error", `route errors · ${(routeErrors ?? []).length} · ${[...errorKinds].map(([k, n]) => `${k}×${n} on ${[...(errorRoutes.get(k) ?? [])].slice(0, 4).join("/")}`).join(" | ").slice(0, 500)}`]);
+  }
+  if ((notMeasured ?? []).length > 0) {
+    lines.push(["error", `not measured · ${notMeasured.map((entry) => `${entry.route}×${entry.count}`).join(", ").slice(0, 480)}`]);
   }
   if (distinct.length === 0 && lines.length === 0) return;
 
@@ -1284,6 +1296,10 @@ async function run() {
 
   const defects = [];
   const routeErrors = [];
+  // Route states the run could not measure because the server answered 5xx. This
+  // is not a defect list and not a pass: it is the part of the contract the run
+  // never got to look at, and it belongs in the report next to `routesSkipped`.
+  const notMeasured = new Map();
   const cappedNotes = new Map();
   const screenshots = [];
   crashContext = { defects, routeErrors, screenshots, skipped, resolverError, widths, themes, outDir, startedAt, args, routeStates: 0 };
@@ -1344,6 +1360,17 @@ async function run() {
             await page.evaluate(() => {
               document.documentElement.dataset.theme = window.localStorage.getItem("konnekt.theme") || document.documentElement.dataset.theme;
             });
+            // A 5xx navigation is not the screen. Chromium paints Next's built-in
+            // error page — whose unthemed `h2`/`p` measured 1.11:1 and produced 78
+            // phantom "contrast" rows for `/people`, a page this run never
+            // rendered — and then every action on it "fails" as well. Recording the
+            // status and moving on keeps the defect list to things that exist, and
+            // the route error below is still fatal through the infrastructure gate.
+            if (status && status >= 500) {
+              routeErrors.push({ route: route.id, path: route.path, width, theme: task.theme, message: `HTTP ${status}` });
+              notMeasured.set(route.id, (notMeasured.get(route.id) ?? 0) + 1);
+              continue;
+            }
             for (const action of route.actions ?? []) {
               const clicked = await runAction(page, action);
               if (!clicked) {
@@ -1358,9 +1385,7 @@ async function run() {
             if (task.role !== "anonymous" && finalPath.startsWith("/login")) {
               routeErrors.push({ route: route.id, path: route.path, width, theme: task.theme, message: "redirected to login" });
             }
-            if (status && status >= 500) {
-              routeErrors.push({ route: route.id, path: route.path, width, theme: task.theme, message: `HTTP ${status}` });
-            } else if (status && status >= 400 && route.id !== "not-found" && status !== route.expectedStatus) {
+            if (status && status >= 400 && status < 500 && route.id !== "not-found" && status !== route.expectedStatus) {
               routeErrors.push({ route: route.id, path: route.path, width, theme: task.theme, message: `HTTP ${status}` });
             }
 
@@ -1536,6 +1561,7 @@ async function run() {
     resolverError,
     seedKeys: Object.keys(tokens),
     routeErrors,
+    notMeasured: [...notMeasured.entries()].map(([route, count]) => ({ route, count })),
     fatal: infrastructureFailures.length > 0 ? infrastructureFailures.join("; ") : null,
     reportingCaps: [...cappedNotes.values()],
     defects,
@@ -1580,7 +1606,10 @@ async function run() {
     "",
     `Routes skipped because their seeded id could not be resolved: ${skipped.length}${resolverError ? ` (${resolverError.slice(0, 120)})` : ""}.`,
     `Documented exception in force: calendar day cells at widths under 360px are measured against 40×44 instead of 44×44 (see docs/UI-CONVENTIONS.md); routes that still failed even with it: ${summary.exceptions.calendarDays.routes.length ? summary.exceptions.calendarDays.routes.join(", ") : "none"}.`,
-    `Route errors (navigation, missing actions, status codes): ${routeErrors.length}.`,
+    notMeasured.size > 0
+      ? `**Not measured** (the server answered 5xx, so the page was not the screen): ${[...notMeasured.entries()].map(([route, count]) => `${route} ×${count}`).join(", ")}. These states are counted as neither defects nor passes.`
+      : "Not measured: none — every route state rendered.",
+    `Route errors (navigation, missing actions, status codes): ${routeErrors.length}` + (notMeasured.size > 0 ? `; ${[...notMeasured.values()].reduce((a, b) => a + b, 0)} of them are 5xx on ${notMeasured.size} route state(s) and the page was skipped rather than measured.` : "."),
     summary.reportingCaps.length > 0
       ? `Per-page reporting caps reached (${summary.reportingCaps.length} route/rule pairs): ${summary.reportingCaps
           .slice(0, 8)
@@ -1596,7 +1625,7 @@ async function run() {
     `UI audit (${summary.engine}): ${defects.length} defects / ${distinct.length} distinct, ${screenshots.length} screenshots, ${routeErrors.length} route errors in ${Math.round((Date.now() - startedAt) / 1000)}s`,
   );
   console.log(`Wrote ${path.join(outDir, "summary.json")}`);
-  emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures });
+  emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures, notMeasured: summary.notMeasured });
 
   // Fatal, and still fatal once the report exists: `UI_AUDIT_STRICT` only reads
   // defect counts, so an infrastructure failure has to fail the step by itself or
