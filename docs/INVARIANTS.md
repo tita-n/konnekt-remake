@@ -28,6 +28,7 @@
 | Community discovery and request joins are server-authorized | `tests/integration/communities.test.ts` | `keeps invite-only communities out of discovery for outsiders`; `keeps request joins pending until a moderator approves them`; `never exposes another university's communities through the tenant client` |
 | Communities always retain at least one owner | `tests/integration/communities.test.ts` | `transfers ownership and protects the last owner from leaving`; `the database refuses to remove the last owner even outside the service` |
 | Invite-only communities are indistinguishable from missing ones | `e2e/communities.spec.ts` | `invite-only communities are indistinguishable from missing ones for outsiders` |
+| Read endpoints never depend on Redis | `tests/unit/rate-limit-policy.test.ts` | `keeps every read policy out of Redis` |
 
 ## Production hardening invariants
 

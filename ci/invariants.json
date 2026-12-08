@@ -457,6 +457,13 @@
         "erases personal data but keeps the tombstone and authored content",
         "is idempotent"
       ]
+    },
+    {
+      "name": "Read endpoints never depend on Redis",
+      "file": "tests/unit/rate-limit-policy.test.ts",
+      "tests": [
+        "keeps every read policy out of Redis"
+      ]
     }
   ]
 }

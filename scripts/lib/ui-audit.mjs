@@ -177,6 +177,32 @@ export function buildSummaryMarkdown(summary, options = {}) {
   }
   lines.push("");
 
+  const routeErrors = Array.isArray(summary.routeErrors) ? summary.routeErrors : [];
+  const serverErrors = routeErrors.filter((entry) => /^HTTP 5/.test(String(entry.message)));
+  if (serverErrors.length > 0) {
+    const byRoute = new Map();
+    for (const entry of serverErrors) {
+      const key = entry.route ?? entry.path ?? "unknown";
+      const record = byRoute.get(key) ?? { path: entry.path ?? "", count: 0, widths: new Set() };
+      record.count += 1;
+      if (entry.width) record.widths.add(entry.width);
+      byRoute.set(key, record);
+    }
+    lines.push("## Routes not measured");
+    lines.push("");
+    lines.push(
+      `**${serverErrors.length} responses were 5xx**, so these routes were not measured and any frames for them show the error page, not the screen. Fix the route before trusting a clean result for it:`,
+    );
+    lines.push("");
+    lines.push("| Route | Path | 5xx responses | Widths |");
+    lines.push("| --- | --- | ---: | --- |");
+    for (const [key, record] of byRoute) {
+      const widths = [...record.widths].sort((a, b) => a - b).join(", ") || "—";
+      lines.push(`| \`${escapeTableCell(key)}\` | \`${escapeTableCell(record.path)}\` | ${record.count} | ${widths} |`);
+    }
+    lines.push("");
+  }
+
   lines.push("## Top 40 defects");
   lines.push("");
   if (top.length === 0) {
