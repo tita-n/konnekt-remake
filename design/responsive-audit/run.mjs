@@ -405,33 +405,70 @@ async function writeCrashReport(reason) {
 }
 
 /**
- * A digest of the distinct problems as GitHub annotations.
+ * A digest of the run as GitHub annotations.
  *
- * A run that ends in a failed step publishes nothing to `ui-audit-results` (the
- * publish step is gated on success, and `.github/**` is a protected path for a UI
- * branch), so the sticky comment's 40-row table was the only view of a 676-defect
- * run — and 40 rows of one admin screen said nothing about the other 636.
- * Annotations are readable through the API for any run, failed included, so the
- * work queue goes there: one line per distinct problem, highest-occurrence first.
- * Informational only (`::notice`), and it changes nothing measured.
+ * A run that ends in a failed step publishes nothing to `ui-audit-results` — the
+ * publish step is gated on the audit step's success, and `.github/**` is a
+ * protected path on a UI branch, so the gate cannot be moved from here — and the
+ * artifact store has not been reachable from where this loop is run. The sticky
+ * comment's 40-row table was therefore the only view of a 676-defect run, and 40
+ * rows of one admin screen said nothing about the other 636.
+ *
+ * Annotations survive a failed step, but GitHub keeps only ten per step, so the
+ * budget is spent on coverage before it is spent on selectors: why the run is
+ * red, what rule families exist, which route each cluster belongs to, and only
+ * then the individual selectors, most repeated first. A digest whose ten lines are
+ * all one screen's biggest cluster is a digest that hides nine other kinds of
+ * problem. It changes nothing measured — `::notice` / `::error` text only.
  */
-function emitAnnotationDigest(distinct) {
-  const LIMIT = 15;
-  if (distinct.length === 0) return;
+function emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures }) {
+  const LIMIT = 10;
   const escape = (value) =>
     String(value ?? "").replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-  const shown = Math.min(distinct.length, LIMIT);
-  for (let index = 0; index < shown; index += 1) {
-    const item = distinct[index];
-    const routes = [...new Set((item.routes ?? []).concat(item.routeId ? [item.routeId] : []))].slice(0, 3);
-    console.log(
-      `::notice title=${escape(`UI audit ${index + 1}/${shown}`)}::${escape(
-        `${item.rule} · ${routes.join(", ") || "?"} · ${item.occurrences} rows · widths ${(item.widths ?? []).join(",")} · ${String(item.selector).slice(0, 72)} · ${String(item.value).slice(0, 110)}`,
-      )}`,
-    );
+  const lines = [];
+
+  // Why the step is red, if it is red.
+  for (const failure of infrastructureFailures ?? []) lines.push(["error", `infrastructure · ${failure}`]);
+  const errorKinds = new Map();
+  for (const entry of routeErrors ?? []) {
+    const key = entry.message.replace(/[0-9a-f]{8,}/g, "…").slice(0, 60);
+    errorKinds.set(key, (errorKinds.get(key) ?? 0) + 1);
   }
-  if (distinct.length > shown) {
-    console.log(`::notice title=UI audit digest::${escape(`${distinct.length - shown} more distinct problems are in summary.json`)}`);
+  if (errorKinds.size > 0) {
+    lines.push(["error", `route errors · ${(routeErrors ?? []).length} · ${[...errorKinds].map(([k, n]) => `${k}×${n}`).join(" | ").slice(0, 500)}`]);
+  }
+  if (distinct.length === 0 && lines.length === 0) return;
+
+  const byRule = new Map();
+  const byRoute = new Map();
+  for (const item of distinct) {
+    const rule = byRule.get(item.rule) ?? { rows: 0, signatures: 0, routes: new Map() };
+    rule.rows += item.occurrences;
+    rule.signatures += 1;
+    rule.routes.set(item.routeId, (rule.routes.get(item.routeId) ?? 0) + item.occurrences);
+    byRule.set(item.rule, rule);
+    const route = byRoute.get(item.routeId) ?? { rows: 0, group: item.group, rules: new Map() };
+    route.rows += item.occurrences;
+    route.rules.set(item.rule, (route.rules.get(item.rule) ?? 0) + item.occurrences);
+    byRoute.set(item.routeId, route);
+  }
+  const rows = distinct.reduce((total, item) => total + item.occurrences, 0);
+  lines.push(["notice", `${rows} rows · ${distinct.length} distinct · ${(routeErrors ?? []).length} route errors · rules: ${[...byRule].map(([k, v]) => `${k} ${v.rows}/${v.signatures}`).join(", ")}`]);
+  // One line per route, worst first: which screen to open and which rule to read.
+  for (const [routeId, route] of [...byRoute].sort((a, b) => b[1].rows - a[1].rows)) {
+    lines.push(["notice", `${routeId} (${route.group}) · ${route.rows} rows · ${[...route.rules].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ")}`]);
+  }
+  // Then the signatures themselves, most repeated first.
+  for (const item of distinct) {
+    lines.push(["notice", `${item.rule} · ${item.routeId} · ${item.widths.join(",")} · ${String(item.selector).slice(0, 70)} · ${String(item.value).slice(0, 90)}`]);
+  }
+
+  const shown = lines.slice(0, LIMIT);
+  shown.forEach(([level, message], index) => {
+    console.log(`::${level} title=${escape(`UI audit ${index + 1}/${shown.length}`)}::${escape(message)}`);
+  });
+  if (lines.length > shown.length) {
+    console.log(`::notice title=UI audit truncated::${escape(`${lines.length - shown.length} more lines are in summary.json (GitHub keeps ${LIMIT} annotations per step)`).slice(0, 500)}`);
   }
 }
 
@@ -1559,7 +1596,7 @@ async function run() {
     `UI audit (${summary.engine}): ${defects.length} defects / ${distinct.length} distinct, ${screenshots.length} screenshots, ${routeErrors.length} route errors in ${Math.round((Date.now() - startedAt) / 1000)}s`,
   );
   console.log(`Wrote ${path.join(outDir, "summary.json")}`);
-  emitAnnotationDigest(distinct);
+  emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures });
 
   // Fatal, and still fatal once the report exists: `UI_AUDIT_STRICT` only reads
   // defect counts, so an infrastructure failure has to fail the step by itself or
