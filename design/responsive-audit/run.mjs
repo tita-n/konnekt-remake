@@ -472,7 +472,10 @@ function emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures, n
   }
   // Then the signatures themselves, most repeated first.
   for (const item of distinct) {
-    lines.push(["notice", `${item.rule} · ${item.routeId} · ${item.widths.join(",")} · ${String(item.selector).slice(0, 70)} · ${String(item.value).slice(0, 90)}`]);
+    lines.push(["notice", /* The cuts are what made one cycle wasted: a selector ending in
+             `div:nth-of-type(1) >` identifies a row, not the element inside it
+             that is clipped, and the fix differs depending on which `p` it is. */
+            `${item.rule} · ${item.routeId} · ${item.widths.join(",")} · ${String(item.selector).slice(0, 150)} · ${String(item.value).slice(0, 110)}`]);
   }
 
   const shown = lines.slice(0, LIMIT);

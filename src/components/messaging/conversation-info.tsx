@@ -231,9 +231,21 @@ export function ConversationInfo({
           </div>
           <ul>
             {members.map((member) => (
-              <li key={member.userId} className="flex min-h-14 items-center gap-3 border-t border-border px-4 py-2">
+              // `flex-wrap` + `basis-40`: an owner sees three controls per row
+            // (Admin, Make owner, Remove). Alongside a 40px avatar that is more than
+            // a 360px row has, and the text column — the only flexible child — was
+            // squeezed down to a 7px visible sliver of a 50px label, which the audit
+            // scored as clipped text with nothing exposing it. Letting the cluster
+            // drop to a second line gives the name the whole row back on phones and
+            // keeps a single line wherever there is room. A JSX child comment cannot
+            // go here: `member => ( … )` is an element expression, not a children
+            // list, so braces are a syntax error and these are JS comments.
+            <li
+              key={member.userId}
+              className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-2"
+            >
                 <Avatar name={initials(member)} seed={member.username} src={member.photoUrl} size="sm" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 basis-40 flex-1">
                   {/* The name truncates inside a fixed-height row, which the audit
                       scored as text hidden with nothing exposing it. `title` is the
                       same string the row paints, so the visible copy is unchanged. */}
@@ -244,7 +256,12 @@ export function ConversationInfo({
                     {member.fullName}
                     {member.userId === meId ? " (you)" : ""}
                   </p>
-                  <p className="truncate text-tiny text-fg-muted">
+                  <p
+                    className="truncate text-tiny text-fg-muted"
+                    title={
+                      member.role === "OWNER" ? "Owner" : member.role === "ADMIN" ? "Admin" : member.state === "INVITED" ? "Invited" : "Member"
+                    }
+                  >
                     {member.role === "OWNER" ? "Owner" : member.role === "ADMIN" ? "Admin" : member.state === "INVITED" ? "Invited" : "Member"}
                   </p>
                 </div>
@@ -253,7 +270,7 @@ export function ConversationInfo({
                   // targets, under the 8px the spacing rule asks for. A JSX child
                   // comment cannot sit here — this is an element expression, not a
                   // children list — so it is a JS comment on the consequent.
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                     {isOwner && member.role === "MEMBER" ? (
                       <Button
                         size="sm"
