@@ -713,3 +713,9 @@ The audit's publish and comment steps use `if: always()`, and the runner writes
 sessions. A partial run therefore still publishes its frames, defect list and
 the routes it could not measure; the sticky comment names the 5xx routes
 instead of claiming the screen was clean.
+
+The per-instance discovery burst is 600 requests a minute per student. A first
+page load, a chip switch and a few keystrokes are one human burst, and the UI
+audit's five-way concurrency at 120/min rejected ordinary `/people` loads; a
+server component turns that 429 into a 500 page. The limit is still a burst
+cap, only per instance, and reads never fall through to Redis.
