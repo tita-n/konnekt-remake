@@ -404,6 +404,37 @@ async function writeCrashReport(reason) {
   console.error(`Wrote a crash report to ${path.join(outDir, "summary.json")} (${routeErrors.length} route errors, ${defects.length} defects measured before the crash)`);
 }
 
+/**
+ * A digest of the distinct problems as GitHub annotations.
+ *
+ * A run that ends in a failed step publishes nothing to `ui-audit-results` (the
+ * publish step is gated on success, and `.github/**` is a protected path for a UI
+ * branch), so the sticky comment's 40-row table was the only view of a 676-defect
+ * run — and 40 rows of one admin screen said nothing about the other 636.
+ * Annotations are readable through the API for any run, failed included, so the
+ * work queue goes there: one line per distinct problem, highest-occurrence first.
+ * Informational only (`::notice`), and it changes nothing measured.
+ */
+function emitAnnotationDigest(distinct) {
+  const LIMIT = 15;
+  if (distinct.length === 0) return;
+  const escape = (value) =>
+    String(value ?? "").replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  const shown = Math.min(distinct.length, LIMIT);
+  for (let index = 0; index < shown; index += 1) {
+    const item = distinct[index];
+    const routes = [...new Set((item.routes ?? []).concat(item.routeId ? [item.routeId] : []))].slice(0, 3);
+    console.log(
+      `::notice title=${escape(`UI audit ${index + 1}/${shown}`)}::${escape(
+        `${item.rule} · ${routes.join(", ") || "?"} · ${item.occurrences} rows · widths ${(item.widths ?? []).join(",")} · ${String(item.selector).slice(0, 72)} · ${String(item.value).slice(0, 110)}`,
+      )}`,
+    );
+  }
+  if (distinct.length > shown) {
+    console.log(`::notice title=UI audit digest::${escape(`${distinct.length - shown} more distinct problems are in summary.json`)}`);
+  }
+}
+
 async function runAction(page, action) {
   if (action.type === "fill") {
     try {
@@ -996,6 +1027,16 @@ const AUDIT = function auditPage(options) {
       if (bar.bottom && centreY < bar.rect.top) continue; // scrolled clear of the bar
       const covered = centreY > bar.rect.top + 1 && centreY < bar.rect.bottom - 1 && centreX > bar.rect.left && centreX < bar.rect.right;
       if (!covered) continue;
+      // Rectangles alone cannot tell "stuck under the bar" from "painted over it".
+      // A modal `<dialog>` lives in the browser's top layer, and a bottom sheet
+      // therefore *covers* the tab bar rather than being hidden by it — geometry
+      // said collision, a tap says otherwise. Ask the browser what would actually
+      // receive the click at that point: if it is not the bar or one of its
+      // children, nothing is being hidden and there is nothing to fix. The thread
+      // composer, which genuinely sits under the bar at 320px, still fails here —
+      // the bar is what the hit test returns, because it is what the user hits.
+      const hit = document.elementFromPoint(Math.round(centreX), Math.round(centreY));
+      if (hit && hit !== bar.element && !bar.element.contains(hit)) continue;
       push(
         "fixed-bar-collision",
         element,
@@ -1518,6 +1559,7 @@ async function run() {
     `UI audit (${summary.engine}): ${defects.length} defects / ${distinct.length} distinct, ${screenshots.length} screenshots, ${routeErrors.length} route errors in ${Math.round((Date.now() - startedAt) / 1000)}s`,
   );
   console.log(`Wrote ${path.join(outDir, "summary.json")}`);
+  emitAnnotationDigest(distinct);
 
   // Fatal, and still fatal once the report exists: `UI_AUDIT_STRICT` only reads
   // defect counts, so an infrastructure failure has to fail the step by itself or
