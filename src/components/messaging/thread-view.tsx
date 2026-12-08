@@ -375,7 +375,7 @@ export function ThreadView({
         };
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-bg">
+    <div className="flex min-h-[calc(100dvh-var(--tab-bar-height))] flex-col bg-bg">
       <header className="sticky top-0 z-20 flex min-h-14 items-center gap-1 border-b border-border bg-bg/95 px-1 backdrop-blur">
         <Link
           href="/inbox"
@@ -455,7 +455,11 @@ export function ThreadView({
         <div ref={bottom} />
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-bg/95 pb-2 backdrop-blur lg:static lg:mx-auto lg:w-full lg:max-w-[760px] lg:border-0 lg:bg-transparent lg:pb-4">
+      {/* `--sticky-bottom` is the tab bar's own height plus the safe area, from
+          one token: the composer used to guess 3.5rem against a 4rem bar, so its
+          bottom row of pixels sat under the nav and the audit scored the overlap
+          that a real thumb would hit. */}
+      <div className="fixed inset-x-0 bottom-[var(--sticky-bottom)] z-20 border-t border-border bg-bg/95 pb-2 backdrop-blur lg:static lg:mx-auto lg:w-full lg:max-w-[760px] lg:border-0 lg:bg-transparent lg:pb-4">
         {header.viewer.state !== "ACTIVE" ? (
           <div className="mx-3 mt-2 flex items-center justify-between gap-3 rounded-card border border-border bg-surface p-3">
             <p className="text-small text-fg-muted">

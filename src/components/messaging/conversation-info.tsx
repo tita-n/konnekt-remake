@@ -94,7 +94,13 @@ export function ConversationInfo({
   return (
     <div className="px-1 pb-8 pt-2">
       <header className="flex items-center justify-between px-3 pb-3 pt-4">
-        <Link href={`/inbox/${conversationId}`} className="text-small font-semibold text-accent">
+        {/* 44px hit box without moving the text (`-ml-2` cancels the padding),
+            and the ink variant of the accent: this is a link on the page
+            background, where `text-accent` measured 3.0:1 in dark mode. */}
+        <Link
+          href={`/inbox/${conversationId}`}
+          className="-ml-2 inline-flex min-h-11 items-center rounded-button px-2 text-small font-semibold text-accent-ink"
+        >
           Back to conversation
         </Link>
       </header>
@@ -152,7 +158,10 @@ export function ConversationInfo({
               {header.type === "GROUP" ? `${members.filter((member) => member.state === "ACTIVE").length} members` : `@${other?.username ?? ""}`}
             </p>
             {header.type === "DM" && other ? (
-              <Link href={`/profile/${other.username}`} className="mt-2 inline-block text-small font-semibold text-accent">
+              <Link
+                href={`/profile/${other.username}`}
+                className="-ml-2 mt-1 inline-flex min-h-11 items-center rounded-button px-2 text-small font-semibold text-accent-ink"
+              >
                 View profile
               </Link>
             ) : null}

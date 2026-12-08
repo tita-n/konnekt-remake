@@ -134,7 +134,10 @@ export default async function AdminMessageReportsPage({
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="text-tiny font-semibold text-fg">
                         {message.senderName}
-                        {message.reported ? <span className="ml-2 text-accent">Reported</span> : null}
+                        {/* The reported row is highlighted with `bg-accent-soft`, so
+                            this inherits the soft-surface text colour rather than the
+                            accent fill (2.4:1 on that background in dark mode). */}
+                        {message.reported ? <span className="ml-2 text-accent-soft-fg">Reported</span> : null}
                       </p>
                       <p className="text-tiny text-fg-subtle">
                         {new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}

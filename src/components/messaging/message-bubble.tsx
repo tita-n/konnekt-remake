@@ -165,7 +165,10 @@ export function MessageBubble({
                 onClick={() => void react(reaction.emoji)}
                 aria-label={`${reaction.mine ? "Remove" : "Add"} ${reaction.emoji} reaction`}
                 className={`flex min-h-11 items-center gap-1 rounded-full border px-3 text-tiny ${
-                  reaction.mine ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-fg-muted"
+                  /* `--accent-soft-fg` is the readable text colour for the soft
+                     accent surface (light: indigo ink, dark: light lavender).
+                     `text-accent` is a brand *fill*: 2.4:1 on soft in dark mode. */
+                  reaction.mine ? "border-accent bg-accent-soft text-accent-soft-fg" : "border-border bg-surface text-fg-muted"
                 }`}
               >
                 <span aria-hidden="true">{reaction.emoji}</span>

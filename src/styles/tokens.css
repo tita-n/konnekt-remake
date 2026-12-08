@@ -55,6 +55,13 @@
 
   --shadow-card: none;
   --shadow-pill: 0 4px 12px rgba(0, 0, 0, 0.14);
+  /* The app's bottom chrome, measured in one place. `bottom-tab-bar.tsx` is
+     `h-16` (64px) below `lg`; any fixed element that has to clear it — the chat
+     composer, a sheet's tap target — must use this instead of re-typing a
+     rem value, because the two drifted (3.5rem vs 4rem) and the composer's
+     bottom 8px lived underneath the nav. */
+  --tab-bar-height: 4rem;
+  --sticky-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
   --shadow-create: 0 6px 16px color-mix(in srgb, var(--accent) 35%, transparent);
   --shadow-modal: 0 24px 64px -20px rgba(18, 20, 26, 0.28);
 
