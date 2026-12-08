@@ -1224,13 +1224,17 @@ async function run() {
     await browser.close();
   }
 
+  // Infrastructural failures still publish what was measured: the summary is
+  // written below and the process exits non-zero at the very end, so the
+  // workflow's if: always() publish step has something to publish.
   const serverErrors = routeErrors.filter((entry) => /^HTTP 5/.test(entry.message));
-  if (serverErrors.length > 20) {
-    throw new Error(`Audit server returned ${serverErrors.length} 5xx responses; treating as infrastructure failure`);
-  }
   const loginRedirects = routeErrors.filter((entry) => entry.message === "redirected to login");
+  const infrastructureFailures = [];
+  if (serverErrors.length > 20) {
+    infrastructureFailures.push(`Audit server returned ${serverErrors.length} 5xx responses; treating as infrastructure failure`);
+  }
   if (loginRedirects.length > 5) {
-    throw new Error(`Authenticated audit routes redirected to login ${loginRedirects.length} times; check the seeded sessions`);
+    infrastructureFailures.push(`Authenticated audit routes redirected to login ${loginRedirects.length} times; check the seeded sessions`);
   }
 
   defects.sort(
@@ -1338,6 +1342,10 @@ async function run() {
     `UI audit (${summary.engine}): ${defects.length} defects / ${distinct.length} distinct, ${screenshots.length} screenshots, ${routeErrors.length} route errors in ${Math.round((Date.now() - startedAt) / 1000)}s`,
   );
   console.log(`Wrote ${path.join(outDir, "summary.json")}`);
+
+  if (infrastructureFailures.length > 0) {
+    throw new Error(infrastructureFailures.join("; "));
+  }
 }
 
 await run().catch((error) => {

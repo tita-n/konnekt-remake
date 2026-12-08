@@ -593,10 +593,17 @@ async function run() {
     await browser.close();
   }
 
+  // Like the primary runner: record the failure, publish the partial summary,
+  // then exit non-zero so the workflow fails after the frames are saved.
   const serverErrors = routeErrors.filter((entry) => /^HTTP 5/.test(entry.message));
-  if (serverErrors.length > 20) throw new Error(`Audit server returned ${serverErrors.length} 5xx responses; treating as infrastructure failure`);
   const loginRedirects = routeErrors.filter((entry) => entry.message === "redirected to login");
-  if (loginRedirects.length > 5) throw new Error(`Authenticated audit routes redirected to login ${loginRedirects.length} times; check the seeded sessions`);
+  const infrastructureFailures = [];
+  if (serverErrors.length > 20) {
+    infrastructureFailures.push(`Audit server returned ${serverErrors.length} 5xx responses; treating as infrastructure failure`);
+  }
+  if (loginRedirects.length > 5) {
+    infrastructureFailures.push(`Authenticated audit routes redirected to login ${loginRedirects.length} times; check the seeded sessions`);
+  }
 
   defects.sort((a, b) => a.route.localeCompare(b.route) || a.width - b.width || a.theme.localeCompare(b.theme) || a.rule.localeCompare(b.rule));
   const prNumber = Number.parseInt(args.pr ?? process.env.UI_AUDIT_PR ?? "0", 10) || 0;
@@ -637,6 +644,8 @@ async function run() {
     `UI audit: ${defects.length} defects, ${screenshots.length} screenshots, ${routeErrors.length} route errors in ${Math.round((Date.now() - startedAt) / 1000)}s`,
   );
   console.log(`Wrote ${path.join(outDir, "summary.json")}`);
+
+  if (infrastructureFailures.length > 0) throw new Error(infrastructureFailures.join("; "));
 }
 
 run().catch((error) => {

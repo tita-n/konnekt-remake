@@ -16,7 +16,14 @@ vi.mock("@/lib/env", () => ({
   hasResend: false,
 }));
 
-import { POLICIES, __resetMemoryRateLimits, rateLimit } from "@/lib/security/rate-limit";
+import {
+  MEMORY_ONLY_POLICIES,
+  POLICIES,
+  POLICY_KINDS,
+  __resetMemoryRateLimits,
+  rateLimit,
+  type PolicyName,
+} from "@/lib/security/rate-limit";
 
 beforeEach(() => {
   mocks.env.RATE_LIMIT_MULTIPLIER = 1;
@@ -52,5 +59,41 @@ describe("content rate limits", () => {
       expect((await rateLimit("postCreate", "beta-1")).success).toBe(true);
     }
     expect((await rateLimit("postCreate", "beta-1")).success).toBe(false);
+  });
+});
+
+describe("rate limit policy kinds", () => {
+  const names = Object.keys(POLICIES) as PolicyName[];
+
+  it("classifies every policy as read or write", () => {
+    for (const name of names) {
+      expect("read,write").toContain(POLICY_KINDS[name]);
+    }
+  });
+
+  // A GET handler or page loader that calls a Redis-backed policy returns 500
+  // when the store is unreachable, which is exactly what the UI audit relay
+  // saw for /people. Read policies must stay in the per-instance layer.
+  it("keeps every read policy out of Redis", () => {
+    const redisBackedReads = names.filter((name) => POLICY_KINDS[name] === "read" && !MEMORY_ONLY_POLICIES.has(name));
+    expect(redisBackedReads).toEqual([]);
+  });
+
+  it("covers the phase 4 read surfaces", () => {
+    expect(POLICY_KINDS.peopleDiscovery).toBe("read");
+    expect(POLICY_KINDS.inboxSync).toBe("read");
+    expect(POLICY_KINDS.usernameCheck).toBe("read");
+    expect(POLICY_KINDS.mentionSearch).toBe("read");
+    expect(POLICY_KINDS.communityNameCheck).toBe("read");
+    for (const name of ["peopleDiscovery", "inboxSync"] as const) {
+      expect(MEMORY_ONLY_POLICIES.has(name)).toBe(true);
+    }
+  });
+
+  it("leaves writes, auth and expensive exports Redis-backed", () => {
+    for (const name of ["login", "signup", "upload", "dataExport", "eventCsvExport", "realtimeToken"] as const) {
+      expect(POLICY_KINDS[name]).toBe("write");
+      expect(MEMORY_ONLY_POLICIES.has(name)).toBe(false);
+    }
   });
 });

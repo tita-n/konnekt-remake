@@ -688,3 +688,28 @@ with a notice when the secret is absent.
 `npm run shots` now captures inbox, inbox-thread, new-message and people into
 `design/review/`. The audit contract stays the source of truth; the frames are
 the human-review artefact.
+
+## Read policies never depend on Redis (December 2026)
+
+Every rate-limit policy is classified `read` or `write` in `POLICY_KINDS`.
+Read policies are per-instance burst limits and never touch Redis: people
+discovery and search, inbox sync, username and community-name availability,
+and mention search. A GET handler or page loader that used a Redis-backed
+policy returned 500 whenever the shared store was unreachable or misconfigured;
+that is how the UI audit relay (which renders the production build with a fake
+Upstash URL) lost every `/people` state and the add-members candidate list.
+
+Writes, authentication, verification, uploads and expensive exports stay
+Redis-backed and fail closed. Data and attendee exports are classified write
+because they also write an audit row, and minting a realtime token is a
+write-class credential operation. A unit test fails if a read policy is missing
+from the memory-only set, so a new read surface cannot silently reintroduce the
+dependency.
+
+## A failed UI audit still publishes what it measured (December 2026)
+
+The audit's publish and comment steps use `if: always()`, and the runner writes
+`summary.json`/`summary.md` before it exits non-zero for a 5xx storm or lost
+sessions. A partial run therefore still publishes its frames, defect list and
+the routes it could not measure; the sticky comment names the 5xx routes
+instead of claiming the screen was clean.

@@ -232,6 +232,7 @@ jobs:
           echo "UI_AUDIT_RESULTS_ROOT=$RESULTS" >> "$GITHUB_ENV"
 
       - name: Publish results branch
+        if: always()
         run: node scripts/ui-audit-publish.mjs --root "$UI_AUDIT_RESULTS_ROOT" --out .ui-audit --pr "$PR_NUMBER" --run "$UI_AUDIT_RUN"
 
       - name: Update the sticky PR comment

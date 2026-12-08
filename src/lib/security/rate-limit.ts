@@ -96,6 +96,93 @@ export const POLICIES = {
 
 export type PolicyName = keyof typeof POLICIES;
 
+export type PolicyKind = "read" | "write";
+
+/**
+ * Every policy is classified by what it protects. `read` means a GET handler
+ * or page loader that only returns data: those must keep rendering when Redis
+ * is unhealthy, so their burst limit is per-instance. `write` covers
+ * mutations, authentication, verification, uploads and expensive exports;
+ * those keep the shared Redis window and fail closed.
+ *
+ * Two GET handlers are deliberately writes: data and attendee exports write
+ * an audit row, and minting a realtime token is a credential operation.
+ */
+export const POLICY_KINDS = {
+  signup: "write",
+  login: "write",
+  loginIdentifier: "write",
+  passwordResetRequest: "write",
+  passwordResetComplete: "write",
+  emailCodeSend: "write",
+  emailCodeSendIp: "write",
+  emailCodeVerify: "write",
+  upload: "write",
+  usernameCheck: "read",
+  vouchRequest: "write",
+  waitlist: "write",
+  adminMutation: "write",
+  dataExport: "write",
+  perfIngest: "write",
+  postCreate: "write",
+  postCreateDaily: "write",
+  advancedAudiencePost: "write",
+  repost: "write",
+  draftSave: "write",
+  commentCreate: "write",
+  commentCreateHourly: "write",
+  commentCreateDaily: "write",
+  reaction: "write",
+  report: "write",
+  pollVote: "write",
+  communityCreate: "write",
+  communityJoin: "write",
+  communityInvite: "write",
+  communityMemberAction: "write",
+  communityResource: "write",
+  communityNameCheck: "read",
+  uploadSign: "write",
+  mentionSearch: "read",
+  postCreateYoung: "write",
+  postCreateDailyYoung: "write",
+  commentCreateYoung: "write",
+  commentCreateHourlyYoung: "write",
+  commentCreateDailyYoung: "write",
+  reactionYoung: "write",
+  reportYoung: "write",
+  pollVoteYoung: "write",
+  eventCreate: "write",
+  eventRsvp: "write",
+  eventComment: "write",
+  eventCommentHourly: "write",
+  eventUpdate: "write",
+  eventCheckIn: "write",
+  eventTicketRegenerate: "write",
+  eventShareCard: "write",
+  eventCsvExport: "write",
+  announcementCreate: "write",
+  announcementCritical: "write",
+  announcementAck: "write",
+  announcementCron: "write",
+  accountPurgeCron: "write",
+  follow: "write",
+  followYoung: "write",
+  peopleDiscovery: "read",
+  messageBurst: "write",
+  messageHourly: "write",
+  messageDaily: "write",
+  newConversationDaily: "write",
+  newConversationYoung: "write",
+  groupCreate: "write",
+  groupMemberAction: "write",
+  messageEdit: "write",
+  messageReaction: "write",
+  messageUpload: "write",
+  messageReport: "write",
+  realtimeToken: "write",
+  inboxSync: "read",
+} as const satisfies Record<PolicyName, PolicyKind>;
+
 export interface LimitResult {
   success: boolean;
   remaining: number;
@@ -114,7 +201,7 @@ export interface LimitOptions {
  * reactions do not spend Redis commands. Hourly and daily windows still use the
  * shared store, which is what stops a bot spread across instances.
  */
-const MEMORY_ONLY_POLICIES = new Set<PolicyName>([
+export const MEMORY_ONLY_POLICIES = new Set<PolicyName>([
   "commentCreate",
   "commentCreateYoung",
   "reaction",
@@ -123,7 +210,16 @@ const MEMORY_ONLY_POLICIES = new Set<PolicyName>([
   "mentionSearch",
   "usernameCheck",
   "adminMutation",
+  // Read policies. A GET handler or page loader must never 500 just because
+  // the shared Redis store is unreachable or misconfigured.
+  "peopleDiscovery",
+  "inboxSync",
 ]);
+
+/** Read policies are always memory-only, even if the set above drifts. */
+export function isReadPolicy(name: PolicyName): boolean {
+  return POLICY_KINDS[name] === "read";
+}
 
 function scaled(policy: Policy, multiplier: number): Policy {
   return { ...policy, limit: Math.max(1, Math.floor(policy.limit * multiplier)) };
@@ -216,7 +312,7 @@ export async function rateLimit(
     name,
     scaled(POLICIES[name], multiplier),
     identifier,
-    options.memoryOnly || MEMORY_ONLY_POLICIES.has(name),
+    options.memoryOnly || isReadPolicy(name) || MEMORY_ONLY_POLICIES.has(name),
   );
 }
 
