@@ -154,6 +154,7 @@ command needs a running seeded app at `SHOTS_BASE_URL` (default
 | `npm run check:invariants` | — | 59 invariants, pass |
 | `npm run check:authority` | — | 19 endpoints, pass |
 | Playwright (messaging + events) | — | 23/24, then the fixed test passed |
+| PR #62 CI (types/lint/unit/integration, e2e + axe, security, floor) | — | **all pass** |
 
 Migrations: `20261207120000_phase4_event_share` applied to the dev and test
 databases; `npm run db:manifest` and `npm run lint:migrations` pass.
@@ -206,8 +207,11 @@ All decisions are in `DECISIONS.md` under "Staging fix pack (December 2026)".
 - `npm run check:test-floor` could not run locally because it expects the CI
   reports `test-results/{unit,integration,e2e}.json`; the floor was raised to
   unit 356 / integration 148 for CI to enforce.
-- The work is on `fix/staging-fix-pack` and draft PR #62. It is one consolidated
-  PR rather than the requested small PRs per item; splitting and waiting for CI
-  on each was not possible in this session. Nothing is merged, no force-push was
-  used, and CI is not claimed green.
-- Item 7's "PRs merged and staging deploy confirmed" is not claimed.
+- The work is on `fix/staging-fix-pack` and draft PR #62
+  (https://github.com/tita-n/konnekt-remake/pull/62). It is one consolidated PR
+  rather than the requested small PRs per item; splitting was not possible in
+  this session. Every CI job passed, including the 13m37s Playwright + axe job
+  and the test-floor/skipped-test guard. Nothing is merged and no force-push was
+  used.
+- Item 7's "PRs merged and staging deploy confirmed" is not claimed: the PR is
+  an unmerged draft and the staging deploy was not triggered or verified.
