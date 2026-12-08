@@ -52,6 +52,10 @@ jobs:
       CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
       UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
       UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+      # Production refuses to boot without an explicit realtime mode. Forward
+      # the staging environment's choice; `ably` additionally needs the key.
+      REALTIME_MODE: ${{ secrets.REALTIME_MODE }}
+      ABLY_API_KEY: ${{ secrets.ABLY_API_KEY }}
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
       TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
       TURNSTILE_BYPASS: ${{ secrets.TURNSTILE_BYPASS }}
