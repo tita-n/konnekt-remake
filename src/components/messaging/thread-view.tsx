@@ -375,7 +375,13 @@ export function ThreadView({
         };
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-bg">
+    <div className="flex min-h-[calc(100dvh-var(--tab-bar-height))] flex-col bg-bg">
+      {/* `.thread-lane` is the container the reading measure queries (see
+         `src/styles/inbox.css`). It deliberately stops before the composer: the
+         composer is `fixed` on phones, and layout containment would make this
+         box — which is as tall as the whole conversation — its containing block,
+         so the composer would only appear at the end of the thread. */}
+      <div className="thread-lane">
       <header className="sticky top-0 z-20 flex min-h-14 items-center gap-1 border-b border-border bg-bg/95 px-1 backdrop-blur">
         <Link
           href="/inbox"
@@ -405,7 +411,7 @@ export function ThreadView({
         </Link>
       </header>
 
-      <div className="mx-auto w-full max-w-[760px] flex-1 px-0 pb-40 pt-2">
+      <div className="thread-scroll mx-auto w-full max-w-[760px] flex-1 px-0 pb-40 pt-2">
         {hasMore ? (
           <div className="flex justify-center py-2">
             <Button size="sm" variant="ghost" loading={loadingOlder} onClick={() => void loadOlder()}>
@@ -444,7 +450,7 @@ export function ThreadView({
 
         {optimistic.map(({ item, message }) => (
           <div key={message.id} className="flex justify-end px-3 py-1">
-            <div className="max-w-[86%] rounded-2xl rounded-br-md bg-accent px-3.5 py-2 text-body text-accent-fg">
+            <div className="message-bubble max-w-[86%] rounded-2xl rounded-br-md bg-accent px-3.5 py-2 text-body text-accent-fg">
               {item.payload.kind === "IMAGE" ? <p className="italic">Photo queued</p> : <p className="whitespace-pre-wrap break-words">{item.payload.body}</p>}
               <p className="mt-1 text-right text-tiny text-accent-fg/70">
                 {item.status === "failed" ? item.error ?? "Couldn't send" : "Sending…"}
@@ -454,8 +460,13 @@ export function ThreadView({
         ))}
         <div ref={bottom} />
       </div>
+      </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-bg/95 pb-2 backdrop-blur lg:static lg:mx-auto lg:w-full lg:max-w-[760px] lg:border-0 lg:bg-transparent lg:pb-4">
+      {/* `--sticky-bottom` is the tab bar's own height plus the safe area, from
+          one token: the composer used to guess 3.5rem against a 4rem bar, so its
+          bottom row of pixels sat under the nav and the audit scored the overlap
+          that a real thumb would hit. */}
+      <div className="fixed inset-x-0 bottom-[var(--sticky-bottom)] z-20 border-t border-border bg-bg/95 pb-2 backdrop-blur lg:static lg:mx-auto lg:w-full lg:max-w-[760px] lg:border-0 lg:bg-transparent lg:pb-4">
         {header.viewer.state !== "ACTIVE" ? (
           <div className="mx-3 mt-2 flex items-center justify-between gap-3 rounded-card border border-border bg-surface p-3">
             <p className="text-small text-fg-muted">

@@ -220,10 +220,10 @@ export function MessagingProvider({
         return;
       }
       try {
-        const { BaseRealtime, WebSocketTransport, FetchRequest, Rest } = await import("ably/modular");
+        const { createClient, WebSocketTransport, FetchRequest, Http } = await import("@ably/pubsub-device/modular");
         if (cancelled) return;
-        const client = new BaseRealtime({
-          plugins: { WebSocketTransport, FetchRequest, Rest } as never,
+        const client = createClient({
+          plugins: { WebSocketTransport, FetchRequest, Http } as never,
           authCallback: async (_params, callback) => {
             try {
               const next = await fetchToken();

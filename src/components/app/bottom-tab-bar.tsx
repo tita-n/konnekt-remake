@@ -26,7 +26,9 @@ export function BottomTabBar({ unreadInbox = 0, canAnnounce = false }: { unreadI
         aria-label="Main"
         className="glass fixed inset-x-0 bottom-0 z-40 rounded-t-card border-x-0 border-b-0 border-t border-border/80 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <ul className="mx-auto flex h-16 max-w-feed items-stretch justify-between px-2">
+        {/* `--tab-bar-height` is the same token every fixed element clears, so the
+            bar and those offsets cannot drift apart again. */}
+        <ul className="mx-auto flex h-[var(--tab-bar-height)] max-w-feed items-stretch justify-between px-2">
           {tabs.slice(0, 2).map((tab) => (
             <TabLink key={tab.href} tab={tab} active={isActive(tab.href)} />
           ))}

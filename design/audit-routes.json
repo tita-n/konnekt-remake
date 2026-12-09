@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Live Konnekt screens audited by CI. Tokens in braces resolve against the demo seed at runtime; click actions reach client-only tabs and chips. A session-gated screen carries the role whose account actually sees that state, so an entry can never quietly measure the login page instead.",
+  "description": "Live Konnekt screens audited by CI. Tokens in braces resolve against the demo seed at runtime; click actions reach client-only tabs, chips, sheets and menus, fill actions type into the fields whose screens only exist once a student has typed. A session-gated screen carries the role whose account actually sees that state, so an entry can never quietly measure the login page instead.",
   "roles": {
     "anonymous": null,
     "student": "student@nova.edu.ng",
@@ -129,7 +129,8 @@
       "email": "student@nova.edu.ng",
       "name": "CSC 204 study group",
       "field": "id"
-    }
+    },
+    "messageReportId": { "kind": "message-report", "status": "PENDING", "field": "id" }
   },
   "groups": [
     {
@@ -432,7 +433,8 @@
           "id": "profile-other",
           "path": "/profile/{otherUsername}",
           "role": "student",
-          "state": "other profile"
+          "state": "other profile",
+          "evidence": true
         },
         {
           "id": "settings",
@@ -450,7 +452,8 @@
           "id": "settings-privacy",
           "path": "/settings/privacy",
           "role": "student",
-          "state": "privacy settings"
+          "state": "privacy settings",
+          "evidence": true
         },
         {
           "id": "settings-account",
@@ -486,7 +489,8 @@
           "id": "inbox",
           "path": "/inbox",
           "role": "student",
-          "state": "inbox"
+          "state": "inbox",
+          "evidence": 1280
         },
         {
           "id": "inbox-empty",
@@ -509,14 +513,15 @@
           "role": "student",
           "state": "requests",
           "actions": [
-            { "type": "click", "role": "radio", "name": "Requests" }
+            { "type": "click", "role": "radio", "name": "Requests", "exact": false }
           ]
         },
         {
           "id": "inbox-thread",
           "path": "/inbox/{conversationId}",
           "role": "student",
-          "state": "conversation"
+          "state": "conversation",
+          "evidence": 1280
         },
         {
           "id": "inbox-info",
@@ -537,6 +542,71 @@
           "state": "group details"
         },
         {
+          "id": "group-info-add",
+          "path": "/inbox/{groupConversationId}/info",
+          "role": "student",
+          "state": "add members",
+          "evidence": true,
+          "actions": [
+            { "type": "click", "role": "button", "name": "Add", "exact": true }
+          ]
+        },
+        {
+          "id": "inbox-new-message",
+          "path": "/inbox",
+          "role": "student",
+          "state": "new message sheet",
+          "evidence": true,
+          "actions": [
+            { "type": "click", "role": "button", "name": "New message" }
+          ]
+        },
+        {
+          "id": "inbox-create-group",
+          "path": "/inbox",
+          "role": "student",
+          "state": "create group with one member",
+          "evidence": true,
+          "actions": [
+            { "type": "click", "role": "button", "name": "New message" },
+            { "type": "click", "role": "radio", "name": "Create group" },
+            { "type": "fill", "role": "textbox", "name": "Group name", "value": "CSC 204 reading group" },
+            { "type": "fill", "role": "textbox", "name": "Search students", "value": "Aisha", "settle": 2500 },
+            { "type": "click", "role": "button", "name": "Add Aisha Bello" }
+          ]
+        },
+        {
+          "id": "thread-dm-actions",
+          "path": "/inbox/{conversationId}",
+          "role": "student",
+          "state": "message actions",
+          "evidence": true,
+          "actions": [
+            { "type": "click", "role": "button", "name": "Message actions" }
+          ]
+        },
+        {
+          "id": "thread-dm-report",
+          "path": "/inbox/{conversationId}",
+          "role": "student",
+          "state": "report a message",
+          "evidence": true,
+          "actions": [
+            { "type": "click", "role": "button", "name": "Message actions" },
+            { "type": "click", "role": "button", "name": "Report" }
+          ]
+        },
+        {
+          "id": "thread-dm-search",
+          "path": "/inbox/{conversationId}",
+          "role": "student",
+          "state": "search inside a conversation",
+          "actions": [
+            { "type": "click", "role": "button", "name": "Search conversation" },
+            { "type": "fill", "role": "textbox", "name": "Search messages", "value": "due", "settle": 900 }
+          ]
+        },
+        {
           "id": "people",
           "path": "/people",
           "role": "student",
@@ -546,7 +616,20 @@
           "id": "people-search",
           "path": "/people",
           "role": "student",
-          "state": "search"
+          "state": "search results",
+          "evidence": true,
+          "actions": [
+            { "type": "fill", "role": "searchbox", "name": "Search people by name or username", "value": "Aisha", "settle": 900 }
+          ]
+        },
+        {
+          "id": "people-filter",
+          "path": "/people",
+          "role": "student",
+          "state": "shared communities filter",
+          "actions": [
+            { "type": "click", "role": "button", "name": "Shared communities" }
+          ]
         },
         {
           "id": "profile-followers",
@@ -700,6 +783,16 @@
           "state": "upcoming"
         },
         {
+          "id": "event-share",
+          "path": "/events/{eventUpcomingId}",
+          "role": "student",
+          "state": "share sheet",
+          "evidence": true,
+          "actions": [
+            { "type": "click", "role": "button", "name": "Share event" }
+          ]
+        },
+        {
           "id": "event-full",
           "path": "/events/{eventFullId}",
           "role": "student",
@@ -836,6 +929,13 @@
           "path": "/admin/message-reports",
           "role": "admin",
           "state": "message report queue"
+        },
+        {
+          "id": "admin-message-report-selected",
+          "path": "/admin/message-reports?status=PENDING&selected={messageReportId}",
+          "role": "admin",
+          "state": "one report selected",
+          "evidence": 1280
         },
         {
           "id": "admin-students",

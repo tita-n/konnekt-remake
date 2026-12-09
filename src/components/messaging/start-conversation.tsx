@@ -236,7 +236,7 @@ export function StartConversationButton({ compact = false }: { compact?: boolean
                           : [...current, person.username],
                       )
                     }
-                    className="flex size-11 items-center justify-center rounded-full border border-border text-fg-muted aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent"
+                    className="flex size-11 items-center justify-center rounded-full border border-border text-fg-muted aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-soft-fg"
                   >
                     {checked ? <Check aria-hidden="true" className="size-4" /> : <span aria-hidden="true">+</span>}
                   </button>

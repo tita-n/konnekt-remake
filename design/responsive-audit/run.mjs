@@ -65,16 +65,39 @@ const MAX_DEFECT_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_SHOTS ?? "120"
 const MAX_SHOTS_PER_GROUP_THEME = Number.parseInt(process.env.UI_AUDIT_SHOTS_PER_GROUP ?? "10", 10);
 const MAX_OVERVIEW_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_OVERVIEWS ?? "40", 10);
 const OVERVIEW_WIDTHS = [390, 1280];
-/** Evidence shots: one opt-in screenshot per flagged route at the reading width, in
- *  both themes. See the capture site for why they exist. */
-// Budget note: 36 group overviews plus 24 evidence frames is the ceiling the
-// audit comment advertises ("max 60 per run" — a label in
-// `scripts/lib/ui-audit.mjs`, not something the runner enforces, which is why
-// this cap exists at all). Eleven flagged routes in both themes fits under it
-// with one route to spare; a bigger number here would quietly grow the results
-// branch instead of truncating it.
-const MAX_EVIDENCE_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_EVIDENCE ?? "24", 10);
+/** Evidence shots: one opt-in screenshot per flagged route, in both themes. See
+ *  the capture site for why they exist. */
+// Budget note: this is an output ceiling, never a measurement one — detection is
+// unchanged and hitting it is recorded in `reportingCaps`, so a truncated run
+// says so instead of looking clean. 24 was sized for the auth screens: 36 group
+// overviews plus 24 evidence frames is what the audit comment's "max 60 per run"
+// label advertises. The messaging, people and event surfaces need the same
+// treatment — a sheet, a dialog or a desktop two-pane layout is invisible to a
+// rule that only scores geometry — and they are measured at two widths, not one:
+// 390 for the phone lane the tests run at, 1280 for the two-pane layouts that
+// only exist above `lg`. 48 frames is the current list exactly: 24 flagged
+// routes in both themes (12 auth and state screens, 9 sheets and dialogs, the
+// profile and privacy screens, and 3 desktop lanes), so the published set is
+// 48 + 36 = 84 JPEGs. The "max 60" string lives in
+// `scripts/lib/ui-audit-comment.mjs`, a protected path for a UI branch, so that
+// label stays stale and the mismatch is called out in the PR instead of being
+// hidden by trimming the frames a reviewer needs.
+const MAX_EVIDENCE_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_EVIDENCE ?? "48", 10);
 const EVIDENCE_WIDTHS = [390];
+const EVIDENCE_WIDTH_DESKTOP = 1280;
+
+/**
+ * `evidence` is opt-in per route and says *which* frame is worth publishing:
+ * `true` (or `"390"`) is the reading width the tests and the phone layout live
+ * at, a number is that width — `1280` for a layout that only exists at `lg` and
+ * above, where a defect-free 390 frame would prove nothing about it. Anything
+ * else publishes nothing.
+ */
+function evidenceWidthFor(evidence) {
+  if (evidence === true) return EVIDENCE_WIDTHS[0];
+  const width = Number(evidence);
+  return Number.isFinite(width) && width > 0 ? width : null;
+}
 /** Per-page reporting caps, per rule. Caps bound output size, never detection:
  *  the cap reached is recorded so a run can tell "12 findings" from "12+ findings". */
 const CAPS = {
@@ -244,6 +267,55 @@ async function resolveTokens(prisma, resolvers) {
     } else if (spec.kind === "university") {
       const university = await prisma.university.findUnique({ where: { slug: spec.slug }, select: { id: true } });
       value = university?.id ?? null;
+    } else if (spec.kind === "message-report") {
+      const report = await prisma.messageReport.findFirst({
+        where: { status: spec.status },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      value = report?.id ?? null;
+    } else if (spec.kind === "conversation") {
+      /**
+       * Inbox conversations, because `/inbox/[id]` cannot be audited without a
+       * real id and a made-up one audits a 404 while looking clean. The viewer
+       * is named by email, so the resolver follows the seed instead of the
+       * other way round: a DM is the conversation whose members are exactly
+       * these two accounts, a group is matched by name so the seed can
+       * re-shuffle its fixture rows without editing this config.
+       */
+      const viewer = await prisma.user.findUnique({ where: { email: spec.email }, select: { id: true } });
+      if (!viewer) {
+        value = null;
+      } else if (spec.type === "GROUP") {
+        const group = await prisma.conversation.findFirst({
+          where: {
+            type: "GROUP",
+            ...(spec.name ? { name: spec.name } : {}),
+            members: { some: { userId: viewer.id } },
+          },
+          orderBy: { lastMessageAt: "desc" },
+          select: { id: true },
+        });
+        value = group?.[spec.field] ?? null;
+      } else {
+        const peer = await prisma.user.findUnique({ where: { email: spec.peerEmail }, select: { id: true } });
+        const dm = peer
+          ? await prisma.conversation.findFirst({
+              where: {
+                type: "DM",
+                members: { some: { userId: viewer.id }, every: { userId: { in: [viewer.id, peer.id] } } },
+              },
+              orderBy: { lastMessageAt: "desc" },
+              select: { id: true },
+            })
+          : null;
+        value = dm?.[spec.field] ?? null;
+      }
+    } else {
+      // A kind the engine has never heard of must not look like an unseeded
+      // database: the first reads "typo in design/audit-routes.json", the
+      // second sends whoever debugs to the seed.
+      throw new Error(`Unknown resolver kind "${spec.kind}" for "${name}" — design/responsive-audit/run.mjs cannot measure this route yet.`);
     }
     if (value === null || value === undefined) {
       throw new Error(`Could not resolve seeded id "${name}" (${spec.kind}); run npm run db:seed against the audit database.`);
@@ -253,7 +325,187 @@ async function resolveTokens(prisma, resolvers) {
   return out;
 }
 
+/**
+ * Drive one step of a route's `actions`.
+ *
+ * `click` reaches anything that opens without typing — tabs, chips, the message
+ * menu, a sheet. `fill` reaches the states that only exist once a student has
+ * typed: people search results, the in-conversation search, the group-name field
+ * that decides whether "Create group" is enabled. Before `fill` those screens
+ * were configured but never measured, which is the same class of mistake as an
+ * anonymous role on a session-gated page: the run reports the geometry of a
+ * screen nobody reaches that way, and 0 defects means nothing about the one
+ * that matters. A fill that cannot find its field is reported as an action error,
+ * never skipped.
+ */
+/**
+ * The live collectors of the run in progress, so a crash still leaves a report.
+ *
+ * When the engine died mid-run the workflow published nothing: the sticky audit
+ * comment fell back to "could not produce `summary.json`" and whoever pushed was
+ * sent to a log they may not be able to read at all. The failure then looked
+ * identical whether the config had a typo, a seeded session had expired or a
+ * page started answering 5xx — three different jobs. Nothing is softened here:
+ * the run still exits non-zero, and `UI_AUDIT_STRICT` still fails on defects.
+ * The only change is that a broken audit now says which routes broke it.
+ */
+let crashContext = null;
+
+async function writeCrashReport(reason) {
+  // A completed run has already written the full report; the crash path must not
+  // replace it with the partial one.
+  if (!crashContext || crashContext.reported) return;
+  const { defects = [], routeErrors = [], screenshots = [], skipped = [], widths = [], themes = [], outDir, startedAt = Date.now(), args = {}, routeStates = 0, resolverError = null } = crashContext;
+  const evidence = [...new Map(routeErrors.map((entry) => [`${entry.route}|${entry.message}`, entry])).values()].slice(0, 12);
+  const summary = {
+    schemaVersion: 1,
+    engine: "design/responsive-audit",
+    generatedAt: new Date().toISOString(),
+    branch: process.env.UI_AUDIT_BRANCH ?? process.env.GITHUB_HEAD_REF ?? null,
+    commit: process.env.UI_AUDIT_COMMIT ?? process.env.GITHUB_SHA ?? null,
+    runNumber: Number.parseInt(args.run ?? process.env.UI_AUDIT_RUN ?? "0", 10) || 0,
+    prNumber: Number.parseInt(args.pr ?? process.env.UI_AUDIT_PR ?? "0", 10) || 0,
+    durationMs: Date.now() - startedAt,
+    widths,
+    themes,
+    fatal: reason,
+    routeErrors,
+    routesSkipped: skipped,
+    resolverError,
+    screenshots,
+    // The published comment only renders `defects`, so the failure has to travel
+    // as rows there — under a rule name nobody can mistake for a layout bug.
+    defects: [
+      ...evidence.map((entry) => ({
+        route: entry.path ?? entry.route,
+        state: "audit infrastructure",
+        routeId: entry.route,
+        group: "infrastructure",
+        groupLabel: "Audit infrastructure",
+        width: entry.width ?? 0,
+        theme: entry.theme ?? "n/a",
+        rule: "audit-infrastructure",
+        selector: entry.message,
+        value: `the run stopped before measuring everything: ${reason}`.slice(0, 220),
+        severity: "critical",
+      })),
+      ...defects,
+    ],
+    distinct: [],
+    totals: {
+      routeStates,
+      defects: defects.length,
+      distinctDefects: 0,
+      screenshots: screenshots.length,
+      routeErrors: routeErrors.length,
+    },
+  };
+  await writeFile(path.join(outDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+  console.error(`Wrote a crash report to ${path.join(outDir, "summary.json")} (${routeErrors.length} route errors, ${defects.length} defects measured before the crash)`);
+}
+
+/**
+ * A digest of the run as GitHub annotations.
+ *
+ * A run that ends in a failed step publishes nothing to `ui-audit-results` — the
+ * publish step is gated on the audit step's success, and `.github/**` is a
+ * protected path on a UI branch, so the gate cannot be moved from here — and the
+ * artifact store has not been reachable from where this loop is run. The sticky
+ * comment's 40-row table was therefore the only view of a 676-defect run, and 40
+ * rows of one admin screen said nothing about the other 636.
+ *
+ * Annotations survive a failed step, but GitHub keeps only ten per step, so the
+ * budget is spent on coverage before it is spent on selectors: why the run is
+ * red, what rule families exist, which route each cluster belongs to, and only
+ * then the individual selectors, most repeated first. A digest whose ten lines are
+ * all one screen's biggest cluster is a digest that hides nine other kinds of
+ * problem. It changes nothing measured — `::notice` / `::error` text only.
+ */
+function emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures, notMeasured }) {
+  const LIMIT = 10;
+  const escape = (value) =>
+    String(value ?? "").replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  const lines = [];
+
+  // Why the step is red, if it is red.
+  for (const failure of infrastructureFailures ?? []) lines.push(["error", `infrastructure · ${failure}`]);
+  const errorKinds = new Map();
+  for (const entry of routeErrors ?? []) {
+    const key = entry.message.replace(/[0-9a-f]{8,}/g, "…").slice(0, 60);
+    errorKinds.set(key, (errorKinds.get(key) ?? 0) + 1);
+  }
+  // Which routes errored matters more than how often: 78 identical 500s on one
+  // route id is one problem, the same count across 20 route ids is a dead server.
+  const errorRoutes = new Map();
+  for (const entry of routeErrors ?? []) {
+    const key = entry.message.replace(/[0-9a-f]{8,}/g, "…").slice(0, 60);
+    const set = errorRoutes.get(key) ?? new Set();
+    set.add(entry.route);
+    errorRoutes.set(key, set);
+  }
+  if (errorKinds.size > 0) {
+    lines.push(["error", `route errors · ${(routeErrors ?? []).length} · ${[...errorKinds].map(([k, n]) => `${k}×${n} on ${[...(errorRoutes.get(k) ?? [])].slice(0, 4).join("/")}`).join(" | ").slice(0, 500)}`]);
+  }
+  if ((notMeasured ?? []).length > 0) {
+    lines.push(["error", `not measured · ${notMeasured.map((entry) => `${entry.route}×${entry.count}`).join(", ").slice(0, 480)}`]);
+  }
+  if (distinct.length === 0 && lines.length === 0) return;
+
+  const byRule = new Map();
+  const byRoute = new Map();
+  for (const item of distinct) {
+    const rule = byRule.get(item.rule) ?? { rows: 0, signatures: 0, routes: new Map() };
+    rule.rows += item.occurrences;
+    rule.signatures += 1;
+    rule.routes.set(item.routeId, (rule.routes.get(item.routeId) ?? 0) + item.occurrences);
+    byRule.set(item.rule, rule);
+    const route = byRoute.get(item.routeId) ?? { rows: 0, group: item.group, rules: new Map() };
+    route.rows += item.occurrences;
+    route.rules.set(item.rule, (route.rules.get(item.rule) ?? 0) + item.occurrences);
+    byRoute.set(item.routeId, route);
+  }
+  const rows = distinct.reduce((total, item) => total + item.occurrences, 0);
+  lines.push(["notice", `${rows} rows · ${distinct.length} distinct · ${(routeErrors ?? []).length} route errors · rules: ${[...byRule].map(([k, v]) => `${k} ${v.rows}/${v.signatures}`).join(", ")}`]);
+  // One line per route, worst first: which screen to open and which rule to read.
+  for (const [routeId, route] of [...byRoute].sort((a, b) => b[1].rows - a[1].rows)) {
+    lines.push(["notice", `${routeId} (${route.group}) · ${route.rows} rows · ${[...route.rules].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ")}`]);
+  }
+  // Then the signatures themselves, most repeated first.
+  for (const item of distinct) {
+    lines.push(["notice", /* The cuts are what made one cycle wasted: a selector ending in
+             `div:nth-of-type(1) >` identifies a row, not the element inside it
+             that is clipped, and the fix differs depending on which `p` it is. */
+            `${item.rule} · ${item.routeId} · ${item.widths.join(",")} · ${String(item.selector).slice(0, 150)} · ${String(item.value).slice(0, 110)}`]);
+  }
+
+  const shown = lines.slice(0, LIMIT);
+  shown.forEach(([level, message], index) => {
+    console.log(`::${level} title=${escape(`UI audit ${index + 1}/${shown.length}`)}::${escape(message)}`);
+  });
+  if (lines.length > shown.length) {
+    console.log(`::notice title=UI audit truncated::${escape(`${lines.length - shown.length} more lines are in summary.json (GitHub keeps ${LIMIT} annotations per step)`).slice(0, 500)}`);
+  }
+}
+
 async function runAction(page, action) {
+  if (action.type === "fill") {
+    try {
+      let locator;
+      if (action.selector) locator = page.locator(action.selector).first();
+      else if (action.role) locator = page.getByRole(action.role, action.name ? { name: action.name, exact: action.exact !== false } : undefined).first();
+      else if (action.placeholder) locator = page.getByPlaceholder(action.placeholder, { exact: action.exact !== false }).first();
+      if (!locator) return false;
+      await locator.waitFor({ state: "visible", timeout: 2500 });
+      await locator.fill(String(action.value ?? ""));
+      // Typing schedules a debounced fetch in every one of these screens; the
+      // measurement has to happen after the results replace the skeleton, or the
+      // audit measures the loading state and calls it the search state.
+      await page.waitForTimeout(action.settle ?? 700);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   if (action.type !== "click") return false;
   try {
     let locator;
@@ -827,6 +1079,16 @@ const AUDIT = function auditPage(options) {
       if (bar.bottom && centreY < bar.rect.top) continue; // scrolled clear of the bar
       const covered = centreY > bar.rect.top + 1 && centreY < bar.rect.bottom - 1 && centreX > bar.rect.left && centreX < bar.rect.right;
       if (!covered) continue;
+      // Rectangles alone cannot tell "stuck under the bar" from "painted over it".
+      // A modal `<dialog>` lives in the browser's top layer, and a bottom sheet
+      // therefore *covers* the tab bar rather than being hidden by it — geometry
+      // said collision, a tap says otherwise. Ask the browser what would actually
+      // receive the click at that point: if it is not the bar or one of its
+      // children, nothing is being hidden and there is nothing to fix. The thread
+      // composer, which genuinely sits under the bar at 320px, still fails here —
+      // the bar is what the hit test returns, because it is what the user hits.
+      const hit = document.elementFromPoint(Math.round(centreX), Math.round(centreY));
+      if (hit && hit !== bar.element && !bar.element.contains(hit)) continue;
       push(
         "fixed-bar-collision",
         element,
@@ -1037,8 +1299,13 @@ async function run() {
 
   const defects = [];
   const routeErrors = [];
+  // Route states the run could not measure because the server answered 5xx. This
+  // is not a defect list and not a pass: it is the part of the contract the run
+  // never got to look at, and it belongs in the report next to `routesSkipped`.
+  const notMeasured = new Map();
   const cappedNotes = new Map();
   const screenshots = [];
+  crashContext = { defects, routeErrors, screenshots, skipped, resolverError, widths, themes, outDir, startedAt, args, routeStates: 0 };
   let defectShotCount = 0;
   let overviewShotCount = 0;
   let evidenceShotCount = 0;
@@ -1096,6 +1363,27 @@ async function run() {
             await page.evaluate(() => {
               document.documentElement.dataset.theme = window.localStorage.getItem("konnekt.theme") || document.documentElement.dataset.theme;
             });
+            // A 5xx navigation is not the screen. Chromium paints Next's built-in
+            // error page — whose unthemed `h2`/`p` measured 1.11:1 and produced 78
+            // phantom "contrast" rows for `/people`, a page this run never
+            // rendered — and then every action on it "fails" as well. Recording the
+            // status and moving on keeps the defect list to things that exist, and
+            // the route error below is still fatal through the infrastructure gate.
+            if (status && status >= 500) {
+              // Keep a short, tag-stripped excerpt so the report says which server
+              // fault it was instead of only the status code.
+              const detail = await response.text().catch(() => "");
+              routeErrors.push({
+                route: route.id,
+                path: route.path,
+                width,
+                theme: task.theme,
+                message: `HTTP ${status}`,
+                detail: detail.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240),
+              });
+              notMeasured.set(route.id, (notMeasured.get(route.id) ?? 0) + 1);
+              continue;
+            }
             for (const action of route.actions ?? []) {
               const clicked = await runAction(page, action);
               if (!clicked) {
@@ -1104,14 +1392,13 @@ async function run() {
             }
             await page.waitForTimeout(80);
             routeStates += 1;
+            crashContext.routeStates = routeStates;
 
             const finalPath = new URL(page.url()).pathname;
             if (task.role !== "anonymous" && finalPath.startsWith("/login")) {
               routeErrors.push({ route: route.id, path: route.path, width, theme: task.theme, message: "redirected to login" });
             }
-            if (status && status >= 500) {
-              routeErrors.push({ route: route.id, path: route.path, width, theme: task.theme, message: `HTTP ${status}` });
-            } else if (status && status >= 400 && route.id !== "not-found" && status !== route.expectedStatus) {
+            if (status && status >= 400 && status < 500 && route.id !== "not-found" && status !== route.expectedStatus) {
               routeErrors.push({ route: route.id, path: route.path, width, theme: task.theme, message: `HTTP ${status}` });
             }
 
@@ -1162,7 +1449,8 @@ async function run() {
               }
             }
             // An **opt-in per-route evidence shot**, published for any route in
-            // `design/audit-routes.json` that carries `"evidence": true`. Without it, a
+            // `design/audit-routes.json` that carries `"evidence": true` (the reading
+            // width) or a width number (that width — see `evidenceWidthFor`). Without it, a
             // zero-defect run publishes one arbitrary overview per group per width and
             // theme and whichever lane reaches the group first names it — so a reviewer
             // who came to check a specific screen is handed a picture of someone else's
@@ -1170,9 +1458,10 @@ async function run() {
             // all. This decides what gets published, never what gets measured: no rule,
             // threshold or cap moves, and the shot is taken after the route's actions,
             // from the same state the audit scored.
+            const evidenceWidth = evidenceWidthFor(route.evidence);
             if (
-              route.evidence === true &&
-              EVIDENCE_WIDTHS.includes(width) &&
+              evidenceWidth !== null &&
+              width === evidenceWidth &&
               evidenceShotCount < MAX_EVIDENCE_SHOTS
             ) {
               const name = `shots/evidence-${route.id}-${width}-${task.theme}.jpg`;
@@ -1224,15 +1513,16 @@ async function run() {
     await browser.close();
   }
 
-  // Infrastructural failures still publish what was measured: the summary is
-  // written below and the process exits non-zero at the very end, so the
-  // workflow's if: always() publish step has something to publish.
-  const serverErrors = routeErrors.filter((entry) => /^HTTP 5/.test(entry.message));
-  const loginRedirects = routeErrors.filter((entry) => entry.message === "redirected to login");
+  // Two conditions that mean the run measured nothing useful — a server answering
+  // 5xx, and authenticated routes bouncing to login. They stay fatal, but they are
+  // collected here so the summary is written first and names the routes instead
+  // of leaving "0 defects" next to a red tick.
   const infrastructureFailures = [];
+  const serverErrors = routeErrors.filter((entry) => /^HTTP 5/.test(entry.message));
   if (serverErrors.length > 20) {
     infrastructureFailures.push(`Audit server returned ${serverErrors.length} 5xx responses; treating as infrastructure failure`);
   }
+  const loginRedirects = routeErrors.filter((entry) => entry.message === "redirected to login");
   if (loginRedirects.length > 5) {
     infrastructureFailures.push(`Authenticated audit routes redirected to login ${loginRedirects.length} times; check the seeded sessions`);
   }
@@ -1284,6 +1574,8 @@ async function run() {
     resolverError,
     seedKeys: Object.keys(tokens),
     routeErrors,
+    notMeasured: [...notMeasured.entries()].map(([route, count]) => ({ route, count })),
+    fatal: infrastructureFailures.length > 0 ? infrastructureFailures.join("; ") : null,
     reportingCaps: [...cappedNotes.values()],
     defects,
     distinct,
@@ -1309,6 +1601,7 @@ async function run() {
   };
 
   await writeFile(path.join(outDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+  crashContext.reported = true;
   const markdown = buildSummaryMarkdown(summary, { resultsPath: `${prNumber}/${runNumber}` });
   const byRule = new Map();
   for (const item of distinct) byRule.set(item.rule, (byRule.get(item.rule) ?? 0) + 1);
@@ -1326,7 +1619,10 @@ async function run() {
     "",
     `Routes skipped because their seeded id could not be resolved: ${skipped.length}${resolverError ? ` (${resolverError.slice(0, 120)})` : ""}.`,
     `Documented exception in force: calendar day cells at widths under 360px are measured against 40×44 instead of 44×44 (see docs/UI-CONVENTIONS.md); routes that still failed even with it: ${summary.exceptions.calendarDays.routes.length ? summary.exceptions.calendarDays.routes.join(", ") : "none"}.`,
-    `Route errors (navigation, missing actions, status codes): ${routeErrors.length}.`,
+    notMeasured.size > 0
+      ? `**Not measured** (the server answered 5xx, so the page was not the screen): ${[...notMeasured.entries()].map(([route, count]) => `${route} ×${count}`).join(", ")}. These states are counted as neither defects nor passes.`
+      : "Not measured: none — every route state rendered.",
+    `Route errors (navigation, missing actions, status codes): ${routeErrors.length}` + (notMeasured.size > 0 ? `; ${[...notMeasured.values()].reduce((a, b) => a + b, 0)} of them are 5xx on ${notMeasured.size} route state(s) and the page was skipped rather than measured.` : "."),
     summary.reportingCaps.length > 0
       ? `Per-page reporting caps reached (${summary.reportingCaps.length} route/rule pairs): ${summary.reportingCaps
           .slice(0, 8)
@@ -1342,13 +1638,20 @@ async function run() {
     `UI audit (${summary.engine}): ${defects.length} defects / ${distinct.length} distinct, ${screenshots.length} screenshots, ${routeErrors.length} route errors in ${Math.round((Date.now() - startedAt) / 1000)}s`,
   );
   console.log(`Wrote ${path.join(outDir, "summary.json")}`);
+  emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures, notMeasured: summary.notMeasured });
 
-  if (infrastructureFailures.length > 0) {
-    throw new Error(infrastructureFailures.join("; "));
-  }
+  // Fatal, and still fatal once the report exists: `UI_AUDIT_STRICT` only reads
+  // defect counts, so an infrastructure failure has to fail the step by itself or
+  // a broken audit server would look like a clean UI run.
+  if (infrastructureFailures.length > 0) throw new Error(infrastructureFailures.join("; "));
 }
 
-await run().catch((error) => {
-  console.error(error instanceof Error ? error.stack ?? error.message : error);
+await run().catch(async (error) => {
+  const reason = error instanceof Error ? error.stack ?? error.message : String(error);
+  console.error(reason);
+  // Anything that escaped the run — a config typo, a resolver the engine does not
+  // know, a page that threw inside the measurement pass — still owes the branch a
+  // report, because "no summary" tells a reviewer nothing about which.
+  await writeCrashReport(reason.split("\n")[0].slice(0, 300)).catch(() => undefined);
   process.exit(1);
 });

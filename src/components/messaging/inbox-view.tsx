@@ -116,10 +116,44 @@ function RequestRow({ row, userId }: { row: ConversationSummary; userId: string 
   );
 }
 
+/* The desktop detail pane. Everything in it is already in the provider's
+   `chats` payload — the newest conversation and its unread count — so the second
+   column is a different *view* of data the page holds, not a second copy of the
+   list and not a fetch the phone does not need. No truncation anywhere in it: a
+   clipped name is what turned a 520px admin card into 610 defects, so the copy
+   wraps and the card grows instead. */
+function InboxPreview({ row, userId }: { row: ConversationSummary; userId: string }) {
+  const avatar = rowAvatar(row, userId);
+  return (
+    <aside className="inbox-preview-pane" aria-label="Most recent conversation">
+      <div className="rounded-card border border-border bg-surface p-4">
+        <div className="flex items-center gap-3">
+          <Avatar name={avatar.name} seed={avatar.seed} src={avatar.src} size="md" />
+          <div className="min-w-0">
+            <p className="break-words text-body font-semibold text-fg">{avatar.name}</p>
+            <p className="mt-0.5 text-tiny text-fg-subtle">{when(row.lastMessageAt)}</p>
+          </div>
+        </div>
+        <p className="mt-3 break-words text-small text-fg-muted">{row.snippet || "No messages yet"}</p>
+        <Link
+          href={`/inbox/${row.id}`}
+          className="mt-4 inline-flex min-h-11 items-center rounded-button px-1 text-small font-semibold text-accent-ink hover:underline"
+        >
+          Open conversation
+        </Link>
+      </div>
+      <p className="mt-3 px-1 text-tiny text-fg-subtle">
+        {row.unread > 0 ? `${row.unread} unread in this conversation.` : "Nothing unread in this conversation."}
+      </p>
+    </aside>
+  );
+}
+
 export function InboxView() {
   const { userId, chats, requests, unread, mode } = useMessaging();
   const [box, setBox] = useState<"chats" | "requests">("chats");
   const list = box === "chats" ? chats : requests;
+  const preview = box === "chats" ? chats[0] ?? null : null;
 
   return (
     <div className="px-1 pb-6 pt-2">
@@ -152,7 +186,12 @@ export function InboxView() {
         ) : null}
       </header>
 
-      <div className="rounded-card border border-border bg-surface">
+      {/* `inbox-lane` measures the lane, `inbox-panes` splits it. When there is
+          nothing to preview (the Requests tab, or an empty inbox) the grid keeps
+          one centred column instead of leaving an empty pane beside the list. */}
+      <div className="inbox-lane">
+      <div className={preview ? "inbox-panes" : "inbox-panes inbox-panes--single"}>
+      <div className="min-w-0 rounded-card border border-border bg-surface">
         {list.length === 0 ? (
           box === "chats" ? (
             <EmptyState
@@ -187,6 +226,9 @@ export function InboxView() {
         ) : (
           list.map((row) => <RequestRow key={row.id} row={row} userId={userId} />)
         )}
+      </div>
+        {preview ? <InboxPreview row={preview} userId={userId} /> : null}
+      </div>
       </div>
     </div>
   );

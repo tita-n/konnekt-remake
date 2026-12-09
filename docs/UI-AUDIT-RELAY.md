@@ -55,7 +55,19 @@ routes:
 - `role` is `anonymous`, `student`, `admin` or `platform`; the roles map to the
   seeded demo accounts and the password in the harness.
 - `state` names the visual state included in defect rows.
-- `actions` reach client-only chips and tabs without inventing query flags.
+- `actions` reach client-only chips and tabs without inventing query flags. Two
+  types exist: `click` (role/text/selector) and `fill`
+  (`{ "type": "fill", "role": "textbox", "name": "Group name", "value": "…",
+  "settle": 900 }`). `fill` is there because some screens only exist once a
+  student has typed — people search results, in-conversation search, the group
+  name that enables "Create group" — and measuring them without it means
+  measuring the empty state and labelling it the search state. `settle` is the
+  wait after typing; every one of those fields debounces a fetch, so the default
+  700 ms exists to land after the results replace the skeleton.
+- `evidence` publishes a full-page frame of that route in both themes: `true`
+  for the 390 px reading width, or a number (`1280`) for a layout that only
+  exists at that width. It decides what gets *published*, never what gets
+  measured, and the budget (48 frames) with its arithmetic is in the runner.
 - `expectedStatus` suppresses an expected non-2xx route from `routeErrors`
   (for example an invite-only community that correctly returns 404).
 
@@ -118,6 +130,30 @@ output at 42 defect shots and 18 route-group overviews (60 images total), so
 very large runs sample two defect screens per width/theme and retain one
 overview per group at 390 and 1280 in light mode. The full defect set is always
 in `summary.json`.
+
+## When the audit itself fails
+
+Three outcomes, deliberately different from each other:
+
+- **A run that measured everything and found problems** publishes
+  `summary.json`, screenshots and the sticky comment.
+- **A run whose server is broken** (more than 20 5xx responses, or more than 5
+  authenticated routes bouncing to login) writes the full report *first*, names
+  the failure in `summary.fatal`, and then exits 1 — so a red tick is never
+  mistaken for a clean UI run and never loses the evidence either.
+- **A run that crashes** (unknown resolver kind, bad config, a throw inside the
+  measurement pass) writes a crash report: the reason, the route errors and the
+  states measured so far, with the failing routes as `audit-infrastructure`
+  rows so they reach the comment table. Before this, every one of those cases
+  printed the same sentence — "could not produce `summary.json`" — and the log
+  that explains which one it was is not always readable from where the work
+  happens.
+
+Because a failed step publishes nothing to the results branch, the top 15
+*distinct* problems are also emitted as GitHub annotations
+(`::notice title=UI audit 1/15::overlap · inbox-thread · 26 rows · widths …`),
+readable with `gh api repos/…/check-runs/<id>/annotations`. That is the work
+queue when a run has more defects than the comment has rows.
 
 ## Reading the sticky comment
 
@@ -245,6 +281,7 @@ required for informational mode.
 | Login button disabled | The dev login server did not receive `TURNSTILE_BYPASS=1`, or it is running in production mode. |
 | Rows redirect to `/login` | The dev and production servers have different `AUTH_SECRET` or database URLs, or the cookies were saved from another host. |
 | All routes 500 | Check the production server log and `/api/health`; the job treats a widespread 5xx as infrastructure failure. |
+| One route 500s at every width and theme | That page renders a rate-limited service, and the audit job has no real Redis: `UPSTASH_REDIS_REST_URL=https://example.invalid`, and the limiter fails closed in production. `peopleDiscovery` (120/min) denies every `/people` render, so the page never paints. The run counts such states as **not measured** — neither defects nor passes — and names them; unblocking them needs a Redis service container in the job or the policy in `MEMORY_ONLY_POLICIES`, both protected paths. |
 | Screenshots are unstyled | The production build was not used, or the page was captured before its CSS loaded. The fallback waits for stylesheets and network idle. |
 | Comment missing | The PR must be open and the token needs `pull-requests: write`; dispatch requires an open PR for the branch. |
 | Push rejected | Pull the results branch and re-run; concurrent PRs share the branch and a different PR may have published first. |

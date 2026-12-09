@@ -31,7 +31,7 @@ export function MessageReportActionForm({ reportId }: { reportId: string }) {
               onClick={() => setDecision(option.value)}
               className={`min-h-11 rounded-button border px-4 text-small font-semibold ${
                 decision === option.value
-                  ? "border-accent bg-accent-soft text-accent"
+                  ? "border-accent bg-accent-soft text-accent-soft-fg"
                   : "border-border bg-surface text-fg-muted"
               }`}
             >

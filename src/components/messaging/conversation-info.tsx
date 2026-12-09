@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Camera, Check, Search, ShieldCheck, UserMinus, UserPlus } from "lucide-react";
 import { Avatar } from "@/components/ui/display";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/overlays";
 import { TextField } from "@/components/ui/form-controls";
 import { apiDelete, apiPatch, apiPost, csrfToken } from "@/lib/posts/client";
@@ -94,7 +94,13 @@ export function ConversationInfo({
   return (
     <div className="px-1 pb-8 pt-2">
       <header className="flex items-center justify-between px-3 pb-3 pt-4">
-        <Link href={`/inbox/${conversationId}`} className="text-small font-semibold text-accent">
+        {/* 44px hit box without moving the text (`-ml-2` cancels the padding),
+            and the ink variant of the accent: this is a link on the page
+            background, where `text-accent` measured 3.0:1 in dark mode. */}
+        <Link
+          href={`/inbox/${conversationId}`}
+          className="-ml-2 inline-flex min-h-11 items-center rounded-button px-2 text-small font-semibold text-accent-ink"
+        >
           Back to conversation
         </Link>
       </header>
@@ -152,7 +158,10 @@ export function ConversationInfo({
               {header.type === "GROUP" ? `${members.filter((member) => member.state === "ACTIVE").length} members` : `@${other?.username ?? ""}`}
             </p>
             {header.type === "DM" && other ? (
-              <Link href={`/profile/${other.username}`} className="mt-2 inline-block text-small font-semibold text-accent">
+              <Link
+                href={`/profile/${other.username}`}
+                className="-ml-2 mt-1 inline-flex min-h-11 items-center rounded-button px-2 text-small font-semibold text-accent-ink"
+              >
                 View profile
               </Link>
             ) : null}
@@ -222,19 +231,46 @@ export function ConversationInfo({
           </div>
           <ul>
             {members.map((member) => (
-              <li key={member.userId} className="flex min-h-14 items-center gap-3 border-t border-border px-4 py-2">
+              // `flex-wrap` + `basis-40`: an owner sees three controls per row
+            // (Admin, Make owner, Remove). Alongside a 40px avatar that is more than
+            // a 360px row has, and the text column — the only flexible child — was
+            // squeezed down to a 7px visible sliver of a 50px label, which the audit
+            // scored as clipped text with nothing exposing it. Letting the cluster
+            // drop to a second line gives the name the whole row back on phones and
+            // keeps a single line wherever there is room. A JSX child comment cannot
+            // go here: `member => ( … )` is an element expression, not a children
+            // list, so braces are a syntax error and these are JS comments.
+            <li
+              key={member.userId}
+              className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-2"
+            >
                 <Avatar name={initials(member)} seed={member.username} src={member.photoUrl} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-small font-semibold text-fg">
+                <div className="min-w-0 basis-40 flex-1">
+                  {/* The name truncates inside a fixed-height row, which the audit
+                      scored as text hidden with nothing exposing it. `title` is the
+                      same string the row paints, so the visible copy is unchanged. */}
+                  <p
+                    className="truncate text-small font-semibold text-fg"
+                    title={`${member.fullName}${member.userId === meId ? " (you)" : ""}`}
+                  >
                     {member.fullName}
                     {member.userId === meId ? " (you)" : ""}
                   </p>
-                  <p className="truncate text-tiny text-fg-muted">
+                  <p
+                    className="truncate text-tiny text-fg-muted"
+                    title={
+                      member.role === "OWNER" ? "Owner" : member.role === "ADMIN" ? "Admin" : member.state === "INVITED" ? "Invited" : "Member"
+                    }
+                  >
                     {member.role === "OWNER" ? "Owner" : member.role === "ADMIN" ? "Admin" : member.state === "INVITED" ? "Invited" : "Member"}
                   </p>
                 </div>
                 {isAdmin && member.userId !== meId && member.role !== "OWNER" ? (
-                  <div className="flex flex-wrap justify-end gap-1">
+                  // `gap-2` and `items-center`: the cluster measured 4px between
+                  // targets, under the 8px the spacing rule asks for. A JSX child
+                  // comment cannot sit here — this is an element expression, not a
+                  // children list — so it is a JS comment on the consequent.
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                     {isOwner && member.role === "MEMBER" ? (
                       <Button
                         size="sm"
@@ -251,21 +287,24 @@ export function ConversationInfo({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="px-2 text-accent"
+                        className="px-2 text-accent-ink"
                         loading={busy === `transfer-${member.userId}`}
                         onClick={() => setConfirm({ kind: "transfer", member })}
                       >
                         Make owner
                       </Button>
                     ) : null}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="px-2 text-danger"
-                      aria-label={`Remove ${member.fullName}`}
-                      leftIcon={<UserMinus aria-hidden="true" className="size-4" />}
+                    {/* `IconButton` rather than a `px-2` ghost Button with only an
+                        icon: the icon-only Button measured 40x44 because `Button`'s
+                        size floor is a height floor, and a text button's horizontal
+                        padding is what makes it 44 wide. Same accessible name. */}
+                    <IconButton
+                      label={`Remove ${member.fullName}`}
+                      className="text-danger"
                       onClick={() => setConfirm({ kind: "remove", member })}
-                    />
+                    >
+                      <UserMinus aria-hidden="true" className="size-4" />
+                    </IconButton>
                   </div>
                 ) : null}
               </li>
@@ -339,10 +378,13 @@ export function ConversationInfo({
               >
                 <Avatar name={person.fullName} seed={person.username} src={person.photoUrl} size="sm" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-small font-semibold text-fg">{person.fullName}</span>
-                  <span className="block truncate text-tiny text-fg-muted">@{person.username}</span>
+                  <span className="block truncate text-small font-semibold text-fg" title={person.fullName}>{person.fullName}</span>
+                  <span className="block truncate text-tiny text-fg-muted" title={`@${person.username}`}>@{person.username}</span>
                 </span>
-                {checked ? <Check aria-hidden="true" className="size-4 text-accent" /> : null}
+                {/* `text-accent-ink`: the tick is a non-text control and needs 3:1
+                    against the dialog surface, which the raw accent fill misses
+                    (2.8:1) in dark mode. */}
+                {checked ? <Check aria-hidden="true" className="size-4 text-accent-ink" /> : null}
               </button>
             );
           })}

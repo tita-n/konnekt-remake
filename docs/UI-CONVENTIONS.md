@@ -26,6 +26,13 @@ rules are for presentation changes only.
   `bg-accent`/`text-accent-fg` for filled controls, `bg-accent-soft`/
   `text-accent-ink` or `text-accent-soft-fg` for tinted surfaces, and
   `text-accent-ink` for accent-coloured text on the page.
+- **`bg-accent-soft` never takes `text-accent`.** The accent is a *fill*: on its
+  own tint it measured 2.4:1 in dark mode (`--accent` on `--accent-soft`) and
+  3.0:1 on the page background, both under AA for the small semibold text that
+  selected chips, reaction pills and "Reported" badges use. The tinted pair is
+  `text-accent-soft-fg` (which flips to a light lavender in dark) and the
+  on-page pair is `text-accent-ink`. Three messaging/admin controls had the fill
+  on the tint; the audit found them the moment those screens were measured.
 - `--success-solid` is the accessible filled-green token. White text on it must
   clear 4.5:1.
 - Paper surfaces use hairline borders and flat cards. Glass is limited to the
@@ -35,6 +42,19 @@ rules are for presentation changes only.
 - Use the responsive shell classes rather than new fixed widths. The feed is
   `max-w-feed`; admin consoles use the sidebar on desktop and horizontal
   navigation on mobile.
+- Split a layout on the **container**, not the window, when the element lives
+  inside the shell's content lane: `src/styles/inbox.css` declares
+  `.inbox-lane` / `.thread-lane` and `@container` rules for the inbox panes and
+  the chat measure. A `lg:` test inside a `max-w-feed` (40rem) column asks the
+  wrong question — the window is 1024px and the lane is 640px, so the breakpoint
+  says there is room when there is not. Container queries are already a shared
+  primitive here (`overflow-x-auto lg:hidden` was never enough; `has-[]` variants
+  are used across the product), and the shell widens its own middle track for
+  routes that render a lane, through one `:has()` rule.
+  Two rules of containment apply: an element with `container-type` becomes the
+  containing block for `position: fixed` descendants, so no container may wrap
+  the chat composer or a fixed bar; and `@container` needs the container to be a
+  proper *ancestor* — an element cannot query itself.
 
 ## Components
 
@@ -60,6 +80,12 @@ rules are for presentation changes only.
   `npm run test:e2e` before calling a visual change done.
 - Body text must be 4.5:1; large text and non-text UI boundaries may use 3:1
   only where WCAG allows it.
+- Anything fixed that has to clear the bottom chrome uses
+  `--tab-bar-height` / `--sticky-bottom` from `tokens.css`, not a re-typed rem.
+  The chat composer guessed `3.5rem` against a 4 rem (`h-16`) tab bar for months
+  and its bottom 8 px lived under the nav; the audit scored it as an overlap the
+  thumb would hit. Same rule for sheets: the tab bar is `lg:hidden`, so a fixed
+  offset only belongs below `lg`.
 - Preserve a visible focus ring (`:focus-visible`), 44 px touch targets on
   **every** interactive control, and the skip link. The floor lives in the
   primitives, not in per-page overrides: `buttonSizes` is `sm`/`md` = 44 px and

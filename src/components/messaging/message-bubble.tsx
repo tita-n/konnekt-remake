@@ -108,7 +108,7 @@ export function MessageBubble({
           className="mt-5"
         />
       ) : null}
-      <div className={`flex min-w-0 max-w-[86%] flex-col ${own ? "items-end" : "items-start"}`}>
+      <div className={`message-bubble flex min-w-0 max-w-[86%] flex-col ${own ? "items-end" : "items-start"}`}>
         {!own && ownGroup ? (
           <p className="mb-0.5 px-1 text-tiny font-semibold text-fg-muted">{message.sender.fullName}</p>
         ) : null}
@@ -165,7 +165,10 @@ export function MessageBubble({
                 onClick={() => void react(reaction.emoji)}
                 aria-label={`${reaction.mine ? "Remove" : "Add"} ${reaction.emoji} reaction`}
                 className={`flex min-h-11 items-center gap-1 rounded-full border px-3 text-tiny ${
-                  reaction.mine ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-fg-muted"
+                  /* `--accent-soft-fg` is the readable text colour for the soft
+                     accent surface (light: indigo ink, dark: light lavender).
+                     `text-accent` is a brand *fill*: 2.4:1 on soft in dark mode. */
+                  reaction.mine ? "border-accent bg-accent-soft text-accent-soft-fg" : "border-border bg-surface text-fg-muted"
                 }`}
               >
                 <span aria-hidden="true">{reaction.emoji}</span>
