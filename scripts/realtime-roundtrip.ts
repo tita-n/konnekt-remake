@@ -12,7 +12,8 @@
  * exported.
  */
 import { randomUUID } from "node:crypto";
-import Ably from "ably";
+import { createClient } from "@ably/pubsub-device";
+import { createHttpClient } from "@ably/pubsub-server";
 
 interface Pointer {
   type: "message";
@@ -44,14 +45,16 @@ async function main(): Promise<void> {
     hint: "m",
   };
 
-  const rest = new Ably.Rest({ key });
+  const rest = createHttpClient({ key });
   const tokenRequest = await rest.auth.createTokenRequest({
     clientId: userId,
     ttl: 60_000,
     capability: JSON.stringify({ [channel]: ["subscribe"] }),
   });
 
-  const realtime = new Ably.Realtime({
+  // The device client is what the browser runs, so the round trip proves that
+  // exact side; the token carries the client ID it requires.
+  const realtime = createClient({
     clientId: userId,
     authCallback: (_params, callback) => callback(null, tokenRequest),
   });
@@ -72,7 +75,7 @@ async function main(): Promise<void> {
     const channelRef = realtime.channels.get(channel);
     const received = new Promise<Record<string, unknown>>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("timed out waiting for the pointer")), timeoutMs);
-      const listener = (message: Ably.Message) => {
+      const listener = (message: { data?: unknown }) => {
         clearTimeout(timer);
         void channelRef.unsubscribe(listener);
         resolve(message.data as Record<string, unknown>);
