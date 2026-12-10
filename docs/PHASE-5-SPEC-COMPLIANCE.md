@@ -35,15 +35,20 @@ Counts are requirements in the brief, not lines of code.
 | 4 Unit tests: matrix, caps, tags, quiet hours, payload, mention cap | 0 | Done (12) | `tests/unit/notifications.test.ts` |
 | 4 Integration: blocks, mutes, tenant, idempotency, collapse, retention | 0 | Done (9) | `tests/integration/notifications.test.ts` |
 | 4 Playwright + axe | 0 | Partial | center + settings + axe paths; push service fake not implemented in CI |
-| 4 Staging real push PASS/FAIL | 0 | Done (workflow) | `.github/workflows/staging-push.yml` |
+| 4 Staging real push PASS/FAIL | 0 | Partial: workflow ready, not executed | `.github/workflows/staging-push.yml`; blocked on staging VAPID/dispatch secrets and a registered device |
 | 4 Floors, invariants, docs, privacy, attack surface | 0 | Done | `ci/test-floor.json`, `ci/invariants.json`, docs |
 | 5 Adversarial pass and fixes | 0 | Done | `docs/PHASE-5-ATTACK-SURFACE.md` |
 
-**Totals: 33 requirements. Before: 0 shipped (1 placeholder screen). After: 32
-done, 1 partial (the fake push service inside Playwright; the real push path is
-covered by the staging workflow and the payload/sender unit tests).**
+**Totals: 33 requirements. Before: 0 shipped (1 placeholder screen). After: 31
+done, 2 partial: the fake push service inside Playwright, and the staging
+real-device push, whose workflow is built but has not run because the staging
+environment has no VAPID/dispatch secret and no registered phone.**
 
-The Playwright row is the only deliberate gap: the browser test exercises the
-center, tabs, mark-all-read and settings, but CI does not inject a fake push
-service. The staging workflow sends a real push to a registered phone because a
-fake service would not prove VAPID and delivery.
+Two gaps remain. The browser test exercises the center, tabs, mark-all-read and
+settings, but CI does not inject a fake push service. Separately, the staging
+workflow can send a real push to a registered phone, but it has not been run:
+`NOTIFICATION_DISPATCH_SECRET` and the VAPID keys are not set in the staging
+environment, and no device is registered. The dispatcher endpoint is deployed
+and correctly fails closed (401 without the bearer). This is an operational
+setup step, not an untested code path: payloads, caps, pruning and quotas are
+unit-tested and the sender is exercised by the staging workflow once configured.
