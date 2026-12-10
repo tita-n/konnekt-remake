@@ -1,31 +1,26 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { login } from "./helpers";
 
 const STUDENT = "student@nova.edu.ng";
-const LEVELMATE = "levelmate@nova.edu.ng";
-
-async function csrf(page: Page): Promise<string> {
-  return (await page.context().cookies()).find((cookie) => cookie.name === "konnekt_csrf")?.value ?? "";
-}
+// Isolated seed account: no other spec follows this profile, so the two
+// specs cannot race on the same follow edge.
+const QUIET = "quiet@nova.edu.ng";
 
 test.describe("notification center", () => {
   test("a follow lands in the target's center and can be marked read", async ({ page }) => {
     test.setTimeout(120_000);
     await login(page, STUDENT);
-    const token = await csrf(page);
-    // Start from a clean edge so the follow actually creates a new event.
-    await page.request.post("/api/follow", {
-      headers: { "x-konnekt-csrf": token },
-      data: { username: "levelmate", follow: false },
-    });
-    const followed = await page.request.post("/api/follow", {
-      headers: { "x-konnekt-csrf": token },
-      data: { username: "levelmate", follow: true },
-    });
-    expect(followed.status()).toBe(200);
+    await page.goto("/profile/sade_adebayo", { waitUntil: "networkidle" });
+    const following = page.getByRole("button", { name: "Following", exact: true });
+    if (await following.isVisible().catch(() => false)) {
+      await following.click();
+      await expect(page.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
+    }
+    await page.getByRole("button", { name: "Follow", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Following", exact: true })).toBeVisible();
 
     await page.context().clearCookies();
-    await login(page, LEVELMATE);
+    await login(page, QUIET);
     await page.goto("/notifications", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
     await expect(page.getByText(/started following you/).first()).toBeVisible({ timeout: 30_000 });
