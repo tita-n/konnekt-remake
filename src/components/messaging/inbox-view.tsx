@@ -29,13 +29,17 @@ function when(iso: string | null): string {
   return date.toLocaleDateString([], { day: "numeric", month: "short" });
 }
 
-function ConversationRow({ row, userId }: { row: ConversationSummary; userId: string }) {
+// Exported because the chat's desktop rail shows the same list: one row, one
+// accessible name, one set of unread/pinned glyphs, so a conversation cannot be
+// described differently in the two places it appears.
+export function ConversationRow({ row, userId, active = false }: { row: ConversationSummary; userId: string; active?: boolean }) {
   const avatar = rowAvatar(row, userId);
   const muted = row.viewer.mutedUntil && new Date(row.viewer.mutedUntil) > new Date();
   return (
     <Link
       href={`/inbox/${row.id}`}
-      className="flex min-h-[72px] items-center gap-3 border-b border-border px-3.5 py-3 transition-colors last:border-0 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+      aria-current={active ? "true" : undefined}
+      className={`flex min-h-[72px] items-center gap-3 border-b border-border px-3.5 py-3 transition-colors last:border-0 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus ${active ? "bg-surface-2" : ""}`}
     >
       <span className="relative">
         <Avatar name={avatar.name} seed={avatar.seed} src={avatar.src} size="md" />
@@ -191,7 +195,7 @@ export function InboxView() {
           one centred column instead of leaving an empty pane beside the list. */}
       <div className="inbox-lane">
       <div className={preview ? "inbox-panes" : "inbox-panes inbox-panes--single"}>
-      <div className="min-w-0 rounded-card border border-border bg-surface">
+      <div className="inbox-pane-list min-w-0 rounded-card border border-border bg-surface">
         {list.length === 0 ? (
           box === "chats" ? (
             <EmptyState
