@@ -768,3 +768,9 @@ scheduler runs cannot double-push.
 **Mentions are capped at ten recipients per post.** The producer slices the
 recipient list and the dispatcher re-slices, so a fan-out bug cannot turn one
 post into an unbounded notification burst.
+
+**No new row in the authority matrix.** Phase 5 notification endpoints are
+self-service (the caller's own rows/devices/preferences), platform-admin read
+only, or secret-authenticated for the dispatcher. None of them grants a rank a
+new power over another user, so the generated matrix is unchanged;
+`node scripts/authority-matrix.mjs --check` stays the gate.
