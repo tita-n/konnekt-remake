@@ -98,11 +98,40 @@
   display: none;
 }
 
+/* The pane budget belongs on the page, not on the grid. `.inbox-panes` sits
+   below a header (title, subtitle, the Chats/Requests control, the polling
+   notice) that is roughly 9rem of the viewport, so giving the *grid*
+   `height: 100dvh - pads` put its bottom that much past the fold and the page
+   scrolled after all — the one thing the pane model claims not to do. Instead
+   the page wrapper is the fixed-height column and the lane is the flexible row
+   inside it, so the panes get exactly what the header did not use and the
+   number stays correct when the header grows, shrinks or changes copy.
+   `box-sizing: border-box` is global, so the wrapper's own pads are inside the
+   height rather than added to it. */
+@media (min-width: 64rem) {
+  .inbox-page {
+    display: flex;
+    flex-direction: column;
+    height: var(--pane-height);
+  }
+
+  .inbox-lane {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  .inbox-panes {
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+}
+
 @container inbox (min-width: 42rem) {
   .inbox-panes {
     grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr);
     align-items: stretch;
-    height: var(--pane-height);
   }
 
   .inbox-preview-pane {
@@ -128,6 +157,9 @@
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
     max-width: 40rem;
+    /* Requests has no detail pane, so it must not be stretched to the pane
+       height: there is nothing inside it that scrolls. */
+    flex: 0 1 auto;
     height: auto;
     margin-inline: auto;
   }

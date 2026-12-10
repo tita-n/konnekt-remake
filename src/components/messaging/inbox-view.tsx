@@ -161,7 +161,7 @@ export function InboxView() {
   const preview = box === "chats" ? chats[0] ?? null : null;
 
   return (
-    <div className="px-1 pb-6 pt-2">
+    <div className="inbox-page px-1 pb-6 pt-2">
       <header className="px-3 pb-3 pt-4">
         <div className="flex items-start justify-between gap-3">
           <div>
