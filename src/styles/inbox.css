@@ -26,6 +26,11 @@
    internal scroll the only scroll on the screen. */
 :root {
   --pane-offset: calc(3.5rem + 0.5rem + 1rem);
+  /* Two declarations on purpose: `vh` for engines without `dvh` (Safari before
+     15.4), `dvh` for the ones that have it and need it, because a `vh` pane on a
+     mobile browser with a collapsing URL bar is taller than the visible viewport
+     and its composer lands off-screen. The second wins wherever both parse. */
+  --pane-height: calc(100vh - var(--pane-offset));
   --pane-height: calc(100dvh - var(--pane-offset));
 }
 
