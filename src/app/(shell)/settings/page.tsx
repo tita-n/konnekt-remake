@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Info, Lock, Palette, ShieldCheck, UserRound } from "lucide-react";
+import { Bell, ChevronRight, Info, Lock, Palette, ShieldCheck, UserRound } from "lucide-react";
 import { requireStudent } from "@/lib/auth/guards";
 import { SettingsNav } from "@/components/settings/settings-nav";
 
@@ -24,6 +24,12 @@ const sections = [
     icon: ShieldCheck,
     title: "Privacy",
     description: "Choose who sees your department and level.",
+  },
+  {
+    href: "/settings/notifications",
+    icon: Bell,
+    title: "Notifications",
+    description: "What you get, push on this device, quiet hours and previews.",
   },
   {
     href: "/settings/appearance",

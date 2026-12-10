@@ -1,12 +1,12 @@
 ---
 title: Privacy Policy
-version: 2026-12-05
-updated: 5 December 2026
+version: 2026-12-10
+updated: 10 December 2026
 ---
 
 # Privacy Policy
 
-**Version 2026-12-05.** Konnekt handles personal data under the **Nigeria Data Protection Act 2023 (NDPA)**. This policy explains what we collect, why, who can see it and how to exercise your rights.
+**Version 2026-12-10.** Konnekt handles personal data under the **Nigeria Data Protection Act 2023 (NDPA)**. This policy explains what we collect, why, who can see it and how to exercise your rights.
 
 ## 1. What we collect
 
@@ -59,6 +59,16 @@ Under the NDPA you can ask to access, correct, export, restrict or delete your d
 - **Privacy choices:** Settings → Privacy.
 
 We respond to requests within the timelines required by law. If you believe we have mishandled your data, you can complain to the **Nigeria Data Protection Commission (NDPC)**.
+
+
+## Notifications and Web Push
+
+- **What we store.** In-app notifications for personal events (replies, mentions, new followers, messages, event reminders, community decisions and moderation outcomes) for up to 30 days. Announcements and grouped "new posts in your level or department" items are not stored per person; they are computed from the announcement or post counters when you open Konnekt.
+- **Preferences.** Your notification category switches, audience-scope push switches, quiet hours, timezone and "Show previews" choice. Moderation and account notices cannot be switched off, and critical announcements are always delivered.
+- **Push subscriptions.** If you enable push, your browser gives us a push endpoint and two encryption keys. We store a hash of the endpoint and the keys encrypted at rest with a server secret. We keep at most five devices per account. We remove the device subscription on logout, when the push service reports it is gone, or after repeated delivery failures.
+- **What a push contains.** By default only a type, a short title such as "New message from Aisha" and the target id. Message, post and event text appears only if you switch on **Show previews**. Push payloads are encrypted in transit by the Web Push protocol and are not written to logs or audit records.
+- **Quiet hours.** When enabled, non-urgent pushes are held and sent as one summary afterwards. Messages, replies, moderation and account notices ignore quiet hours.
+- **Vendors.** Push uses the browser vendors' standard push services and VAPID. We do not use an advertising or analytics push vendor.
 
 ## 6. Security
 

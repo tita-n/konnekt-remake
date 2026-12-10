@@ -269,3 +269,21 @@ is evaluated against rows the index already returns; there is no extra sort,
 no sequential scan and the feed still uses the same round-trip budget. The
 supporting reach count uses `User_departmentNodeId_level_status_idx` and
 `Post_audiencePath_gin` for advanced scope filters.
+
+## Notification reads and dispatcher (December 2026)
+
+- **Bell count.** `GET /api/notifications/count` is an authenticated, ETag/304
+  read. A warm count is one personal `count`, one announcement `count` and two
+  audience post counts (level and department) — four indexed queries. It never
+  touches Redis and it is rate-limited in the per-instance memory layer.
+- **Center.** The first page loads personal rows, one visible-announcement page
+  and the two audience counters, then batches the visibility re-check into
+  four queries (posts, conversation memberships, events, communities) plus one
+  community-access map. No N+1 per row.
+- **Dispatcher.** A run loads at most 50 pending outbox rows, claims each with
+  one conditional update, and loads recipients and preferences per row. A push
+  adds one subscription read per delivered user, not per notification. The
+  five-minute schedule is 8,640 invocations/month; there is no per-recipient
+  work in the producing request.
+- **Aggregates.** Audience aggregates read at most 50 scope counters and send at
+  most 500 pushes per scope per run; background jobs, never request-path work.

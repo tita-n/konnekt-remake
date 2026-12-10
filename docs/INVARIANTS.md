@@ -110,3 +110,13 @@
 | A client resumes from its stored seq without a gap | `tests/integration/messaging.test.ts` | `fills a client gap with messages after the stored seq` |
 | Event shares never leak a narrower event | `tests/integration/event-share.test.ts` | `never leaks a narrower event to a viewer outside its audience`; `rejects sharing a hidden or nonexistent event` |
 | Account purge erases identifying data and is idempotent | `tests/integration/account-purge.test.ts` | `erases personal data but keeps the tombstone and authored content`; `is idempotent` |
+
+### Phase 5 — notifications
+
+| Invariant | Test file | Named test(s) |
+| --- | --- | --- |
+| Notification categories and caps are table-driven | `tests/unit/notifications.test.ts` | `keeps moderation mandatory even when every switch is off`; `delivers critical announcements even when the announcement category is off`; `keeps audience posts in-app by default and pushes only per scope`; `gives direct messages the bigger budget and critical items no cap`; `caps mention recipients and aggregate pushes` |
+| Push payloads carry no content without previews | `tests/unit/notifications.test.ts` | `carries only type, title, target and no preview by default`; `includes a preview only when the recipient enabled it` |
+| Quiet hours follow the recipient timezone and exempt urgent items | `tests/unit/notifications.test.ts` | `handles a window that crosses midnight`; `uses the recipient's university timezone, not the server clock`; `exempts critical, moderation, replies and messages from quiet hours` |
+| Notification delivery respects preferences, blocks and the mention cap | `tests/integration/notifications.test.ts` | `delivers a follow notification to the target only`; `honours a switched-off category and never writes a row`; `refuses to notify somebody who blocked the actor before delivery`; `caps mentions at ten recipients per post` |
+| The dispatcher is idempotent and collapses per conversation | `tests/integration/notifications.test.ts` | `is idempotent when two dispatcher runs race on the same outbox row`; `collapses several messages in one conversation into one unread row`; `keeps rows inside their tenant and marks them read for the owner only` |

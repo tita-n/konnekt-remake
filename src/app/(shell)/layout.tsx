@@ -9,6 +9,7 @@ import { unreadNotificationCount } from "@/lib/notifications/center";
 import { tenantDb } from "@/lib/db/tenant";
 import { canAnnounce } from "@/lib/auth/capabilities";
 import { TopBar } from "@/components/app/top-bar";
+import { PushOptIn } from "@/components/notifications/push-opt-in";
 import { BottomTabBar, DesktopLeftRail, DesktopTrendingRail } from "@/components/app/bottom-tab-bar";
 import { InstallPrompt } from "@/components/pwa/pwa-provider";
 import { RumReporter } from "@/components/app/rum-reporter";
@@ -43,6 +44,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         <main id="main" className="mx-auto w-full max-w-feed pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-12">
           {children}
         </main>
+        <PushOptIn />
         <DesktopTrendingRail tags={trending} />
       </div>
       <InstallPrompt />

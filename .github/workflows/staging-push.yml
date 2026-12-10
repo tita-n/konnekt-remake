@@ -1,0 +1,57 @@
+name: Staging push verification
+
+# Sends one real Web Push to the phone whose subscription was registered from
+# Settings -> Notifications on staging. The payload has no content (a type and
+# a title only). Platform-admin account, staging environment, manual dispatch.
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Platform admin email that registered the device"
+        required: true
+        default: "admin@konnekt.ng"
+
+concurrency:
+  group: staging-push
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    name: Send a real test push
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      APP_URL: ${{ secrets.APP_URL }}
+      NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+      PUSH_TEST_ALLOWED: ${{ secrets.PUSH_TEST_ALLOWED }}
+      TARGET_EMAIL: ${{ inputs.email }}
+    steps:
+      - name: Send the test push
+        run: |
+          set -euo pipefail
+          if [ -z "${NOTIFICATION_DISPATCH_SECRET:-}" ] || [ "${PUSH_TEST_ALLOWED:-}" != "1" ]; then
+            echo "::error title=Push test not enabled::Set NOTIFICATION_DISPATCH_SECRET and PUSH_TEST_ALLOWED=1 in the staging environment."
+            exit 1
+          fi
+          if [ -z "${APP_URL:-}" ] || [ -z "${TARGET_EMAIL:-}" ]; then
+            echo "::error title=Push test misconfigured::APP_URL and the email input are required."
+            exit 1
+          fi
+          status=$(curl -sS -o /tmp/push-body -w "%{http_code}" -X POST "${APP_URL%/}/api/notifications/test-push" \
+            -H "Authorization: Bearer ${NOTIFICATION_DISPATCH_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d "{\"email\":\"${TARGET_EMAIL}\"}")
+          cat /tmp/push-body
+          if [ "$status" -ne 200 ]; then
+            echo "::error title=Push verification FAIL::HTTP ${status}"
+            exit 1
+          fi
+          if ! grep -q '"sent":[1-9]' /tmp/push-body; then
+            echo "::error title=Push verification FAIL::No registered device accepted the push."
+            exit 1
+          fi
+          echo "::notice title=Push verification PASS::A real push was accepted by the push service."

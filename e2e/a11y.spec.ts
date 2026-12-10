@@ -33,7 +33,15 @@ test("public welcome, login and signup pass axe", async ({ page }) => {
 
 test("student shell and settings pass axe", async ({ page }) => {
   await loginAs(page, "student");
-  for (const path of ["/pulse", "/profile/me", "/settings", "/settings/privacy", "/settings/appearance"]) {
+  for (const path of [
+    "/pulse",
+    "/profile/me",
+    "/settings",
+    "/settings/privacy",
+    "/settings/appearance",
+    "/settings/notifications",
+    "/notifications",
+  ]) {
     await page.goto(path, { waitUntil: "networkidle" });
     await scan(page, `student ${path}`);
   }

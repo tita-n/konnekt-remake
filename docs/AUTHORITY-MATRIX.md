@@ -58,3 +58,22 @@ ordinary session; appeals additionally require the actor to be suspended.
 document and the source inventory. `tests/unit/authority.test.ts` covers the
 rank/scope decision function, and the integration suite covers the database
 last-admin guard and concurrent attempts.
+
+## Phase 5 notification surfaces
+
+The generated table covers sensitive admin/content handlers. Phase 5 adds these
+surfaces; they are deliberately **not** rank-based and do not widen the matrix:
+
+| Endpoint | Kind | Actor | Scope | Change |
+| --- | --- | --- | --- | --- |
+| `notifications.count` | api GET | Signed-in student | Own rows and own cursors | Return the caller's unread count (ETag) |
+| `notifications.push_register` | api POST/DELETE | Signed-in student | Own devices, max 5 | Register/remove a Web Push subscription |
+| `notifications.settings` | server-action | Signed-in student | Own preferences | Save categories, scopes, quiet hours, previews |
+| `notifications.test_push` | server-action | Signed-in student | Own devices, 5/day | Send oneself a content-free test push |
+| `platform.notifications_read` | page | PLATFORM_ADMIN | All universities, aggregates only | Read delivery counts; no personal data |
+| `notifications.dispatch` | api POST | `NOTIFICATION_DISPATCH_SECRET` bearer | Every university | Run reminders, outbox, aggregates, retention |
+| `notifications.test_push_staging` | api POST | `NOTIFICATION_DISPATCH_SECRET` and `PUSH_TEST_ALLOWED=1` | Staging only, platform admin target | Send one real content-free push |
+
+A student cannot read, mark or dismiss another account's notification: every
+query is `userId`-scoped and tenant-bound. The dispatcher is not a user surface;
+it fails closed without its secret and is rate-limited by IP.

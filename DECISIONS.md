@@ -719,3 +719,52 @@ page load, a chip switch and a few keystrokes are one human burst, and the UI
 audit's five-way concurrency at 120/min rejected ordinary `/people` loads; a
 server component turns that 429 into a 500 page. The limit is still a burst
 cap, only per instance, and reads never fall through to Redis.
+
+## Phase 5 — notifications (10 December 2026)
+
+**Outbox + five-minute GitHub scheduler, not Vercel cron.** Vercel Hobby cron
+(legacy) runs at most once per day, anywhere within the hour; Pro is required
+for minute intervals. Vercel's beta Schedules reach 15 minutes on Hobby but
+with a jitter window and a monthly run cap, so neither delivers a message
+notification or a one-hour reminder on time. Verified 10 December 2026:
+https://vercel.com/docs/cron-jobs/usage-and-pricing and
+https://docs.vercel.com/docs/schedules/limits.
+
+A `NotificationOutbox` row is written with the business write; a
+secret-protected `/api/cron/notifications` endpoint is called from GitHub
+Actions every five minutes. Producers also call `after()` for small recipient
+sets, so the common case does not wait for the schedule. The endpoint fails
+closed when its secret is missing in production.
+
+**Personal rows, broadcast rows, counters.** Notification rows exist only for
+personal items, expire after 30 days and are capped at 200 unread. Announcements
+are a published row plus a per-user cursor; audience posts are one
+`AudiencePostCounter` per scope plus a cursor. This keeps the per-recipient
+storage out of the free Neon tier and makes "5 new posts in your level" one
+rolling item instead of five rows.
+
+**Categories that cannot be turned off.** Moderation/account is mandatory in
+the preference matrix, and a critical announcement overrides the announcement
+switch. The check lives in one pure table used by the settings screen and the
+dispatcher, so a request body cannot disable a mandatory category.
+
+**Push is standard Web Push, self-hosted.** `web-push` + VAPID, no vendor SDK.
+Endpoint hosts are allowlisted so a forged subscription cannot make the server
+call an internal address. Keys are AES-GCM encrypted with an `AUTH_SECRET`-
+derived key. Payloads contain no content without an explicit preview opt-in,
+and a preview is loaded at send time rather than stored in the outbox.
+
+**Quiet hours are per recipient and timezone-aware.** The window is evaluated
+in the university's timezone. Messages, replies, moderation and critical
+announcements ignore it; held pushes are retried by later dispatcher runs. A
+zero-length window is rejected and reset to the default so a save cannot
+silently disable quiet hours.
+
+**Audience pushes are opt-in per scope and rate-limited.** They are off by
+default, at most one per scope every 30 minutes, and never sent for College or
+Public scopes. The counter claim happens before any send, so concurrent
+scheduler runs cannot double-push.
+
+**Mentions are capped at ten recipients per post.** The producer slices the
+recipient list and the dispatcher re-slices, so a fan-out bug cannot turn one
+post into an unbounded notification burst.
