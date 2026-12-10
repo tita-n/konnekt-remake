@@ -143,10 +143,17 @@ export function PeopleExplorer({ initial }: { initial: PeopleCard[] }) {
         ) : (
           <ul className="overflow-hidden rounded-card border border-border bg-surface">
             {people.map((person) => (
-              <li key={person.id} className="flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0">
+              // `flex-wrap` with a `basis-44` link: at 320px the avatar, the follow
+              // control, the message control and the dismiss control are wider than
+              // the row, and the link — the only flexible child, and the one with
+              // `min-w-0` — collapsed to 36px. The frame showed what the count did
+              // not: no student's name on screen anywhere. Wrapping keeps every
+              // control at its 44px box and hands the name the whole first line,
+              // which is what a list of people is for.
+              <li key={person.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2.5 last:border-b-0">
                 <Link
                   href={`/profile/${person.username}`}
-                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-button focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  className="flex min-h-11 min-w-0 basis-44 flex-1 items-center gap-3 rounded-button focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   <Avatar name={person.fullName} seed={person.username} src={person.photoUrl} size="md" />
                   <span className="min-w-0">

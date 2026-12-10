@@ -1,31 +1,40 @@
 /*
- * Two-pane inbox and the container-query layouts.
+ * Two-pane inbox and chat: the container-query layouts.
  *
- * Why container queries instead of `lg:`: what decides whether a conversation
- * list and a detail pane can sit side by side is the width of the *content
- * lane*, not the width of the window. The shell caps that lane at `max-w-feed`
- * (40rem) on every route, so a `lg:` (64rem) breakpoint tested inside it is
- * measuring a box 40rem wide — the media query says "there is room" while the
- * lane says there is not. Here the lane declares its own width and the layouts
- * ask it, which is also what makes the same component behave correctly in a
- * narrow reader column and in a wide one.
+ * Why container queries and not `lg:` for the panes: what decides whether a
+ * conversation list and a detail pane can sit side by side is the width of the
+ * *content lane*, not the window. The shell caps that lane at `max-w-feed`
+ * (40rem) on every other route, so a `lg:` test inside it is measuring a box
+ * 40rem wide — the breakpoint says "there is room" while the lane says there is
+ * not. The lane declares its own width and the layouts ask it.
  *
- * One constraint shapes the structure: `container-type: inline-size` implies
- * layout containment, which makes the container the containing block for
- * `position: fixed` descendants. The chat composer is fixed on phones, so no
- * container may be its ancestor — `.thread-lane` wraps the header and the
- * messages only, and the composer stays a sibling of it. That is also why the
- * chat screen is not split into two panes here: a real master-detail for chat
- * means fixed-height panes with internal scrolling, which changes how the thread
- * scrolls. It is recorded as the remaining item in the PR rather than done
- * quietly under a layout assumption.
+ * The two query containers are declared only at 64rem and up, and that is not a
+ * style preference — it is the containment trap. `container-type: inline-size`
+ * implies layout containment, which makes the container the containing block for
+ * `position: fixed` descendants. On phones the chat composer is fixed; if its
+ * ancestor were a container, the composer would be positioned against the lane
+ * (as tall as the whole conversation) instead of the viewport and would only
+ * appear at the end of the thread. Below 64rem there is therefore no container at
+ * all and mobile behaves exactly as it always did; at and above it, the composer
+ * is `static` inside its pane and the panes scroll themselves, so nothing fixed
+ * lives under a container.
  */
 
-.inbox-lane,
-.thread-lane {
-  container-type: inline-size;
+/* One place where the height of a full-height pane is derived: the sticky top
+   bar (3.5rem) + the frame's top pad (0.5rem) + the lane's bottom pad (1rem).
+   A pane sized from this fills the viewport exactly, which is what makes the
+   internal scroll the only scroll on the screen. */
+:root {
+  --pane-offset: calc(3.5rem + 0.5rem + 1rem);
+  /* Two declarations on purpose: `vh` for engines without `dvh` (Safari before
+     15.4), `dvh` for the ones that have it and need it, because a `vh` pane on a
+     mobile browser with a collapsing URL bar is taller than the visible viewport
+     and its composer lands off-screen. The second wins wherever both parse. */
+  --pane-height: calc(100vh - var(--pane-offset));
+  --pane-height: calc(100dvh - var(--pane-offset));
 }
 
+/* Names without types are inert; the types arrive with the media query below. */
 .inbox-lane {
   container-name: inbox;
 }
@@ -39,39 +48,44 @@
 }
 
 /*
- * The signed-in shell's three-column frame (`src/app/(shell)/layout.tsx`).
+ * The signed-in shell's frame (`src/app/(shell)/layout.tsx`) for the inbox
+ * subtree only, through `:has()`.
  *
- * The inbox subtree is the one place in the product where a list and a detail
- * pane are meant to share a lane, so the frame, the middle track and `main`
- * widen together — and only for routes that actually render a lane, through
- * `:has()`. `:has()` is already an established technique in this codebase
- * (Tailwind's `has-[]` variants use it) and doing it in CSS keeps the shell
- * server-rendered instead of turning `main` into a client component that reads
- * the pathname.
+ * Two things happen here. The middle column widens from 40rem to the pane
+ * budget, and the trending column steps aside: a master-detail surface does not
+ * need a third column, and at a 1024px window the frame cannot carry 220 + 46rem
+ * + 280 and still leave the lane wide enough for two panes. Removing it makes
+ * the two-pane layout true *at 1024* rather than true at 1240 and a lie at 1024.
  *
- * The rule sits inside a `min-width: 64rem` query because the grid it overrides
- * is itself `lg:` — below that the shell is one column and there is nothing to
- * widen. Specificity, not `!important`, wins the cascade against the utilities:
+ * `:has()` is already an established technique in this codebase (Tailwind's
+ * `has-[]` variants use it) and doing it in CSS keeps the shell server-rendered
+ * instead of turning `main` into a client component that reads the pathname.
+ * Specificity, not `!important`, wins against the utilities:
  * `.shell-frame:has(…)` is (0,2,0) against `max-w-[1160px]` and
  * `lg:grid-cols-[…]` at (0,1,0).
- *
- * 46rem of lane is what the panes below need (20rem list + 19rem preview + gap).
- * At a 1024px window the frame's arithmetic still leaves the lane ~28rem, and the
- * container query then keeps a single column — correct, not a fallback: at that
- * width there genuinely is no room for two.
  */
 @media (min-width: 64rem) {
+  .inbox-lane,
+  .thread-lane {
+    container-type: inline-size;
+  }
+
   .shell-frame:has(.inbox-lane, .thread-lane) {
     max-width: 80rem;
-    grid-template-columns: 220px minmax(0, 46rem) 280px;
+    grid-template-columns: 13.75rem minmax(0, 46rem);
+  }
+
+  .shell-frame:has(.inbox-lane, .thread-lane) .shell-aside-trending {
+    display: none;
   }
 
   .shell-frame:has(.inbox-lane, .thread-lane) > main {
     max-width: 46rem;
+    padding-bottom: 1rem;
   }
 }
 
-/* ---------- inbox: list + preview ---------- */
+/* ---------- inbox: list + detail pane ---------- */
 
 .inbox-panes {
   display: grid;
@@ -84,42 +98,131 @@
   display: none;
 }
 
-/* Requests has no detail pane, so the list keeps the single centered column the
-   page has always had rather than sitting in a 20rem track with dead air. */
-@container inbox (min-width: 42rem) {
-  .inbox-panes--single {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 40rem;
-    margin-inline: auto;
+/* The pane budget belongs on the page, not on the grid. `.inbox-panes` sits
+   below a header (title, subtitle, the Chats/Requests control, the polling
+   notice) that is roughly 9rem of the viewport, so giving the *grid*
+   `height: 100dvh - pads` put its bottom that much past the fold and the page
+   scrolled after all — the one thing the pane model claims not to do. Instead
+   the page wrapper is the fixed-height column and the lane is the flexible row
+   inside it, so the panes get exactly what the header did not use and the
+   number stays correct when the header grows, shrinks or changes copy.
+   `box-sizing: border-box` is global, so the wrapper's own pads are inside the
+   height rather than added to it. */
+@media (min-width: 64rem) {
+  .inbox-page {
+    display: flex;
+    flex-direction: column;
+    height: var(--pane-height);
+  }
+
+  .inbox-lane {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  .inbox-panes {
+    min-height: 0;
+    flex: 1 1 auto;
   }
 }
 
 @container inbox (min-width: 42rem) {
   .inbox-panes {
-    grid-template-columns: minmax(17rem, 20rem) minmax(0, 19rem);
+    grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr);
+    align-items: stretch;
   }
 
   .inbox-preview-pane {
     display: block;
   }
+
+  /* Fixed-height panes, internal scrolling: the list and the detail each own
+     their own scroll, so reading a long inbox never moves the header, the tabs
+     or the other pane. `overscroll-behavior: contain` stops a scroll that
+     reaches the end of one pane from chaining into the page behind it. */
+  .inbox-pane-list,
+  .inbox-preview-pane {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 
-/* ---------- chat: reading measure ---------- */
+/* Requests has no detail pane, so the list keeps the single centered column the
+   page has always had rather than sitting in a 20rem track with dead air. */
+@container inbox (min-width: 42rem) {
+  .inbox-panes--single {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    max-width: 40rem;
+    /* Requests has no detail pane, so it must not be stretched to the pane
+       height: there is nothing inside it that scrolls. */
+    flex: 0 1 auto;
+    height: auto;
+    margin-inline: auto;
+  }
+}
 
-/*
- * The thread column capped itself at 760px no matter what lane it was in. With
- * the cap expressed as a container query it tracks the lane instead: the phone
- * measure is untouched, and a bubble never stretches wider than one eye
- * movement can cover. The two-class selectors below are load-bearing:
- * `.max-w-[86%]` is a Tailwind utility and this file is imported before
- * `@tailwind utilities`, so at equal specificity the utility wins on source
- * order alone.
- */
+/* ---------- chat: rail + thread, one pane each ---------- */
+
+.thread-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.thread-rail {
+  display: none;
+}
+
+.thread-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
 @container thread (min-width: 42rem) {
-  .thread-lane .thread-scroll {
-    max-width: 44rem;
+  .thread-panes {
+    grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
+    align-items: stretch;
+    height: var(--pane-height);
   }
 
+  .thread-rail {
+    display: block;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-right: 1px solid var(--border);
+  }
+
+  .thread-main {
+    min-height: 0;
+  }
+
+  /* The messages scroll here, so the composer below it is always in reach: the
+     whole point of the pane model, and what the previous desktop layout could
+     not do — the thread scrolled in the document while the composer sat at the
+     bottom of the viewport, separated from the last message by whatever space
+     was left. */
+  .thread-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-width: 44rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .thread-composer {
+    flex: 0 0 auto;
+  }
+
+  /* Two class selectors, not one: `.max-w-[86%]` is a Tailwind utility and this
+     file is imported before `@tailwind utilities`, so at equal specificity the
+     utility wins on source order alone. A bubble stops at 34rem of text: wider
+     than that and a 15px line stops being a line you can follow back to. */
   .thread-scroll .message-bubble {
     max-width: min(86%, 34rem);
   }

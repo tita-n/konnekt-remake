@@ -19,6 +19,7 @@ import {
 import type { ConversationPage, MessageView } from "@/lib/messaging/client-types";
 import { latestSequence, mergeMessagesBySequence, sequenceGapDetected } from "@/lib/messaging/sync";
 import { useMessaging } from "./messaging-provider";
+import { InboxRail } from "./inbox-rail";
 import { MessageBubble } from "./message-bubble";
 
 interface Me {
@@ -382,6 +383,17 @@ export function ThreadView({
          box — which is as tall as the whole conversation — its containing block,
          so the composer would only appear at the end of the thread. */}
       <div className="thread-lane">
+      {/* Master-detail at desktop: the conversation rail and the thread are two
+          panes of one fixed-height grid, each with its own scroll, and the composer
+          is the last row of the thread pane instead of something pinned to the
+          bottom of the viewport. Below the container's 42rem the rail is not
+          rendered at all and `.thread-panes` / `.thread-main` are transparent
+          wrappers, so a phone gets exactly the page it has always had. */}
+      <div className="thread-panes">
+      <aside className="thread-rail">
+        <InboxRail activeConversationId={conversationId} />
+      </aside>
+      <div className="thread-main">
       <header className="sticky top-0 z-20 flex min-h-14 items-center gap-1 border-b border-border bg-bg/95 px-1 backdrop-blur">
         <Link
           href="/inbox"
@@ -411,7 +423,10 @@ export function ThreadView({
         </Link>
       </header>
 
-      <div className="thread-scroll mx-auto w-full max-w-[760px] flex-1 px-0 pb-40 pt-2">
+      {/* `pb-40` reserves the fixed composer's height on a phone; in the pane the
+          composer is in flow, so that much padding would just be dead space after
+          the last message. */}
+      <div className="thread-scroll mx-auto w-full max-w-[760px] flex-1 px-0 pb-40 pt-2 lg:pb-4">
         {hasMore ? (
           <div className="flex justify-center py-2">
             <Button size="sm" variant="ghost" loading={loadingOlder} onClick={() => void loadOlder()}>
@@ -460,13 +475,12 @@ export function ThreadView({
         ))}
         <div ref={bottom} />
       </div>
-      </div>
 
       {/* `--sticky-bottom` is the tab bar's own height plus the safe area, from
           one token: the composer used to guess 3.5rem against a 4rem bar, so its
           bottom row of pixels sat under the nav and the audit scored the overlap
           that a real thumb would hit. */}
-      <div className="fixed inset-x-0 bottom-[var(--sticky-bottom)] z-20 border-t border-border bg-bg/95 pb-2 backdrop-blur lg:static lg:mx-auto lg:w-full lg:max-w-[760px] lg:border-0 lg:bg-transparent lg:pb-4">
+      <div className="thread-composer fixed inset-x-0 bottom-[var(--sticky-bottom)] z-20 border-t border-border bg-bg/95 pb-2 backdrop-blur lg:static lg:w-full lg:border-0 lg:bg-transparent lg:pb-4">
         {header.viewer.state !== "ACTIVE" ? (
           <div className="mx-3 mt-2 flex items-center justify-between gap-3 rounded-card border border-border bg-surface p-3">
             <p className="text-small text-fg-muted">
@@ -545,6 +559,9 @@ export function ThreadView({
             {error ? <p className="mt-1 px-2 text-tiny text-danger">{error}</p> : null}
           </div>
         )}
+      </div>
+      </div>
+      </div>
       </div>
 
       <Dialog open={searchOpen} onClose={() => setSearchOpen(false)} title="Search this conversation" description="Search the most recent 1,000 messages.">

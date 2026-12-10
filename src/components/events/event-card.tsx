@@ -133,7 +133,9 @@ export function EventCard({
               {event.organiserKind === "OFFICIAL" ? (
                 <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-accent-ink" />
               ) : null}
-              <span className="truncate">{organiserName}</span>
+              {/* At 1024px the organiser was cut with 50px of its 154px hidden and
+                  no way to read the rest. `title` carries exactly what paints. */}
+              <span className="truncate" title={organiserName}>{organiserName}</span>
               <span className="sr-only">({badgeLabel})</span>
             </p>
           ) : null}

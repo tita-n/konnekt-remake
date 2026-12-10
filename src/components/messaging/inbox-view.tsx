@@ -29,13 +29,17 @@ function when(iso: string | null): string {
   return date.toLocaleDateString([], { day: "numeric", month: "short" });
 }
 
-function ConversationRow({ row, userId }: { row: ConversationSummary; userId: string }) {
+// Exported because the chat's desktop rail shows the same list: one row, one
+// accessible name, one set of unread/pinned glyphs, so a conversation cannot be
+// described differently in the two places it appears.
+export function ConversationRow({ row, userId, active = false }: { row: ConversationSummary; userId: string; active?: boolean }) {
   const avatar = rowAvatar(row, userId);
   const muted = row.viewer.mutedUntil && new Date(row.viewer.mutedUntil) > new Date();
   return (
     <Link
       href={`/inbox/${row.id}`}
-      className="flex min-h-[72px] items-center gap-3 border-b border-border px-3.5 py-3 transition-colors last:border-0 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+      aria-current={active ? "true" : undefined}
+      className={`flex min-h-[72px] items-center gap-3 border-b border-border px-3.5 py-3 transition-colors last:border-0 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus ${active ? "bg-surface-2" : ""}`}
     >
       <span className="relative">
         <Avatar name={avatar.name} seed={avatar.seed} src={avatar.src} size="md" />
@@ -120,8 +124,9 @@ function RequestRow({ row, userId }: { row: ConversationSummary; userId: string 
    `chats` payload — the newest conversation and its unread count — so the second
    column is a different *view* of data the page holds, not a second copy of the
    list and not a fetch the phone does not need. No truncation anywhere in it: a
-   clipped name is what turned a 520px admin card into 610 defects, so the copy
-   wraps and the card grows instead. */
+   clipped text with nothing exposing it is a defect the audit reports and
+   screenshots prove (it reported exactly that on a member row and on every
+   person row), so the copy wraps and the card grows instead. */
 function InboxPreview({ row, userId }: { row: ConversationSummary; userId: string }) {
   const avatar = rowAvatar(row, userId);
   return (
@@ -156,7 +161,7 @@ export function InboxView() {
   const preview = box === "chats" ? chats[0] ?? null : null;
 
   return (
-    <div className="px-1 pb-6 pt-2">
+    <div className="inbox-page px-1 pb-6 pt-2">
       <header className="px-3 pb-3 pt-4">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -191,7 +196,7 @@ export function InboxView() {
           one centred column instead of leaving an empty pane beside the list. */}
       <div className="inbox-lane">
       <div className={preview ? "inbox-panes" : "inbox-panes inbox-panes--single"}>
-      <div className="min-w-0 rounded-card border border-border bg-surface">
+      <div className="inbox-pane-list min-w-0 rounded-card border border-border bg-surface">
         {list.length === 0 ? (
           box === "chats" ? (
             <EmptyState
