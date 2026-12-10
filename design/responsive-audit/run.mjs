@@ -82,21 +82,42 @@ const OVERVIEW_WIDTHS = [390, 1280];
 // `scripts/lib/ui-audit-comment.mjs`, a protected path for a UI branch, so that
 // label stays stale and the mismatch is called out in the PR instead of being
 // hidden by trimming the frames a reviewer needs.
-const MAX_EVIDENCE_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_EVIDENCE ?? "48", 10);
+/**
+ * 24 flagged routes × 1 width × 2 themes filled the old 48 exactly, which became
+ * a problem the moment a screen needed to be seen at several desktop widths: the
+ * budget silently ate the later routes, and a reviewer asking "show me the
+ * master-detail at 1024" got nothing and no reason why. So the number is now the
+ * arithmetic of the contract, and `evidenceSkipped` below makes an overrun loud
+ * instead of silent — a wanted frame that never got taken is a gap in the
+ * evidence, which is the one thing this branch must not hide.
+ *
+ * 72 = 20 for the two pane-model routes at five widths, 8 for the people screens
+ * at the phone widths their rows break at, and 44 for the rest of the flagged
+ * routes. About 5 MB at this runner's compression, against the 100 MB the results
+ * push gate allows. Publication budget only: no rule, threshold or cap on
+ * detection moves.
+ */
+const MAX_EVIDENCE_SHOTS = Number.parseInt(process.env.UI_AUDIT_MAX_EVIDENCE ?? "72", 10);
 const EVIDENCE_WIDTHS = [390];
 const EVIDENCE_WIDTH_DESKTOP = 1280;
 
 /**
- * `evidence` is opt-in per route and says *which* frame is worth publishing:
+ * `evidence` is opt-in per route and says *which frames* are worth publishing:
  * `true` (or `"390"`) is the reading width the tests and the phone layout live
  * at, a number is that width — `1280` for a layout that only exists at `lg` and
- * above, where a defect-free 390 frame would prove nothing about it. Anything
- * else publishes nothing.
+ * above, where a defect-free 390 frame would prove nothing about it — and an
+ * array is all of them at once, which is how a layout that changes character
+ * across desktop widths (a pane model has to be checked at the narrowest width
+ * where it engages, at the width where the shell stops growing, and at one
+ * beyond it) gets verified instead of assumed. Non-numeric or empty entries
+ * publish nothing; nothing here decides what gets measured.
  */
-function evidenceWidthFor(evidence) {
-  if (evidence === true) return EVIDENCE_WIDTHS[0];
-  const width = Number(evidence);
-  return Number.isFinite(width) && width > 0 ? width : null;
+function evidenceWidthsFor(evidence) {
+  if (evidence === true) return [...EVIDENCE_WIDTHS];
+  const list = Array.isArray(evidence) ? evidence : [evidence];
+  return list
+    .map((value) => Number(value))
+    .filter((value) => Number.isFinite(value) && value > 0);
 }
 /** Per-page reporting caps, per rule. Caps bound output size, never detection:
  *  the cap reached is recorded so a run can tell "12 findings" from "12+ findings". */
@@ -421,7 +442,7 @@ async function writeCrashReport(reason) {
  * all one screen's biggest cluster is a digest that hides nine other kinds of
  * problem. It changes nothing measured — `::notice` / `::error` text only.
  */
-function emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures, notMeasured }) {
+function emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures, notMeasured, evidenceSkipped }) {
   const LIMIT = 10;
   const escape = (value) =>
     String(value ?? "").replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
@@ -448,6 +469,9 @@ function emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures, n
   }
   if ((notMeasured ?? []).length > 0) {
     lines.push(["error", `not measured · ${notMeasured.map((entry) => `${entry.route}×${entry.count}`).join(", ").slice(0, 480)}`]);
+  }
+  if ((evidenceSkipped ?? []).length > 0) {
+    lines.push(["warning", `frames refused by the publication budget · ${evidenceSkipped.length} · ${evidenceSkipped.slice(0, 8).join(", ")}`]);
   }
   if (distinct.length === 0 && lines.length === 0) return;
 
@@ -1309,6 +1333,8 @@ async function run() {
   let defectShotCount = 0;
   let overviewShotCount = 0;
   let evidenceShotCount = 0;
+  // Wanted frames the publication budget refused, as `route@width/theme`.
+  const evidenceSkipped = new Set();
   let routeStates = 0;
   const overviewDone = new Set();
   const routesForExceptions = [];
@@ -1458,13 +1484,22 @@ async function run() {
             // all. This decides what gets published, never what gets measured: no rule,
             // threshold or cap moves, and the shot is taken after the route's actions,
             // from the same state the audit scored.
-            const evidenceWidth = evidenceWidthFor(route.evidence);
+            const evidenceWidths = evidenceWidthsFor(route.evidence);
+            const wantsEvidence = evidenceWidths.length > 0 && evidenceWidths.includes(width);
+            if (wantsEvidence && evidenceShotCount >= MAX_EVIDENCE_SHOTS) {
+              // Counted per route/width/theme, which is the unit the contract asks
+              // for: "no frame of `/people` at 320" is a fact a reviewer needs, and
+              // it is invisible if the only signal is a frame count that stopped
+              // growing. Not an error: this run measured the state and published
+              // nothing of it.
+              evidenceSkipped.add(`${route.id}@${width}/${task.theme}`);
+            }
             if (
-              evidenceWidth !== null &&
-              width === evidenceWidth &&
+              wantsEvidence &&
               evidenceShotCount < MAX_EVIDENCE_SHOTS
             ) {
               const name = `shots/evidence-${route.id}-${width}-${task.theme}.jpg`;
+
               if (!shotKeys.has(name)) {
                 shotKeys.add(name);
                 await captureJpeg(page, path.join(outDir, name));
@@ -1575,6 +1610,7 @@ async function run() {
     seedKeys: Object.keys(tokens),
     routeErrors,
     notMeasured: [...notMeasured.entries()].map(([route, count]) => ({ route, count })),
+    evidenceSkipped: [...evidenceSkipped].sort(),
     fatal: infrastructureFailures.length > 0 ? infrastructureFailures.join("; ") : null,
     reportingCaps: [...cappedNotes.values()],
     defects,
@@ -1619,6 +1655,9 @@ async function run() {
     "",
     `Routes skipped because their seeded id could not be resolved: ${skipped.length}${resolverError ? ` (${resolverError.slice(0, 120)})` : ""}.`,
     `Documented exception in force: calendar day cells at widths under 360px are measured against 40×44 instead of 44×44 (see docs/UI-CONVENTIONS.md); routes that still failed even with it: ${summary.exceptions.calendarDays.routes.length ? summary.exceptions.calendarDays.routes.join(", ") : "none"}.`,
+    evidenceSkipped.size > 0
+      ? `**Frames the contract asked for but the publication budget refused** (${evidenceSkipped.size}, budget ${MAX_EVIDENCE_SHOTS}): ${[...evidenceSkipped].sort().slice(0, 40).join(", ")}. The states were measured; nothing of them was published.`
+      : `Evidence frames published: ${evidenceShotCount} of ${MAX_EVIDENCE_SHOTS} allowed.`,
     notMeasured.size > 0
       ? `**Not measured** (the server answered 5xx, so the page was not the screen): ${[...notMeasured.entries()].map(([route, count]) => `${route} ×${count}`).join(", ")}. These states are counted as neither defects nor passes.`
       : "Not measured: none — every route state rendered.",
@@ -1638,7 +1677,7 @@ async function run() {
     `UI audit (${summary.engine}): ${defects.length} defects / ${distinct.length} distinct, ${screenshots.length} screenshots, ${routeErrors.length} route errors in ${Math.round((Date.now() - startedAt) / 1000)}s`,
   );
   console.log(`Wrote ${path.join(outDir, "summary.json")}`);
-  emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures, notMeasured: summary.notMeasured });
+  emitAnnotationDigest({ distinct, routeErrors, infrastructureFailures, notMeasured: summary.notMeasured, evidenceSkipped: summary.evidenceSkipped });
 
   // Fatal, and still fatal once the report exists: `UI_AUDIT_STRICT` only reads
   // defect counts, so an infrastructure failure has to fail the step by itself or

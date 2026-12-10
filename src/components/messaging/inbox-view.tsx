@@ -124,8 +124,9 @@ function RequestRow({ row, userId }: { row: ConversationSummary; userId: string 
    `chats` payload — the newest conversation and its unread count — so the second
    column is a different *view* of data the page holds, not a second copy of the
    list and not a fetch the phone does not need. No truncation anywhere in it: a
-   clipped name is what turned a 520px admin card into 610 defects, so the copy
-   wraps and the card grows instead. */
+   clipped text with nothing exposing it is a defect the audit reports and
+   screenshots prove (it reported exactly that on a member row and on every
+   person row), so the copy wraps and the card grows instead. */
 function InboxPreview({ row, userId }: { row: ConversationSummary; userId: string }) {
   const avatar = rowAvatar(row, userId);
   return (
