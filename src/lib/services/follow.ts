@@ -12,6 +12,7 @@ import {
 } from "@/lib/domain/follow";
 import { SocialError } from "@/lib/posts/errors";
 import { rateLimit } from "@/lib/security/rate-limit";
+import { enqueueNotification } from "@/lib/notifications/producers";
 import { isHiddenAuthor, loadRelationships, type SocialViewer } from "./social";
 
 export interface PeopleCard {
@@ -245,6 +246,27 @@ export async function setFollow(
       if (result.count === 0) return 0;
       await tx.user.update({ where: { id: target.id }, data: { followerCount: { increment: result.count } } });
       await tx.user.update({ where: { id: viewer.userId }, data: { followingCount: { increment: result.count } } });
+      // Same transaction as the follow: either both exist or neither does.
+      const followRow = await tx.follow.findFirst({
+        where: { followerId: viewer.userId, followedId: target.id },
+        select: { id: true },
+      });
+      if (followRow) {
+        await enqueueNotification(tx, {
+          universityId: viewer.universityId,
+          kind: "FOLLOW",
+          category: "NEW_FOLLOWERS",
+          actorId: viewer.userId,
+          actorName: viewer.fullName,
+          dedupeKey: `follow:${followRow.id}`,
+          payload: {
+            recipients: [target.id],
+            title: "started following you",
+            targetType: "Profile",
+            targetId: viewer.username,
+          },
+        });
+      }
       return result.count;
     }, ATOMIC_WRITE_OPTIONS);
     if (created > 0) {

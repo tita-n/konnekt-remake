@@ -128,6 +128,7 @@ export function EventDetail({
       if (result.status === "GOING" || result.status === "WAITLISTED") {
         setConfirmation({ status: result.status });
       }
+      window.dispatchEvent(new CustomEvent("konnekt:rsvp", { detail: { eventId: event.id } }));
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save your RSVP.");

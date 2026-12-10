@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "./env";
 
 export function randomToken(bytes = 32): string {
@@ -38,4 +38,25 @@ export function hashCode(email: string, purpose: string, code: string): string {
 export function hashIp(ip: string | null | undefined): string | null {
   if (!ip) return null;
   return sha256(`${ip}:${env.AUTH_SECRET}`).slice(0, 32);
+}
+
+/** AES-256-GCM for push subscription keys at rest. The key is derived from
+ *  AUTH_SECRET, so a database dump without the deployment secret is useless. */
+function pushKey(): Buffer {
+  return createHash("sha256").update(`konnekt-push:${env.AUTH_SECRET}`, "utf8").digest();
+}
+
+export function encryptSecret(plain: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", pushKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  return ["v1", iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), encrypted.toString("base64url")].join(".");
+}
+
+export function decryptSecret(value: string): string {
+  const [version, ivPart, tagPart, dataPart] = value.split(".");
+  if (version !== "v1" || !ivPart || !tagPart || !dataPart) throw new Error("Invalid encrypted value");
+  const decipher = createDecipheriv("aes-256-gcm", pushKey(), Buffer.from(ivPart, "base64url"));
+  decipher.setAuthTag(Buffer.from(tagPart, "base64url"));
+  return Buffer.concat([decipher.update(Buffer.from(dataPart, "base64url")), decipher.final()]).toString("utf8");
 }

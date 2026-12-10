@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma, type CommentStatus } from "@prisma/client";
 import { tenantDb, type TenantClient } from "@/lib/db/tenant";
 import { platformDb } from "@/lib/db/platform";
+import { enqueueNotification } from "@/lib/notifications/producers";
 import {
   audienceOptionsFor,
   type Audience,
@@ -953,6 +954,79 @@ export async function createComment(input: {
   });
   await db.post.update({ where: { id: post.id }, data: { commentCount: { increment: 1 } } });
   await syncMentions(db, viewer.universityId, "COMMENT", created.id, parseMentions(body), post.communityId);
+
+  // One outbox row per reason, each with explicit recipients. The dispatcher
+  // re-checks visibility so a comment that is removed before delivery never
+  // reaches anybody.
+  const notified = new Set<string>([viewer.userId]);
+  if (parentId) {
+    const parentAuthor = await db.comment.findFirst({ where: { id: parentId }, select: { authorId: true } });
+    if (parentAuthor && !notified.has(parentAuthor.authorId)) {
+      notified.add(parentAuthor.authorId);
+      await enqueueNotification(db, {
+        universityId: viewer.universityId,
+        kind: "REPLY",
+        category: "REPLIES_MENTIONS",
+        actorId: viewer.userId,
+        actorName: viewer.fullName,
+        dedupeKey: `comment-reply:${created.id}:${parentAuthor.authorId}`,
+        payload: {
+          recipients: [parentAuthor.authorId],
+          title: "replied to your comment",
+          targetType: "Post",
+          targetId: post.id,
+          postId: post.id,
+          commentId: created.id,
+          communityId: post.communityId,
+        },
+      });
+    }
+  }
+  if (!notified.has(post.authorId)) {
+    notified.add(post.authorId);
+    await enqueueNotification(db, {
+      universityId: viewer.universityId,
+      kind: "REPLY",
+      category: "REPLIES_MENTIONS",
+      actorId: viewer.userId,
+      actorName: viewer.fullName,
+      dedupeKey: `comment-post:${created.id}:${post.authorId}`,
+      payload: {
+        recipients: [post.authorId],
+        title: "commented on your post",
+        targetType: "Post",
+        targetId: post.id,
+        postId: post.id,
+        commentId: created.id,
+        communityId: post.communityId,
+      },
+    });
+  }
+  const mentioned = await db.mention.findMany({
+    where: { sourceType: "COMMENT", sourceId: created.id },
+    select: { mentionedUserId: true },
+  });
+  const mentionRecipients = mentioned.map((row) => row.mentionedUserId).filter((id) => !notified.has(id));
+  if (mentionRecipients.length > 0) {
+    await enqueueNotification(db, {
+      universityId: viewer.universityId,
+      kind: "MENTION",
+      category: "REPLIES_MENTIONS",
+      actorId: viewer.userId,
+      actorName: viewer.fullName,
+      dedupeKey: `comment-mention:${created.id}`,
+      payload: {
+        recipients: mentionRecipients,
+        title: "mentioned you in a comment",
+        targetType: "Post",
+        targetId: post.id,
+        postId: post.id,
+        commentId: created.id,
+        communityId: post.communityId,
+      },
+    });
+  }
+
   if (flag.flagged) {
     await db.report
       .create({
@@ -1635,6 +1709,67 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
 
     await syncHashtags(db, viewer.universityId, created.id, parseHashtags(body));
     await syncMentions(db, viewer.universityId, "POST", created.id, parseMentions(body), communityId);
+
+    // Mentions on a post are personal items; the dispatcher re-checks that the
+    // post is still visible before writing each row.
+    const mentioned = await db.mention.findMany({
+      where: { sourceType: "POST", sourceId: created.id },
+      select: { mentionedUserId: true },
+    });
+    if (mentioned.length > 0) {
+      await enqueueNotification(db, {
+        universityId: viewer.universityId,
+        kind: "MENTION",
+        category: "REPLIES_MENTIONS",
+        actorId: viewer.userId,
+        actorName: viewer.fullName,
+        dedupeKey: `post-mention:${created.id}`,
+        payload: {
+          recipients: mentioned.map((row) => row.mentionedUserId),
+          title: "mentioned you in a post",
+          targetType: "Post",
+          targetId: created.id,
+          postId: created.id,
+          communityId,
+        },
+      });
+    }
+
+    // Audience aggregates: one rolling counter per scope, never a row per
+    // recipient. Level and department are the only pushable scopes.
+    if (audience.audienceKind === "LEVEL" && audience.audienceLevels[0] !== undefined) {
+      const level = audience.audienceLevels[0];
+      await db.audiencePostCounter.upsert({
+        where: { universityId_scopeKey: { universityId: viewer.universityId, scopeKey: `level:${level}` } },
+        create: {
+          universityId: viewer.universityId,
+          scopeKey: `level:${level}`,
+          scope: "LEVEL",
+          level,
+          departmentNodeId: audience.audiencePath[audience.audiencePath.length - 1] ?? null,
+          count: 1,
+          lastPostAt: now,
+        },
+        update: { count: { increment: 1 }, lastPostAt: now },
+      });
+    } else if (audience.audienceKind === "DEPARTMENT") {
+      const departmentNodeId = audience.audiencePath[audience.audiencePath.length - 1];
+      if (departmentNodeId) {
+        await db.audiencePostCounter.upsert({
+          where: { universityId_scopeKey: { universityId: viewer.universityId, scopeKey: `dept:${departmentNodeId}` } },
+          create: {
+            universityId: viewer.universityId,
+            scopeKey: `dept:${departmentNodeId}`,
+            scope: "DEPARTMENT",
+            departmentNodeId,
+            count: 1,
+            lastPostAt: now,
+          },
+          update: { count: { increment: 1 }, lastPostAt: now },
+        });
+      }
+    }
+
     if (input.draftClientDraftId) {
       await db.draft
         .deleteMany({ where: { userId: viewer.userId, clientDraftId: input.draftClientDraftId } })

@@ -9,6 +9,7 @@ import { deletePrivateImage } from "@/lib/media/private-store";
 import { sendVerificationDecision, sendVouchRequest } from "@/lib/email";
 import { writeAudit } from "@/lib/audit";
 import { revokeAllSessions } from "@/lib/auth/session";
+import { enqueueNotification } from "@/lib/notifications/producers";
 
 export const MAX_RESUBMISSIONS_PER_24H = 3;
 
@@ -254,6 +255,23 @@ export async function decideVerification(input: DecisionInput): Promise<{ ok: bo
         assertUserTransition("PENDING", "REJECTED");
         await tx.user.update({ where: { id: request.userId }, data: { status: "REJECTED" } });
       }
+
+      await enqueueNotification(tx, {
+        universityId: input.universityId,
+        kind: "VERIFICATION_DECISION",
+        category: "MODERATION_ACCOUNT",
+        actorId: input.reviewerId,
+        dedupeKey: `verification:${request.id}`,
+        payload: {
+          recipients: [request.userId],
+          completeTitle: true,
+          title: input.approve
+            ? `You're verified at ${university?.shortName ?? "your university"}`
+            : `Your verification wasn't approved`,
+          targetType: "Status",
+          targetId: request.userId,
+        },
+      });
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";

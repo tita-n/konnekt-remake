@@ -1,22 +1,27 @@
 import type { Metadata } from "next";
+import { requireStudent } from "@/lib/auth/guards";
+import { loadSocialViewer } from "@/lib/services/social";
+import { loadNotificationCenter } from "@/lib/notifications/center";
+import { NotificationCenter } from "@/components/notifications/notification-center";
 import { EmptyState } from "@/components/ui/feedback";
 
 export const metadata: Metadata = { title: "Notifications" };
+export const dynamic = "force-dynamic";
 
-export default function NotificationsPage() {
-  return (
-    <div className="px-3">
-      <header className="pb-3 pt-5">
-        <h1 className="text-h1 text-fg">Notifications</h1>
-        <p className="mt-1 text-small text-fg-muted">Verification updates and campus activity, in one place.</p>
-      </header>
-      <div className="rounded-card border border-border bg-surface">
+export default async function NotificationsPage() {
+  const user = await requireStudent("/notifications");
+  const viewer = await loadSocialViewer(user);
+  if (!viewer) {
+    return (
+      <div className="px-3 pt-5">
         <EmptyState
           illustration="notifications"
-          title="You're all caught up"
-          description="When your verification is decided, or when campus activity starts, you'll see it here."
+          title="Finish setting up first"
+          description="Choose your department and level, then your notifications appear here."
         />
       </div>
-    </div>
-  );
+    );
+  }
+  const page = await loadNotificationCenter(viewer, "all");
+  return <NotificationCenter items={page.items} unread={page.unread} />;
 }

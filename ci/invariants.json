@@ -464,6 +464,53 @@
       "tests": [
         "keeps every read policy out of Redis"
       ]
+    },
+    {
+      "name": "Notification categories and caps are table-driven",
+      "file": "tests/unit/notifications.test.ts",
+      "tests": [
+        "keeps moderation mandatory even when every switch is off",
+        "delivers critical announcements even when the announcement category is off",
+        "keeps audience posts in-app by default and pushes only per scope",
+        "gives direct messages the bigger budget and critical items no cap",
+        "caps mention recipients and aggregate pushes"
+      ]
+    },
+    {
+      "name": "Push payloads carry no content without previews",
+      "file": "tests/unit/notifications.test.ts",
+      "tests": [
+        "carries only type, title, target and no preview by default",
+        "includes a preview only when the recipient enabled it"
+      ]
+    },
+    {
+      "name": "Quiet hours follow the recipient timezone and exempt urgent items",
+      "file": "tests/unit/notifications.test.ts",
+      "tests": [
+        "handles a window that crosses midnight",
+        "uses the recipient's university timezone, not the server clock",
+        "exempts critical, moderation, replies and messages from quiet hours"
+      ]
+    },
+    {
+      "name": "Notification delivery respects preferences, blocks and the mention cap",
+      "file": "tests/integration/notifications.test.ts",
+      "tests": [
+        "delivers a follow notification to the target only",
+        "honours a switched-off category and never writes a row",
+        "refuses to notify somebody who blocked the actor before delivery",
+        "caps mentions at ten recipients per post"
+      ]
+    },
+    {
+      "name": "The dispatcher is idempotent and collapses per conversation",
+      "file": "tests/integration/notifications.test.ts",
+      "tests": [
+        "is idempotent when two dispatcher runs race on the same outbox row",
+        "collapses several messages in one conversation into one unread row",
+        "keeps rows inside their tenant and marks them read for the owner only"
+      ]
     }
   ]
 }

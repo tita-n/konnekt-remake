@@ -421,12 +421,12 @@ model AcademicNode {
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
-  university University     @relation(fields: [universityId], references: [id], onDelete: Restrict)
-  parent     AcademicNode?  @relation("AcademicTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children   AcademicNode[] @relation("AcademicTree")
-  users      User[]
+  university    University       @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  parent        AcademicNode?    @relation("AcademicTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children      AcademicNode[]   @relation("AcademicTree")
+  users         User[]
   officerScopes RoleAssignment[] @relation("OfficerScope")
-  parentPath String         @default("") @map("parent_path")
+  parentPath    String           @default("") @map("parent_path")
 
   @@unique([universityId, parentPath, slug], map: "academic_node_unique_slug")
   @@index([universityId])
@@ -435,38 +435,38 @@ model AcademicNode {
 }
 
 model User {
-  id                    String     @id @default(cuid())
+  id                    String        @id @default(cuid())
   universityId          String
-  email                 String     @unique
-  emailVerified         Boolean    @default(false)
-  username              String     @unique
+  email                 String        @unique
+  emailVerified         Boolean       @default(false)
+  username              String        @unique
   passwordHash          String
   fullName              String
   photoUrl              String?
   bio                   String?
-  status                UserStatus @default(UNVERIFIED)
+  status                UserStatus    @default(UNVERIFIED)
   matricNumber          String?
   matricNormalized      String?
   departmentNodeId      String?
   level                 Int?
-  isPostgraduate        Boolean    @default(false)
-  interests             String[]   @default([])
+  isPostgraduate        Boolean       @default(false)
+  interests             String[]      @default([])
   consentPolicyVersion  String?
   consentAcceptedAt     DateTime?
-  departmentVisibility  Visibility @default(UNIVERSITY)
-  levelVisibility       Visibility @default(UNIVERSITY)
+  departmentVisibility  Visibility    @default(UNIVERSITY)
+  levelVisibility       Visibility    @default(UNIVERSITY)
   /// Show this student's name and avatar on event attendee lists.
-  showEventAttendance   Boolean    @default(true)
+  showEventAttendance   Boolean       @default(true)
   /// Denormalized follow counters, maintained atomically with the Follow row.
-  followerCount         Int        @default(0)
-  followingCount        Int        @default(0)
+  followerCount         Int           @default(0)
+  followingCount        Int           @default(0)
   whoCanMessage         WhoCanMessage @default(EVERYONE)
   /// When false, this student never appears in people discovery or search.
-  discoverable          Boolean    @default(true)
-  readReceipts          Boolean    @default(true)
-  activeStatus          Boolean    @default(false)
-  createdAt             DateTime   @default(now())
-  updatedAt             DateTime   @updatedAt
+  discoverable          Boolean       @default(true)
+  readReceipts          Boolean       @default(true)
+  activeStatus          Boolean       @default(false)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
   lastActiveAt          DateTime?
   verifiedAt            DateTime?
   onboardingCompletedAt DateTime?
@@ -530,6 +530,12 @@ model User {
   announcements        Announcement[]             @relation("AnnouncementAuthor")
   announcementAcks     AnnouncementAck[]
   eventCheckIns        EventCheckIn[]
+  notifications        Notification[]             @relation("NotificationRecipient")
+  notificationsActed   Notification[]             @relation("NotificationActor")
+  notificationSettings NotificationPreference?
+  notificationCursors  NotificationCursor[]
+  pushSubscriptions    PushSubscription[]
+  pushBudgets          PushBudget[]
 
   @@index([universityId])
   @@index([universityId, status])
@@ -722,9 +728,9 @@ model Post {
   author          User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
   communityId     String?
   community       Community?     @relation(fields: [communityId], references: [id], onDelete: SetNull)
-    repostOf        Post?        @relation("Reposts", fields: [repostOfId], references: [id], onDelete: SetNull)
-  reposts         Post[]       @relation("Reposts")
-  sharedEvent     Event?       @relation("EventShares", fields: [sharedEventId], references: [id], onDelete: SetNull)
+  repostOf        Post?          @relation("Reposts", fields: [repostOfId], references: [id], onDelete: SetNull)
+  reposts         Post[]         @relation("Reposts")
+  sharedEvent     Event?         @relation("EventShares", fields: [sharedEventId], references: [id], onDelete: SetNull)
   acceptedComment Comment?       @relation("AcceptedAnswer", fields: [acceptedCommentId], references: [id], onDelete: SetNull)
   media           PostMedia[]
   poll            Poll?
@@ -924,24 +930,24 @@ model HelpfulMark {
 }
 
 model Draft {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   /// Stable id generated on the device, so an upsert is idempotent across tabs
   /// and reconnects. Unique per user, not globally.
   clientDraftId   String
   universityId    String
   userId          String
-  type            PostType @default(POST)
+  type            PostType  @default(POST)
   /// Composer context ("post", "question", "poll" or "community:<id>").
-  contextKey      String   @default("post")
+  contextKey      String    @default("post")
   /// Monotonic per draft. A stale writer is rejected instead of overwriting
   /// a newer tab's content.
-  version         Int      @default(1)
+  version         Int       @default(1)
   /// Device clock at the version's write, used only to order equal versions.
   clientUpdatedAt DateTime?
-  payload         Json     @default("{}")
-  audience        Json     @default("{}")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  payload         Json      @default("{}")
+  audience        Json      @default("{}")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -990,8 +996,8 @@ model FollowDismissal {
   dismissedUserId String
   createdAt       DateTime @default(now())
 
-  user        User @relation("Dismisser", fields: [userId], references: [id], onDelete: Cascade)
-  dismissed   User @relation("DismissedPerson", fields: [dismissedUserId], references: [id], onDelete: Cascade)
+  user      User @relation("Dismisser", fields: [userId], references: [id], onDelete: Cascade)
+  dismissed User @relation("DismissedPerson", fields: [dismissedUserId], references: [id], onDelete: Cascade)
 
   @@unique([userId, dismissedUserId], map: "follow_dismissal_one_per_pair")
   @@index([universityId, userId, createdAt])
@@ -1390,14 +1396,14 @@ model Event {
   officialAccount OfficialAccount? @relation(fields: [officialAccountId], references: [id], onDelete: SetNull)
   place           CampusPlace?     @relation(fields: [placeId], references: [id], onDelete: SetNull)
 
-  rsvps    EventRsvp[]
-  sharedPosts Post[] @relation("EventShares")
-  tickets  EventTicket[]
-  staff    EventStaff[]
-  checkIns EventCheckIn[]
-  updates  EventUpdate[]
-  comments EventComment[]
-  views    EventViewDaily[]
+  rsvps       EventRsvp[]
+  sharedPosts Post[]           @relation("EventShares")
+  tickets     EventTicket[]
+  staff       EventStaff[]
+  checkIns    EventCheckIn[]
+  updates     EventUpdate[]
+  comments    EventComment[]
+  views       EventViewDaily[]
 
   @@index([universityId, status, startsAt])
   @@index([universityId, audienceKind, startsAt])
@@ -1634,7 +1640,9 @@ model AnnouncementAck {
   @@index([universityId, userId, ackedAt])
 }
 
-/* ------------------------------- messaging ------------------------------- */
+/**
+ * ------------------------------- messaging -------------------------------
+ */
 
 /// A direct or group conversation. `lastSeq` is the per-conversation message
 /// counter; a send claims the next value with one atomic update and inserts the
@@ -1654,7 +1662,7 @@ model Conversation {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  createdBy User                @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy User                 @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: Restrict)
   members   ConversationMember[]
   messages  Message[]
   reports   MessageReport[]
@@ -1764,4 +1772,231 @@ model MessageReport {
 
   @@index([universityId, status, createdAt])
   @@index([universityId, conversationId, status])
+}
+
+/**
+ * ----------------------------- Phase 5 notifications -----------------------------
+ */
+
+/// Each notification category has one user switch. Moderation/account and
+/// critical announcements are always delivered; the service refuses to disable
+/// them even if a request tries.
+enum NotificationCategory {
+  REPLIES_MENTIONS
+  NEW_FOLLOWERS
+  MESSAGES
+  EVENT_REMINDERS
+  COMMUNITY
+  ANNOUNCEMENTS
+  MODERATION_ACCOUNT
+  AUDIENCE_POSTS
+}
+
+enum NotificationKind {
+  MENTION
+  REPLY
+  FOLLOW
+  MESSAGE
+  MESSAGE_REQUEST
+  EVENT_REMINDER_HOUR
+  EVENT_REMINDER_START
+  EVENT_UPDATE
+  EVENT_CANCELLED
+  EVENT_WAITLIST_PROMOTED
+  COMMUNITY_JOIN_APPROVED
+  COMMUNITY_JOIN_DECLINED
+  COMMUNITY_INVITE
+  COMMUNITY_ROLE
+  COMMUNITY_REMOVED
+  ANNOUNCEMENT
+  MODERATION_WARNING
+  MODERATION_CONTENT_REMOVED
+  MODERATION_SUSPENSION
+  MODERATION_REINSTATED
+  VERIFICATION_DECISION
+  AUDIENCE_POSTS
+}
+
+enum NotificationScope {
+  LEVEL
+  DEPARTMENT
+}
+
+enum NotificationOutboxStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+
+enum PushDeliveryStatus {
+  SENT
+  FAILED
+  PRUNED
+}
+
+/// Per-user switches. A missing row is "all defaults on" (except push for
+/// audience posts, which is opt-in), so a new student needs no backfill.
+model NotificationPreference {
+  id                String   @id @default(cuid())
+  universityId      String
+  userId            String   @unique
+  repliesMentions   Boolean  @default(true)
+  newFollowers      Boolean  @default(true)
+  messages          Boolean  @default(true)
+  eventReminders    Boolean  @default(true)
+  community         Boolean  @default(true)
+  announcements     Boolean  @default(true)
+  audiencePosts     Boolean  @default(true)
+  pushLevel         Boolean  @default(false)
+  pushDepartment    Boolean  @default(false)
+  quietHoursEnabled Boolean  @default(false)
+  /// Minutes after local midnight; start may be later than end (overnight).
+  quietHoursStart   Int      @default(1320)
+  quietHoursEnd     Int      @default(420)
+  timeZone          String   @default("Africa/Lagos")
+  showPreviews      Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([universityId])
+}
+
+/// A per-recipient row, written only for personal items. Announcements and
+/// audience posts are never stored per recipient; they are computed at read
+/// time from the broadcast row and the viewer's cursor.
+model Notification {
+  id           String               @id @default(cuid())
+  universityId String
+  userId       String
+  actorId      String?
+  kind         NotificationKind
+  category     NotificationCategory
+  title        String
+  body         String?
+  targetType   String
+  targetId     String
+  /// Personal row de-duplication (one per event/reason), never a content hash.
+  dedupeKey    String               @unique
+  /// Rolling key for collapse (for example a conversation or an event).
+  collapseKey  String?
+  readAt       DateTime?
+  dismissedAt  DateTime?
+  pushedAt     DateTime?
+  createdAt    DateTime             @default(now())
+  expiresAt    DateTime
+
+  user  User  @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([universityId, userId, createdAt])
+  @@index([universityId, userId, readAt])
+  @@index([universityId, dedupeKey])
+  @@index([expiresAt])
+}
+
+/// Last time the viewer opened an aggregate scope or the announcement tab.
+model NotificationCursor {
+  id           String   @id @default(cuid())
+  universityId String
+  userId       String
+  key          String
+  lastSeenAt   DateTime
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key], map: "notification_cursor_user_key")
+  @@index([universityId, userId])
+}
+
+/// One rolling counter per audience scope. Posts increment it in their own
+/// transaction; no per-recipient row is written. `scopeKey` is `level:<n>` or
+/// `dept:<departmentNodeId>`.
+model AudiencePostCounter {
+  id               String            @id @default(cuid())
+  universityId     String
+  scopeKey         String
+  scope            NotificationScope
+  departmentNodeId String?
+  level            Int?
+  count            Int               @default(0)
+  lastPostAt       DateTime
+  lastPushedAt     DateTime?
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([universityId, scopeKey], map: "audience_counter_scope")
+  @@index([universityId, scope, lastPostAt])
+}
+
+/// Transactional outbox for notification fan-out. Producers write one small
+/// row in the same transaction as the business write; the dispatcher claims it
+/// with a conditional update so concurrent runs deliver exactly once.
+model NotificationOutbox {
+  id           String                   @id @default(cuid())
+  universityId String
+  kind         NotificationKind
+  category     NotificationCategory
+  actorId      String?
+  payload      Json
+  dedupeKey    String                   @unique
+  scheduledFor DateTime                 @default(now())
+  status       NotificationOutboxStatus @default(PENDING)
+  attempts     Int                      @default(0)
+  lockedAt     DateTime?
+  lastError    String?
+  createdAt    DateTime                 @default(now())
+  processedAt  DateTime?
+
+  @@index([status, scheduledFor])
+  @@index([universityId, createdAt])
+}
+
+/// A Web Push endpoint. `endpointHash` is the identity (unique); the keys are
+/// encrypted at rest with AUTH_SECRET-derived AES-GCM.
+model PushSubscription {
+  id            String    @id @default(cuid())
+  universityId  String
+  userId        String
+  endpoint      String    @db.Text
+  endpointHash  String    @unique
+  keysEncrypted String    @db.Text
+  deviceClass   String    @default("unknown")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  lastSuccessAt DateTime?
+  failureCount  Int       @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([universityId, userId])
+}
+
+/// Daily push budget per lane: `standard` (8/day), `direct` (30/day),
+/// `critical` (exempt) and `aggregate` (one per 30 minutes per scope).
+model PushBudget {
+  id           String   @id @default(cuid())
+  universityId String
+  userId       String
+  day          String
+  lane         String
+  count        Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day, lane], map: "push_budget_user_day_lane")
+  @@index([universityId, day])
+}
+
+/// Admin delivery counts only: no user id, no endpoint, no payload.
+model PushDelivery {
+  id           String             @id @default(cuid())
+  universityId String
+  status       PushDeliveryStatus
+  createdAt    DateTime           @default(now())
+
+  @@index([universityId, createdAt, status])
 }
