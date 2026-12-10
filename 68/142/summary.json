@@ -1,0 +1,1139 @@
+{
+  "schemaVersion": 1,
+  "engine": "design/responsive-audit",
+  "generatedAt": "2026-12-10T07:14:04.450Z",
+  "baseUrl": "http://127.0.0.1:3100",
+  "branch": "ui/phase5-master-detail",
+  "commit": "0b7faa1c7b1f7cca877926b3f6b7374e6e5c4c02",
+  "runUrl": "https://github.com/tita-n/konnekt-remake/actions/runs/48492654061",
+  "prNumber": 68,
+  "runNumber": 142,
+  "durationMs": 337071,
+  "widths": [
+    320,
+    360,
+    375,
+    390,
+    412,
+    430,
+    600,
+    768,
+    820,
+    1024,
+    1280,
+    1440,
+    1920
+  ],
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "rules": [
+    "horizontal-overflow",
+    "masked-overflow",
+    "touch-target",
+    "touch-spacing",
+    "fixed-bar-collision",
+    "overlap",
+    "clipped-text",
+    "image-aspect",
+    "accessible-name",
+    "missing-label",
+    "layout-shift",
+    "contrast"
+  ],
+  "thresholds": {
+    "minTouch": 44,
+    "minSpacing": 8,
+    "clsLimit": 0.1
+  },
+  "groups": [
+    {
+      "id": "public",
+      "label": "Public and auth"
+    },
+    {
+      "id": "pulse",
+      "label": "Pulse"
+    },
+    {
+      "id": "social",
+      "label": "Profiles and settings"
+    },
+    {
+      "id": "communities",
+      "label": "Communities"
+    },
+    {
+      "id": "events",
+      "label": "Events and tickets"
+    },
+    {
+      "id": "official",
+      "label": "Official channel"
+    },
+    {
+      "id": "admin",
+      "label": "University admin"
+    },
+    {
+      "id": "platform",
+      "label": "Platform admin"
+    },
+    {
+      "id": "system",
+      "label": "System states"
+    }
+  ],
+  "routes": [
+    {
+      "id": "welcome",
+      "group": "public",
+      "path": "/",
+      "state": "welcome",
+      "role": "anonymous"
+    },
+    {
+      "id": "find-university",
+      "group": "public",
+      "path": "/signup",
+      "state": "find university",
+      "role": "anonymous"
+    },
+    {
+      "id": "signup-methods",
+      "group": "public",
+      "path": "/signup/nova-university",
+      "state": "verification methods",
+      "role": "anonymous"
+    },
+    {
+      "id": "signup-email",
+      "group": "public",
+      "path": "/signup/nova-university/email",
+      "state": "student email",
+      "role": "anonymous"
+    },
+    {
+      "id": "signup-id",
+      "group": "public",
+      "path": "/signup/nova-university/id",
+      "state": "ID card",
+      "role": "anonymous"
+    },
+    {
+      "id": "signup-vouch",
+      "group": "public",
+      "path": "/signup/nova-university/vouch",
+      "state": "vouch",
+      "role": "anonymous"
+    },
+    {
+      "id": "login",
+      "group": "public",
+      "path": "/login",
+      "state": "login",
+      "role": "anonymous"
+    },
+    {
+      "id": "login-campus",
+      "group": "public",
+      "path": "/login?campus=nova-university",
+      "state": "campus-branded login",
+      "role": "anonymous"
+    },
+    {
+      "id": "forgot-password",
+      "group": "public",
+      "path": "/forgot-password",
+      "state": "forgot password",
+      "role": "anonymous"
+    },
+    {
+      "id": "reset-password",
+      "group": "public",
+      "path": "/reset-password?token=demo-invalid",
+      "state": "invalid reset token",
+      "role": "anonymous"
+    },
+    {
+      "id": "legal-terms",
+      "group": "public",
+      "path": "/legal/terms",
+      "state": "terms",
+      "role": "anonymous"
+    },
+    {
+      "id": "legal-privacy",
+      "group": "public",
+      "path": "/legal/privacy",
+      "state": "privacy",
+      "role": "anonymous"
+    },
+    {
+      "id": "install",
+      "group": "public",
+      "path": "/install",
+      "state": "install",
+      "role": "anonymous"
+    },
+    {
+      "id": "public-post",
+      "group": "public",
+      "path": "/p/6778dc8f-4d5e-4971-8df4-cc6276858960",
+      "state": "public post preview",
+      "role": "anonymous"
+    },
+    {
+      "id": "public-event",
+      "group": "public",
+      "path": "/e/seed-event-upcoming",
+      "state": "public event preview",
+      "role": "anonymous"
+    },
+    {
+      "id": "invalid-invite",
+      "group": "public",
+      "path": "/invite/not-a-real-invite",
+      "state": "invalid invite",
+      "role": "anonymous"
+    },
+    {
+      "id": "pulse-all",
+      "group": "pulse",
+      "path": "/pulse",
+      "state": "all",
+      "role": "student"
+    },
+    {
+      "id": "pulse-following",
+      "group": "pulse",
+      "path": "/pulse",
+      "state": "following",
+      "role": "student"
+    },
+    {
+      "id": "pulse-level",
+      "group": "pulse",
+      "path": "/pulse",
+      "state": "my level",
+      "role": "student"
+    },
+    {
+      "id": "pulse-department",
+      "group": "pulse",
+      "path": "/pulse",
+      "state": "my department",
+      "role": "student"
+    },
+    {
+      "id": "pulse-college",
+      "group": "pulse",
+      "path": "/pulse",
+      "state": "my college",
+      "role": "student"
+    },
+    {
+      "id": "pulse-public",
+      "group": "pulse",
+      "path": "/pulse",
+      "state": "public",
+      "role": "student"
+    },
+    {
+      "id": "pulse-communities",
+      "group": "pulse",
+      "path": "/pulse",
+      "state": "communities",
+      "role": "student"
+    },
+    {
+      "id": "compose-post",
+      "group": "pulse",
+      "path": "/compose",
+      "state": "post composer",
+      "role": "student"
+    },
+    {
+      "id": "compose-question",
+      "group": "pulse",
+      "path": "/compose?type=question",
+      "state": "question composer",
+      "role": "student"
+    },
+    {
+      "id": "compose-poll",
+      "group": "pulse",
+      "path": "/compose?type=poll",
+      "state": "poll composer",
+      "role": "student"
+    },
+    {
+      "id": "post-detail",
+      "group": "pulse",
+      "path": "/p/6778dc8f-4d5e-4971-8df4-cc6276858960",
+      "state": "signed-in post detail",
+      "role": "student"
+    },
+    {
+      "id": "drafts",
+      "group": "pulse",
+      "path": "/drafts",
+      "state": "drafts",
+      "role": "student"
+    },
+    {
+      "id": "bookmarks",
+      "group": "pulse",
+      "path": "/bookmarks",
+      "state": "all",
+      "role": "student"
+    },
+    {
+      "id": "bookmarks-posts",
+      "group": "pulse",
+      "path": "/bookmarks?type=POST",
+      "state": "posts",
+      "role": "student"
+    },
+    {
+      "id": "bookmarks-questions",
+      "group": "pulse",
+      "path": "/bookmarks?type=QUESTION",
+      "state": "questions",
+      "role": "student"
+    },
+    {
+      "id": "hashtag-top",
+      "group": "pulse",
+      "path": "/hashtag/csc204",
+      "state": "top",
+      "role": "student"
+    },
+    {
+      "id": "hashtag-latest",
+      "group": "pulse",
+      "path": "/hashtag/csc204?sort=latest",
+      "state": "latest",
+      "role": "student"
+    },
+    {
+      "id": "search",
+      "group": "pulse",
+      "path": "/search",
+      "state": "community search",
+      "role": "student"
+    },
+    {
+      "id": "compose-advanced-picker",
+      "group": "pulse",
+      "path": "/compose",
+      "state": "advanced audience picker",
+      "role": "admin"
+    },
+    {
+      "id": "profile-self",
+      "group": "social",
+      "path": "/profile/me",
+      "state": "own profile",
+      "role": "student"
+    },
+    {
+      "id": "profile-other",
+      "group": "social",
+      "path": "/profile/aisha_bello",
+      "state": "other profile",
+      "role": "student"
+    },
+    {
+      "id": "settings",
+      "group": "social",
+      "path": "/settings",
+      "state": "settings index",
+      "role": "student"
+    },
+    {
+      "id": "settings-profile",
+      "group": "social",
+      "path": "/settings/profile",
+      "state": "profile settings",
+      "role": "student"
+    },
+    {
+      "id": "settings-privacy",
+      "group": "social",
+      "path": "/settings/privacy",
+      "state": "privacy settings",
+      "role": "student"
+    },
+    {
+      "id": "settings-account",
+      "group": "social",
+      "path": "/settings/account",
+      "state": "account and sessions",
+      "role": "student"
+    },
+    {
+      "id": "settings-appearance",
+      "group": "social",
+      "path": "/settings/appearance",
+      "state": "appearance",
+      "role": "student"
+    },
+    {
+      "id": "settings-blocked",
+      "group": "social",
+      "path": "/settings/blocked",
+      "state": "blocked and muted",
+      "role": "student"
+    },
+    {
+      "id": "settings-about",
+      "group": "social",
+      "path": "/settings/about",
+      "state": "about",
+      "role": "student"
+    },
+    {
+      "id": "notifications",
+      "group": "social",
+      "path": "/notifications",
+      "state": "notifications",
+      "role": "student"
+    },
+    {
+      "id": "inbox",
+      "group": "social",
+      "path": "/inbox",
+      "state": "inbox",
+      "role": "student"
+    },
+    {
+      "id": "inbox-empty",
+      "group": "social",
+      "path": "/inbox",
+      "state": "empty inbox",
+      "role": "student-empty"
+    },
+    {
+      "id": "inbox-new-message",
+      "group": "social",
+      "path": "/inbox",
+      "state": "new message sheet",
+      "role": "student"
+    },
+    {
+      "id": "inbox-requests",
+      "group": "social",
+      "path": "/inbox",
+      "state": "requests",
+      "role": "student"
+    },
+    {
+      "id": "inbox-thread",
+      "group": "social",
+      "path": "/inbox/cmxh7r8l60185m8bjx7lgq8nm",
+      "state": "conversation",
+      "role": "student"
+    },
+    {
+      "id": "inbox-info",
+      "group": "social",
+      "path": "/inbox/cmxh7r8l60185m8bjx7lgq8nm/info",
+      "state": "conversation details",
+      "role": "student"
+    },
+    {
+      "id": "inbox-group",
+      "group": "social",
+      "path": "/inbox/cmxh7r8ll018lm8bj0cv787oj",
+      "state": "group conversation",
+      "role": "student"
+    },
+    {
+      "id": "inbox-group-info",
+      "group": "social",
+      "path": "/inbox/cmxh7r8ll018lm8bj0cv787oj/info",
+      "state": "group details",
+      "role": "student"
+    },
+    {
+      "id": "group-info-add",
+      "group": "social",
+      "path": "/inbox/cmxh7r8ll018lm8bj0cv787oj/info",
+      "state": "add members",
+      "role": "student"
+    },
+    {
+      "id": "inbox-new-message",
+      "group": "social",
+      "path": "/inbox",
+      "state": "new message sheet",
+      "role": "student"
+    },
+    {
+      "id": "inbox-create-group",
+      "group": "social",
+      "path": "/inbox",
+      "state": "create group with one member",
+      "role": "student"
+    },
+    {
+      "id": "thread-dm-actions",
+      "group": "social",
+      "path": "/inbox/cmxh7r8l60185m8bjx7lgq8nm",
+      "state": "message actions",
+      "role": "student"
+    },
+    {
+      "id": "thread-dm-report",
+      "group": "social",
+      "path": "/inbox/cmxh7r8l60185m8bjx7lgq8nm",
+      "state": "report a message",
+      "role": "student"
+    },
+    {
+      "id": "thread-dm-search",
+      "group": "social",
+      "path": "/inbox/cmxh7r8l60185m8bjx7lgq8nm",
+      "state": "search inside a conversation",
+      "role": "student"
+    },
+    {
+      "id": "people",
+      "group": "social",
+      "path": "/people",
+      "state": "discover",
+      "role": "student"
+    },
+    {
+      "id": "people-search",
+      "group": "social",
+      "path": "/people",
+      "state": "search results",
+      "role": "student"
+    },
+    {
+      "id": "people-filter",
+      "group": "social",
+      "path": "/people",
+      "state": "shared communities filter",
+      "role": "student"
+    },
+    {
+      "id": "profile-followers",
+      "group": "social",
+      "path": "/profile/aisha_bello/followers",
+      "state": "followers",
+      "role": "student"
+    },
+    {
+      "id": "profile-following",
+      "group": "social",
+      "path": "/profile/aisha_bello/following",
+      "state": "following",
+      "role": "student"
+    },
+    {
+      "id": "communities-hub",
+      "group": "communities",
+      "path": "/communities",
+      "state": "hub",
+      "role": "student"
+    },
+    {
+      "id": "community-posts",
+      "group": "communities",
+      "path": "/c/software-engineering-hub",
+      "state": "posts",
+      "role": "student"
+    },
+    {
+      "id": "community-resources",
+      "group": "communities",
+      "path": "/c/software-engineering-hub",
+      "state": "resources",
+      "role": "student"
+    },
+    {
+      "id": "community-members",
+      "group": "communities",
+      "path": "/c/software-engineering-hub",
+      "state": "members",
+      "role": "student"
+    },
+    {
+      "id": "community-about",
+      "group": "communities",
+      "path": "/c/software-engineering-hub",
+      "state": "about",
+      "role": "student"
+    },
+    {
+      "id": "community-request",
+      "group": "communities",
+      "path": "/c/book-and-film-club",
+      "state": "request to join",
+      "role": "student"
+    },
+    {
+      "id": "community-invite",
+      "group": "communities",
+      "path": "/c/senate-house-residents",
+      "state": "invite only",
+      "role": "student"
+    },
+    {
+      "id": "community-create",
+      "group": "communities",
+      "path": "/communities/new",
+      "state": "create",
+      "role": "student"
+    },
+    {
+      "id": "community-settings",
+      "group": "communities",
+      "path": "/c/software-engineering-hub/settings",
+      "state": "owner settings",
+      "role": "student"
+    },
+    {
+      "id": "events-for-you",
+      "group": "events",
+      "path": "/events",
+      "state": "for you",
+      "role": "student"
+    },
+    {
+      "id": "events-this-week",
+      "group": "events",
+      "path": "/events",
+      "state": "this week",
+      "role": "student"
+    },
+    {
+      "id": "events-calendar",
+      "group": "events",
+      "path": "/events",
+      "state": "calendar",
+      "role": "student"
+    },
+    {
+      "id": "events-tech",
+      "group": "events",
+      "path": "/events",
+      "state": "tech category",
+      "role": "student"
+    },
+    {
+      "id": "event-upcoming",
+      "group": "events",
+      "path": "/events/seed-event-upcoming",
+      "state": "upcoming",
+      "role": "student"
+    },
+    {
+      "id": "event-share",
+      "group": "events",
+      "path": "/events/seed-event-upcoming",
+      "state": "share sheet",
+      "role": "student"
+    },
+    {
+      "id": "event-full",
+      "group": "events",
+      "path": "/events/seed-event-full",
+      "state": "full",
+      "role": "student"
+    },
+    {
+      "id": "event-past",
+      "group": "events",
+      "path": "/events/seed-event-past",
+      "state": "past",
+      "role": "student"
+    },
+    {
+      "id": "event-cancelled",
+      "group": "events",
+      "path": "/events/seed-event-cancelled",
+      "state": "cancelled",
+      "role": "student"
+    },
+    {
+      "id": "event-updated",
+      "group": "events",
+      "path": "/events/seed-event-updated",
+      "state": "materially updated",
+      "role": "student"
+    },
+    {
+      "id": "event-ticket",
+      "group": "events",
+      "path": "/events/seed-event-scanner/ticket",
+      "state": "ticket",
+      "role": "student"
+    },
+    {
+      "id": "event-scanner",
+      "group": "events",
+      "path": "/events/seed-event-scanner/scan",
+      "state": "scanner",
+      "role": "student"
+    },
+    {
+      "id": "event-dashboard",
+      "group": "events",
+      "path": "/events/seed-event-scanner/dashboard",
+      "state": "organiser dashboard",
+      "role": "student"
+    },
+    {
+      "id": "event-edit",
+      "group": "events",
+      "path": "/events/seed-event-updated/edit",
+      "state": "edit event",
+      "role": "student"
+    },
+    {
+      "id": "event-new",
+      "group": "events",
+      "path": "/events/new",
+      "state": "create event",
+      "role": "student"
+    },
+    {
+      "id": "events-mine-going",
+      "group": "events",
+      "path": "/events/mine?tab=going",
+      "state": "going",
+      "role": "student"
+    },
+    {
+      "id": "events-mine-interested",
+      "group": "events",
+      "path": "/events/mine?tab=interested",
+      "state": "interested",
+      "role": "student"
+    },
+    {
+      "id": "events-mine-waitlisted",
+      "group": "events",
+      "path": "/events/mine?tab=waitlisted",
+      "state": "waitlist",
+      "role": "student"
+    },
+    {
+      "id": "events-mine-past",
+      "group": "events",
+      "path": "/events/mine?tab=past",
+      "state": "past",
+      "role": "student"
+    },
+    {
+      "id": "official",
+      "group": "official",
+      "path": "/official",
+      "state": "channel",
+      "role": "student"
+    },
+    {
+      "id": "announcement",
+      "group": "official",
+      "path": "/official/a/seed-announcement-registration",
+      "state": "critical announcement",
+      "role": "student"
+    },
+    {
+      "id": "official-compose",
+      "group": "official",
+      "path": "/official/compose",
+      "state": "compose",
+      "role": "admin"
+    },
+    {
+      "id": "official-edit",
+      "group": "official",
+      "path": "/official/a/seed-announcement-registration/edit",
+      "state": "edit",
+      "role": "admin"
+    },
+    {
+      "id": "admin-overview",
+      "group": "admin",
+      "path": "/admin",
+      "state": "overview",
+      "role": "admin"
+    },
+    {
+      "id": "admin-reports",
+      "group": "admin",
+      "path": "/admin/reports",
+      "state": "queue",
+      "role": "admin"
+    },
+    {
+      "id": "admin-report-detail",
+      "group": "admin",
+      "path": "/admin/reports/cmxh7r8cp00i6m8bjbz49z92l",
+      "state": "report detail",
+      "role": "admin"
+    },
+    {
+      "id": "admin-message-reports",
+      "group": "admin",
+      "path": "/admin/message-reports",
+      "state": "message report queue",
+      "role": "admin"
+    },
+    {
+      "id": "admin-message-report-selected",
+      "group": "admin",
+      "path": "/admin/message-reports?status=PENDING&selected=cmxh7r8lu018wm8bjpkurkiga",
+      "state": "one report selected",
+      "role": "admin"
+    },
+    {
+      "id": "admin-students",
+      "group": "admin",
+      "path": "/admin/students",
+      "state": "directory",
+      "role": "admin"
+    },
+    {
+      "id": "admin-student-detail",
+      "group": "admin",
+      "path": "/admin/students/cmxh7r61v001om8bjon54tzkg",
+      "state": "student drawer",
+      "role": "admin"
+    },
+    {
+      "id": "admin-student-moderation",
+      "group": "admin",
+      "path": "/admin/students/cmxh7r61v001om8bjon54tzkg/moderation",
+      "state": "moderation history",
+      "role": "admin"
+    },
+    {
+      "id": "admin-verification",
+      "group": "admin",
+      "path": "/admin/verification",
+      "state": "review queue",
+      "role": "admin"
+    },
+    {
+      "id": "admin-verification-detail",
+      "group": "admin",
+      "path": "/admin/verification/cmxh7r80g0020m8bj2gokwr3s",
+      "state": "verification detail",
+      "role": "admin"
+    },
+    {
+      "id": "admin-events",
+      "group": "admin",
+      "path": "/admin/events",
+      "state": "event moderation",
+      "role": "admin"
+    },
+    {
+      "id": "admin-official",
+      "group": "admin",
+      "path": "/admin/official",
+      "state": "official accounts",
+      "role": "admin"
+    },
+    {
+      "id": "admin-announcements",
+      "group": "admin",
+      "path": "/admin/announcements",
+      "state": "announcements",
+      "role": "admin"
+    },
+    {
+      "id": "admin-communities",
+      "group": "admin",
+      "path": "/admin/communities",
+      "state": "communities",
+      "role": "admin"
+    },
+    {
+      "id": "admin-places",
+      "group": "admin",
+      "path": "/admin/places",
+      "state": "places",
+      "role": "admin"
+    },
+    {
+      "id": "admin-academic",
+      "group": "admin",
+      "path": "/admin/academic",
+      "state": "academic tree",
+      "role": "admin"
+    },
+    {
+      "id": "admin-team",
+      "group": "admin",
+      "path": "/admin/team",
+      "state": "team",
+      "role": "admin"
+    },
+    {
+      "id": "admin-settings",
+      "group": "admin",
+      "path": "/admin/settings",
+      "state": "university settings",
+      "role": "admin"
+    },
+    {
+      "id": "admin-officers",
+      "group": "admin",
+      "path": "/admin/officers",
+      "state": "officers",
+      "role": "admin"
+    },
+    {
+      "id": "platform-overview",
+      "group": "platform",
+      "path": "/platform",
+      "state": "overview",
+      "role": "platform"
+    },
+    {
+      "id": "platform-universities",
+      "group": "platform",
+      "path": "/platform/universities",
+      "state": "universities",
+      "role": "platform"
+    },
+    {
+      "id": "platform-university",
+      "group": "platform",
+      "path": "/platform/universities/cmxh7r60c0000m8bjmuwzk7x2",
+      "state": "university detail",
+      "role": "platform"
+    },
+    {
+      "id": "platform-waitlist",
+      "group": "platform",
+      "path": "/platform/waitlist",
+      "state": "waitlist",
+      "role": "platform"
+    },
+    {
+      "id": "platform-audit",
+      "group": "platform",
+      "path": "/platform/audit",
+      "state": "audit log",
+      "role": "platform"
+    },
+    {
+      "id": "offline",
+      "group": "system",
+      "path": "/offline",
+      "state": "offline",
+      "role": "anonymous"
+    },
+    {
+      "id": "onboarding",
+      "group": "system",
+      "path": "/onboarding",
+      "state": "finish profile wizard",
+      "role": "student-pending"
+    },
+    {
+      "id": "status",
+      "group": "system",
+      "path": "/status",
+      "state": "awaiting review",
+      "role": "student-pending"
+    },
+    {
+      "id": "status-resubmit",
+      "group": "system",
+      "path": "/status/resubmit",
+      "state": "resubmit",
+      "role": "student-rejected"
+    },
+    {
+      "id": "suspended",
+      "group": "system",
+      "path": "/suspended",
+      "state": "suspended",
+      "role": "student-suspended"
+    },
+    {
+      "id": "account-deleted",
+      "group": "system",
+      "path": "/account/deleted",
+      "state": "deleted",
+      "role": "deleted"
+    },
+    {
+      "id": "not-found",
+      "group": "system",
+      "path": "/events/not-a-real-event",
+      "state": "not found",
+      "role": "student"
+    }
+  ],
+  "routesSkipped": [],
+  "resolverError": null,
+  "seedKeys": [
+    "studentUsername",
+    "otherUsername",
+    "adminStudentId",
+    "postId",
+    "hashtag",
+    "communitySlug",
+    "ownedCommunitySlug",
+    "requestCommunitySlug",
+    "inviteCommunitySlug",
+    "eventUpcomingId",
+    "eventScannerId",
+    "eventJoinableId",
+    "eventFullId",
+    "eventPastId",
+    "eventCancelledId",
+    "eventUpdatedId",
+    "announcementId",
+    "reportId",
+    "verificationId",
+    "platformUniversityId",
+    "conversationId",
+    "groupConversationId",
+    "messageReportId"
+  ],
+  "routeErrors": [],
+  "notMeasured": [],
+  "evidenceSkipped": [],
+  "fatal": null,
+  "reportingCaps": [],
+  "defects": [],
+  "distinct": [],
+  "screenshots": [
+    "shots/overview-public-390-light.jpg",
+    "shots/overview-system-390-light.jpg",
+    "shots/evidence-welcome-390-dark.jpg",
+    "shots/evidence-login-390-dark.jpg",
+    "shots/overview-public-390-dark.jpg",
+    "shots/evidence-welcome-390-light.jpg",
+    "shots/evidence-login-390-light.jpg",
+    "shots/evidence-login-campus-390-dark.jpg",
+    "shots/evidence-login-campus-390-light.jpg",
+    "shots/evidence-signup-methods-390-dark.jpg",
+    "shots/evidence-signup-methods-390-light.jpg",
+    "shots/evidence-reset-password-390-dark.jpg",
+    "shots/evidence-signup-email-390-dark.jpg",
+    "shots/evidence-reset-password-390-light.jpg",
+    "shots/evidence-signup-email-390-light.jpg",
+    "shots/evidence-signup-id-390-dark.jpg",
+    "shots/evidence-signup-id-390-light.jpg",
+    "shots/evidence-signup-vouch-390-dark.jpg",
+    "shots/evidence-signup-vouch-390-light.jpg",
+    "shots/overview-public-1280-light.jpg",
+    "shots/overview-system-1280-light.jpg",
+    "shots/overview-public-1280-dark.jpg",
+    "shots/overview-system-390-dark.jpg",
+    "shots/overview-pulse-390-dark.jpg",
+    "shots/overview-pulse-390-light.jpg",
+    "shots/overview-system-1280-dark.jpg",
+    "shots/overview-pulse-1280-light.jpg",
+    "shots/overview-pulse-1280-dark.jpg",
+    "shots/overview-social-390-light.jpg",
+    "shots/evidence-profile-other-390-light.jpg",
+    "shots/evidence-settings-privacy-390-light.jpg",
+    "shots/overview-social-390-dark.jpg",
+    "shots/evidence-profile-other-390-dark.jpg",
+    "shots/evidence-settings-privacy-390-dark.jpg",
+    "shots/overview-social-1280-light.jpg",
+    "shots/evidence-inbox-390-light.jpg",
+    "shots/overview-social-1280-dark.jpg",
+    "shots/evidence-inbox-390-dark.jpg",
+    "shots/evidence-inbox-thread-390-light.jpg",
+    "shots/evidence-group-info-add-390-light.jpg",
+    "shots/evidence-inbox-thread-390-dark.jpg",
+    "shots/evidence-group-info-add-390-dark.jpg",
+    "shots/evidence-inbox-1024-light.jpg",
+    "shots/evidence-inbox-1280-light.jpg",
+    "shots/evidence-inbox-1024-dark.jpg",
+    "shots/evidence-inbox-1440-light.jpg",
+    "shots/evidence-people-320-light.jpg",
+    "shots/evidence-inbox-1280-dark.jpg",
+    "shots/evidence-inbox-thread-1024-light.jpg",
+    "shots/evidence-inbox-1920-light.jpg",
+    "shots/evidence-inbox-1440-dark.jpg",
+    "shots/evidence-inbox-thread-1280-light.jpg",
+    "shots/evidence-inbox-thread-1024-dark.jpg",
+    "shots/evidence-inbox-1920-dark.jpg",
+    "shots/evidence-inbox-thread-1440-light.jpg",
+    "shots/evidence-inbox-thread-1280-dark.jpg",
+    "shots/evidence-people-search-320-light.jpg",
+    "shots/evidence-people-filter-320-light.jpg",
+    "shots/evidence-inbox-thread-1920-light.jpg",
+    "shots/evidence-inbox-thread-1440-dark.jpg",
+    "shots/evidence-people-320-dark.jpg",
+    "shots/evidence-inbox-thread-1920-dark.jpg",
+    "shots/evidence-people-search-320-dark.jpg",
+    "shots/evidence-people-filter-320-dark.jpg",
+    "shots/evidence-inbox-new-message-390-light.jpg",
+    "shots/overview-communities-390-light.jpg",
+    "shots/evidence-inbox-create-group-390-light.jpg",
+    "shots/evidence-thread-dm-actions-390-light.jpg",
+    "shots/overview-communities-390-dark.jpg",
+    "shots/evidence-thread-dm-report-390-light.jpg",
+    "shots/evidence-people-390-light.jpg",
+    "shots/evidence-inbox-new-message-390-dark.jpg",
+    "shots/evidence-inbox-create-group-390-dark.jpg",
+    "shots/evidence-thread-dm-actions-390-dark.jpg",
+    "shots/evidence-thread-dm-report-390-dark.jpg",
+    "shots/evidence-people-390-dark.jpg",
+    "shots/overview-communities-1280-light.jpg",
+    "shots/overview-communities-1280-dark.jpg",
+    "shots/overview-events-390-light.jpg",
+    "shots/overview-events-390-dark.jpg",
+    "shots/overview-events-1280-light.jpg",
+    "shots/overview-events-1280-dark.jpg",
+    "shots/evidence-event-share-390-light.jpg",
+    "shots/evidence-event-share-390-dark.jpg",
+    "shots/overview-official-390-light.jpg",
+    "shots/overview-official-390-dark.jpg",
+    "shots/overview-admin-390-light.jpg",
+    "shots/overview-admin-390-dark.jpg",
+    "shots/overview-official-1280-light.jpg",
+    "shots/overview-official-1280-dark.jpg",
+    "shots/overview-admin-1280-light.jpg",
+    "shots/overview-admin-1280-dark.jpg",
+    "shots/evidence-admin-message-report-selected-1280-light.jpg",
+    "shots/evidence-admin-message-report-selected-1280-dark.jpg",
+    "shots/overview-platform-390-light.jpg",
+    "shots/overview-platform-390-dark.jpg",
+    "shots/evidence-onboarding-390-light.jpg",
+    "shots/evidence-status-390-light.jpg",
+    "shots/evidence-onboarding-390-dark.jpg",
+    "shots/evidence-status-390-dark.jpg",
+    "shots/overview-platform-1280-light.jpg",
+    "shots/evidence-suspended-390-light.jpg",
+    "shots/overview-platform-1280-dark.jpg",
+    "shots/evidence-suspended-390-dark.jpg",
+    "shots/evidence-account-deleted-390-light.jpg",
+    "shots/evidence-account-deleted-390-dark.jpg"
+  ],
+  "exceptions": {
+    "calendarDays": {
+      "rule": "touch-target",
+      "scope": "elements inside [data-ui-audit=\"calendar-days\"] at widths under 360px",
+      "floor": "40px wide × 44px tall instead of 44×44",
+      "reason": "a seven-column month grid cannot fit 44px columns in a 320-359px viewport even with the card and grid bleeds; WCAG 2.2 AA minimum target is 24×24",
+      "documentedIn": "docs/UI-CONVENTIONS.md",
+      "routes": []
+    }
+  },
+  "totals": {
+    "routeStates": 3302,
+    "defects": 0,
+    "distinctDefects": 0,
+    "screenshots": 106,
+    "routeErrors": 0
+  },
+  "strict": false
+}
