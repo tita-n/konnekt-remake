@@ -205,3 +205,42 @@ unit: at 3,000 active students and ~20 requests/day, 20 replies/request is
 60,000 replies/day, not 60,000 requests. The capacity breakpoints in the model
 above are unchanged; this section records the cost that must be reduced before
 raising them.
+
+## Notifications (Phase 5)
+
+The dispatcher is the only new scheduled consumer. It runs every five minutes
+(288 runs/day, ~8,640/month) and each run is one Vercel invocation plus one
+Neon wake; it processes up to 50 outbox rows per university. At 300 / 1,000 /
+5,000 registered users (60% active) the outbox volume depends on activity, not
+headcount:
+
+| Event | Rate assumption | Rows/month at 1,000 users |
+| --- | --- | --- |
+| Replies/mentions | 2% of 20 posts and 40 comments per active student | ~1,440 |
+| Follows | 2 per active student/month | ~2,400 |
+| Direct messages | 20 per active student/month, one outbox row per message | ~24,000 |
+| Event reminders | 4 events/student/month, 2 reminders | ~4,800 |
+| Community/moderation | rare | < 500 |
+| **Total outbox rows** | | **~33,000/month** |
+
+Each row is a small JSON payload (ids only) and is deleted seven days after
+processing. Per-recipient `Notification` rows exist only for personal items:
+roughly 30,000/month at 1,000 users (messages dominate), each a few hundred
+bytes, retained 30 days, capped at 200 unread per user. That is tens of
+megabytes, well inside Neon Free's 1 GB.
+
+**Push sends.** Push is opt-in. Assume 25% of active students install and
+enable it: 75 / 300 / 750 devices at 300 / 1,000 / 5,000 users (60% active).
+At the 8/day standard cap, the ceiling is 600 / 2,400 / 6,000 standard pushes
+per day, plus at most 30 direct messages per user per day. In practice the caps
+bind well before the push service, and aggregate pushes are at most two scopes
+× 48 half-hours per user per day (opt-in, off by default).
+
+**Storage growth.** `PushBudget` keeps one row per user/day/lane (two lanes),
+pruned only by account deletion; at 5,000 users that is ~10,000 small rows per
+day, so the scheduler's retention deletes delivery counters after 90 days.
+`AudiencePostCounter` is one row per scope (tens per university), not per user.
+
+**Vercel.** The dispatcher's 8,640 monthly invocations are negligible next to
+the feed-poll model. It replaces any per-post fan-out: no producer request
+does work proportional to its audience.

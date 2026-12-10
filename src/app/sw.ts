@@ -58,6 +58,66 @@ const serwist = new Serwist({
 
 serwist.addEventListeners();
 
+/**
+ * Web Push. The payload is already filtered by the server: a type, a short
+ * title, a target id and (only with previews enabled) a short body. Nothing is
+ * cached, and the click handler never trusts the URL's origin.
+ */
+self.addEventListener("push", (event: PushEvent) => {
+  event.waitUntil(
+    (async () => {
+      let data: { type?: string; title?: string; url?: string; preview?: string; tag?: string; critical?: boolean } = {};
+      try {
+        data = event.data ? (event.data.json() as typeof data) : {};
+      } catch {
+        data = {};
+      }
+      const title = typeof data.title === "string" && data.title ? data.title : "Konnekt";
+      const body = typeof data.preview === "string" ? data.preview : "Tap to open Konnekt.";
+      await self.registration.showNotification(title, {
+        body,
+        icon: "/icons/icon-192.png",
+        badge: "/icons/favicon-32.png",
+        tag: typeof data.tag === "string" ? data.tag : "konnekt",
+        data: { url: typeof data.url === "string" ? data.url : "/notifications" },
+      });
+      // Badging is progressive: unsupported browsers simply skip it.
+      const badge = (navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void> }).setAppBadge;
+      if (badge) {
+        try {
+          const response = await fetch("/api/notifications/count", { credentials: "same-origin" });
+          if (response.ok) {
+            const json = (await response.json()) as { count?: number };
+            if (typeof json.count === "number") await badge.call(navigator, Math.min(json.count, 99));
+          }
+        } catch {
+          await badge.call(navigator, 1);
+        }
+      }
+    })(),
+  );
+});
+
+self.addEventListener("notificationclick", (event: NotificationEvent) => {
+  event.notification.close();
+  const raw = (event.notification.data as { url?: string } | undefined)?.url;
+  // Same-origin, rooted paths only. Never open an attacker-supplied URL.
+  const url = typeof raw === "string" && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/notifications";
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) {
+        if ("focus" in client) {
+          await client.focus();
+          if ("navigate" in client) await (client as WindowClient).navigate(url).catch(() => undefined);
+          return;
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});
+
 self.addEventListener("message", (event: ExtendableMessageEvent) => {
   if (event.data?.type !== "KONNEKT_CLEAR_CACHES") return;
   event.waitUntil(

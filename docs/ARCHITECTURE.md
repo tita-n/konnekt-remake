@@ -321,3 +321,48 @@ audience kind. Serialization builds a viewer-checked `eventCard` with the
 viewer's RSVP and falls back to an unavailable card with no event fields, so a
 narrower event cannot leak through the feed, hashtag pages, previews or a cached
 payload. A shared-by count is a count of live share posts.
+
+## Notifications (Phase 5)
+
+**Outbox, not fan-out in the request.** Every producer writes one
+`NotificationOutbox` row in the same transaction as the business write (or
+immediately after it for non-critical items). The row names the kind, the actor
+and an explicit recipient list; it never stores message or post text. A
+dispatcher claims a row with a conditional `updateMany` (`PENDING` →
+`PROCESSING`), so concurrent scheduler runs deliver exactly once. Small
+recipient sets are also dispatched in `after()` so the producer's own request
+picks them up without waiting for the five-minute scheduler.
+
+**Two storage classes.** Personal items (mentions, replies, follows, messages,
+event reminders/changes, community decisions, moderation) get one
+`Notification` row per recipient, expire after 30 days, and are capped at 200
+unread rows. Announcements and audience posts are never written per recipient:
+announcements are computed from the published row and a per-user
+`NotificationCursor`; audience posts use one `AudiencePostCounter` per scope
+(`level:<n>` or `dept:<id>`) plus the viewer's cursor and a bounded count.
+
+**Send-time and open-time authorization.** The dispatcher re-loads the
+recipient (`VERIFIED`/`ALUMNI`, same tenant), checks blocks and mutes, and
+re-checks the target: an active post the recipient can still see, an active
+conversation membership, a live RSVP for a scheduled event, a community the
+recipient can still read. The center repeats the check at read time, so a block
+or a removal after delivery hides the row.
+
+**Push.** Standard Web Push with VAPID (`web-push`), no vendor. A
+`PushSubscription` stores an endpoint hash plus AES-GCM-encrypted keys, at most
+five per account. Payloads contain a type, a short title, a target id and a
+collapse tag; a preview is loaded at send time only when the recipient enabled
+it. The service worker is the only place that turns a push into a notification;
+it never caches private data, and the click handler accepts rooted same-origin
+paths only.
+
+**Caps and quiet hours.** Standard pushes are capped at 8 per user per day,
+direct messages at 30, moderation/critical items are exempt. Quiet hours are
+evaluated in the recipient's university timezone; messages, replies and
+moderation ignore them. Audience pushes are opt-in per scope and at most one
+per scope every 30 minutes.
+
+**Scheduling.** Vercel Hobby cron is daily, so a GitHub Actions schedule calls
+`POST /api/cron/notifications` every five minutes with a constant-time bearer
+secret. It runs due event reminders, the dispatcher, audience aggregates and
+retention, per university, in bounded batches.
