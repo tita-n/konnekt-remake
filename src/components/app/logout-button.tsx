@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { LogOut, Loader2 } from "lucide-react";
 import { signOutAction } from "@/app/actions/auth";
 import { clearKonnektClientData } from "@/lib/offline/store";
+import { disablePushOnThisDevice } from "@/lib/push/client";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,6 +19,8 @@ export function LogoutButton({ className, label = "Log out" }: { className?: str
   async function signOut() {
     if (pending) return;
     setPending(true);
+    // A shared phone must not keep receiving the previous student's pushes.
+    await disablePushOnThisDevice();
     await clearKonnektClientData();
     startTransition(() => {
       void signOutAction();

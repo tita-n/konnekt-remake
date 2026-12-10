@@ -28,6 +28,7 @@ import {
 import { SocialError } from "@/lib/posts/errors";
 import { rateLimit } from "@/lib/security/rate-limit";
 import type { MessageAccessView } from "@/lib/messaging/client-types";
+import { enqueueNotification } from "@/lib/notifications/producers";
 import { isHiddenAuthor, loadRelationships, type SocialViewer } from "./social";
 
 const NOT_AVAILABLE = "This conversation isn't available.";
@@ -911,6 +912,12 @@ export async function sendMessage(
     where: { conversationId, state: "ACTIVE", userId: { not: viewer.userId } },
     select: { userId: true },
   });
+  // Requests and group invitations hear about the first contact too, but only
+  // as a request line; their conversation stays unreadable until accepted.
+  const pendingMembers = await db.conversationMember.findMany({
+    where: { conversationId, state: { in: ["REQUESTED", "INVITED"] }, userId: { not: viewer.userId } },
+    select: { userId: true },
+  });
   if (member.conversation.type === "DM" && otherMembers.length === 1) {
     const blocked = await db.block.findFirst({
       where: {
@@ -1014,6 +1021,42 @@ export async function sendMessage(
       where: { id: member.id },
       data: { lastReadSeq: conversation },
     });
+    if (otherMembers.length > 0) {
+      await enqueueNotification(tx, {
+        universityId: viewer.universityId,
+        kind: "MESSAGE",
+        category: "MESSAGES",
+        actorId: viewer.userId,
+        actorName: viewer.fullName,
+        dedupeKey: `message:${message.id}`,
+        payload: {
+          recipients: otherMembers.map((row) => row.userId),
+          title: "sent you a message",
+          targetType: "Conversation",
+          targetId: conversationId,
+          conversationId,
+          messageId: message.id,
+        },
+      });
+    }
+    if (pendingMembers.length > 0) {
+      await enqueueNotification(tx, {
+        universityId: viewer.universityId,
+        kind: "MESSAGE_REQUEST",
+        category: "MESSAGES",
+        actorId: viewer.userId,
+        actorName: viewer.fullName,
+        dedupeKey: `message-request:${message.id}`,
+        payload: {
+          recipients: pendingMembers.map((row) => row.userId),
+          title: "sent you a message request",
+          targetType: "Conversation",
+          targetId: conversationId,
+          conversationId,
+          messageId: message.id,
+        },
+      });
+    }
     return message;
   }, { maxWait: 10_000, timeout: 15_000 });
 

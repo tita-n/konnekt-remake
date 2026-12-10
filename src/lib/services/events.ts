@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { writeAudit } from "@/lib/audit";
 import { tenantDb, withTenantTransaction, type TenantClient } from "@/lib/db/tenant";
 import { cloudinaryImageUrl } from "@/lib/media/image-url";
+import { enqueueNotification } from "@/lib/notifications/producers";
 import {
   canSeeEvent,
   canSeeEventInCommunity,
@@ -1098,6 +1099,29 @@ export async function updateEvent(
         promoted += 1;
       }
     }
+    if (change.changed && hasRsvps) {
+      const attendees = await tx.eventRsvp.findMany({
+        where: { eventId, status: { in: ["GOING", "INTERESTED"] } },
+        select: { userId: true },
+      });
+      if (attendees.length > 0) {
+        await enqueueNotification(tx, {
+          universityId: viewer.universityId,
+          kind: "EVENT_UPDATE",
+          category: "EVENT_REMINDERS",
+          actorId: viewer.userId,
+          dedupeKey: `event-update:${eventId}:${Date.now()}`,
+          payload: {
+            completeTitle: true,
+            recipients: attendees.map((row) => row.userId),
+            title: `${nextTitle.trim()} changed — check the new time or venue`,
+            targetType: "Event",
+            targetId: eventId,
+            eventId,
+          },
+        });
+      }
+    }
     return saved;
   });
   await writeAudit({
@@ -1141,6 +1165,27 @@ export async function cancelEvent(
       where: { eventId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    const attendees = await tx.eventRsvp.findMany({
+      where: { eventId, status: { in: ["GOING", "INTERESTED", "WAITLISTED"] } },
+      select: { userId: true },
+    });
+    if (attendees.length > 0) {
+      await enqueueNotification(tx, {
+        universityId: viewer.universityId,
+        kind: "EVENT_CANCELLED",
+        category: "EVENT_REMINDERS",
+        actorId: viewer.userId,
+        dedupeKey: `event-cancel:${eventId}`,
+        payload: {
+          completeTitle: true,
+          recipients: attendees.map((row) => row.userId),
+          title: `${row.title} was cancelled`,
+          targetType: "Event",
+          targetId: eventId,
+          eventId,
+        },
+      });
+    }
   });
   await writeAudit({
     actorId: viewer.userId,
@@ -1282,6 +1327,20 @@ async function promoteFirstWaiter(
     if (checkInEnabled) {
       await issueTicketFor(tx, universityId, waiter.userId, eventId);
     }
+    await enqueueNotification(tx, {
+      universityId,
+      kind: "EVENT_WAITLIST_PROMOTED",
+      category: "EVENT_REMINDERS",
+      dedupeKey: `event-promoted:${eventId}:${waiter.userId}`,
+      payload: {
+        completeTitle: true,
+        recipients: [waiter.userId],
+        title: "A seat opened up — you're going",
+        targetType: "Event",
+        targetId: eventId,
+        eventId,
+      },
+    });
     return true;
   }
 }

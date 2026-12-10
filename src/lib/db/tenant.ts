@@ -66,6 +66,14 @@ const TENANT_MODELS = [
   "MessageHide",
   "MessageReaction",
   "MessageReport",
+  "NotificationPreference",
+  "Notification",
+  "NotificationCursor",
+  "AudiencePostCounter",
+  "NotificationOutbox",
+  "PushSubscription",
+  "PushBudget",
+  "PushDelivery",
 ] as const;
 
 const TENANT_MODEL_SET = new Set<string>(TENANT_MODELS);

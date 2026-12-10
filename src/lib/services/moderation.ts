@@ -7,6 +7,7 @@ import { canSeePostInCommunity } from "@/lib/domain/posts";
 import { canSeeEvent, canSeeEventInCommunity, eventHasEnded } from "@/lib/domain/events";
 import { canSeeAnnouncement } from "@/lib/domain/announcements";
 import { SocialError } from "@/lib/posts/errors";
+import { enqueueNotification } from "@/lib/notifications/producers";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { loadCommunityAccessMap } from "./community-access";
 import { isHiddenAuthor, loadRelationships, type SocialViewer } from "./social";
@@ -904,6 +905,33 @@ export async function moderateReport(
       targetId: result.authorId,
       metadata: { strikes: result.strikes },
       ip: input.ip,
+    });
+  }
+  if (result.authorId && input.decision !== "KEEP") {
+    await enqueueNotification(db, {
+      universityId: user.universityId,
+      kind:
+        input.decision === "SUSPEND"
+          ? "MODERATION_SUSPENSION"
+          : input.decision === "REMOVE"
+            ? "MODERATION_CONTENT_REMOVED"
+            : "MODERATION_WARNING",
+      category: "MODERATION_ACCOUNT",
+      actorId: user.id,
+      dedupeKey: `moderation:${result.actionId}`,
+      payload: {
+        recipients: [result.authorId],
+        completeTitle: true,
+        title:
+          input.decision === "SUSPEND"
+            ? "Your account was suspended"
+            : input.decision === "REMOVE"
+              ? "A moderator removed your content"
+              : "A moderator sent you a warning",
+        targetType: "Status",
+        targetId: result.authorId,
+        critical: input.decision === "SUSPEND",
+      },
     });
   }
   return { strikes: result.strikes, flagged: result.flagged };

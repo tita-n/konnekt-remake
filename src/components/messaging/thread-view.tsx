@@ -273,6 +273,7 @@ export function ThreadView({
     if (navigator.onLine) {
       await flushMessageOutbox(userId).catch(() => undefined);
       window.dispatchEvent(new CustomEvent("konnekt:outbox-changed"));
+      window.dispatchEvent(new CustomEvent("konnekt:message-sent", { detail: { conversationId } }));
       await loadOutbox();
       await loadLatest();
       await refresh();

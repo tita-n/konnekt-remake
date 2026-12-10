@@ -40,6 +40,7 @@ import {
   type CommunityRefRow,
 } from "./community-access";
 import { SocialError } from "@/lib/posts/errors";
+import { enqueueNotification } from "@/lib/notifications/producers";
 import type { SocialViewer } from "./social";
 import type {
   CommunityAdminPayload,
@@ -1162,6 +1163,25 @@ export async function decideJoinRequest(
         }
       }
     }
+    const community = await tx.community.findFirst({ where: { id: communityId }, select: { name: true } });
+    await enqueueNotification(tx, {
+      universityId: viewer.universityId,
+      kind: decision === "APPROVE" ? "COMMUNITY_JOIN_APPROVED" : "COMMUNITY_JOIN_DECLINED",
+      category: "COMMUNITY",
+      actorId: viewer.userId,
+      dedupeKey: `community-request:${request.id}`,
+      payload: {
+        completeTitle: true,
+        recipients: [request.userId],
+        title:
+          decision === "APPROVE"
+            ? `You're in — ${community?.name ?? "the community"} approved your request`
+            : `${community?.name ?? "The community"} declined your request`,
+        targetType: "Community",
+        targetId: communityId,
+        communityId,
+      },
+    });
     await communityAudit(tx, viewer, decision === "APPROVE" ? "community.request.approve" : "community.request.decline", communityId, {
       requestId: request.id,
     });
@@ -1253,6 +1273,25 @@ export async function updateMemberRole(
       where: { communityId, userId: targetUserId },
       data: { role },
     });
+    const community = await tx.community.findFirst({ where: { id: communityId }, select: { name: true } });
+    await enqueueNotification(tx, {
+      universityId: viewer.universityId,
+      kind: "COMMUNITY_ROLE",
+      category: "COMMUNITY",
+      actorId: viewer.userId,
+      dedupeKey: `community-role:${communityId}:${targetUserId}:${role}:${Date.now()}`,
+      payload: {
+        completeTitle: true,
+        recipients: [targetUserId],
+        title:
+          role === "MODERATOR"
+            ? `You're now a moderator of ${community?.name ?? "a community"}`
+            : `Your moderator role in ${community?.name ?? "a community"} ended`,
+        targetType: "Community",
+        targetId: communityId,
+        communityId,
+      },
+    });
     await communityAudit(tx, viewer, "community.member.role", communityId, { targetUserId, role });
   });
 }
@@ -1318,6 +1357,22 @@ export async function removeCommunityMember(
     });
     if (removed.count === 0) return;
     await tx.community.update({ where: { id: communityId }, data: { memberCount: { decrement: 1 } } });
+    const community = await tx.community.findFirst({ where: { id: communityId }, select: { name: true } });
+    await enqueueNotification(tx, {
+      universityId: viewer.universityId,
+      kind: "COMMUNITY_REMOVED",
+      category: "COMMUNITY",
+      actorId: viewer.userId,
+      dedupeKey: `community-remove:${communityId}:${targetUserId}:${Date.now()}`,
+      payload: {
+        completeTitle: true,
+        recipients: [targetUserId],
+        title: `You were removed from ${community?.name ?? "a community"}`,
+        targetType: "Community",
+        targetId: communityId,
+        communityId,
+      },
+    });
     await communityAudit(tx, viewer, "community.member.remove", communityId, { targetUserId });
   });
 }
@@ -1563,6 +1618,22 @@ export async function createCommunityInvite(
           uses: true,
           status: true,
           createdAt: true,
+        },
+      });
+      const communityRow = await tx.community.findFirst({ where: { id: communityId }, select: { name: true } });
+      await enqueueNotification(tx, {
+        universityId: viewer.universityId,
+        kind: "COMMUNITY_INVITE",
+        category: "COMMUNITY",
+        actorId: viewer.userId,
+        actorName: viewer.fullName,
+        dedupeKey: `community-invite:${invite.id}`,
+        payload: {
+          recipients: [invited.id],
+          title: `invited you to ${communityRow?.name ?? "a community"}`,
+          targetType: "Community",
+          targetId: communityId,
+          communityId,
         },
       });
       await communityAudit(tx, viewer, "community.invite.user", communityId, { invitedUserId: invited.id });

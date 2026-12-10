@@ -58,6 +58,12 @@ export const envSchema = z
     REALTIME_MODE: z.enum(["ably", "polling"]).optional(),
     /// Ably server key with publish and token-issuing rights. Never public.
     ABLY_API_KEY: optionalString,
+    /// Web Push (VAPID). The public key is handed to the client, never built in.
+    VAPID_PUBLIC_KEY: optionalString,
+    VAPID_PRIVATE_KEY: optionalString,
+    VAPID_SUBJECT: z.string().default("mailto:hello@konnekt.ng"),
+    /// Bearer secret for the notification dispatcher and reminder scheduler.
+    NOTIFICATION_DISPATCH_SECRET: optionalString,
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV !== "production" || isBuildPhase()) return;

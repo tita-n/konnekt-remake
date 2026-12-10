@@ -95,6 +95,15 @@ export const POLICIES = {
   // sync polling is per device and deliberately generous while catching up.
   realtimeToken: { limit: 30, windowSeconds: 60 * 60 },
   inboxSync: { limit: 240, windowSeconds: 60 },
+  // Notification reads are page loads and bell refreshes; they never touch
+  // Redis. Writes (marking read, settings, subscriptions, test pushes) do.
+  notificationCount: { limit: 600, windowSeconds: 60 },
+  notificationRead: { limit: 240, windowSeconds: 60 },
+  notificationPreference: { limit: 60, windowSeconds: 60 },
+  pushSubscribe: { limit: 20, windowSeconds: 60 * 60 },
+  testNotification: { limit: 5, windowSeconds: 24 * 60 * 60 },
+  notificationDispatcher: { limit: 30, windowSeconds: 10 * 60 },
+  eventReminderCron: { limit: 30, windowSeconds: 10 * 60 },
 } as const satisfies Record<string, Policy>;
 
 export type PolicyName = keyof typeof POLICIES;
@@ -184,6 +193,13 @@ export const POLICY_KINDS = {
   messageReport: "write",
   realtimeToken: "write",
   inboxSync: "read",
+  notificationCount: "read",
+  notificationRead: "write",
+  notificationPreference: "write",
+  pushSubscribe: "write",
+  testNotification: "write",
+  notificationDispatcher: "write",
+  eventReminderCron: "write",
 } as const satisfies Record<PolicyName, PolicyKind>;
 
 export interface LimitResult {
@@ -217,6 +233,7 @@ export const MEMORY_ONLY_POLICIES = new Set<PolicyName>([
   // the shared Redis store is unreachable or misconfigured.
   "peopleDiscovery",
   "inboxSync",
+  "notificationCount",
 ]);
 
 /** Read policies are always memory-only, even if the set above drifts. */

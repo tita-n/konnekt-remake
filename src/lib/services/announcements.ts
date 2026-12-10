@@ -23,6 +23,7 @@ import { rateLimit } from "@/lib/security/rate-limit";
 import { readLocalResource, signedResourceUrl } from "@/lib/media/resource-store";
 import type { SocialViewer } from "./social";
 import { authorizeAudience } from "./audience";
+import { enqueueNotification } from "@/lib/notifications/producers";
 
 export const ANNOUNCEMENT_NOT_AVAILABLE = new SocialError("This announcement isn't available.", 404, "not_available");
 
@@ -83,7 +84,15 @@ export async function publishDueAnnouncements(
 ): Promise<{ published: number }> {
   const due = await db.announcement.findMany({
     where: { status: "SCHEDULED", publishAt: { lte: now } },
-    select: { id: true, universityId: true, officialAccountId: true },
+    select: {
+      id: true,
+      universityId: true,
+      officialAccountId: true,
+      title: true,
+      critical: true,
+      audiencePath: true,
+      audienceLevels: true,
+    },
     take: 100,
   });
   let published = 0;
@@ -96,6 +105,29 @@ export async function publishDueAnnouncements(
     });
     if (claimed.count !== 1) continue;
     published += 1;
+    // In-app announcements are computed from the announcement row at read
+    // time. Push is the only fan-out, and it stores nothing per recipient.
+    await enqueueNotification(db, {
+      universityId: row.universityId,
+      kind: "ANNOUNCEMENT",
+      category: "ANNOUNCEMENTS",
+      dedupeKey: `announcement-push:${row.id}`,
+      payload: {
+        recipients: [],
+        completeTitle: true,
+        title: row.title,
+        targetType: "Announcement",
+        targetId: row.id,
+        critical: row.critical,
+        broadcast: {
+          announcementId: row.id,
+          audienceKind: "PUBLIC",
+          audiencePath: row.audiencePath,
+          audienceLevels: row.audienceLevels,
+          critical: row.critical,
+        },
+      },
+    });
     await writeAudit({
       actorId: null,
       universityId: row.universityId,
@@ -395,6 +427,7 @@ export async function createAnnouncement(
     },
     select: { id: true, status: true },
   });
+  if (created.status === "PUBLISHED") await queueAnnouncementPush(db, created.id);
   await writeAudit({
     actorId: viewer.userId,
     universityId: viewer.universityId,
@@ -489,6 +522,7 @@ export async function updateAnnouncement(
     },
     select: { id: true, status: true },
   });
+  if (status === "PUBLISHED" && row.status !== "PUBLISHED") await queueAnnouncementPush(db, announcementId);
   await writeAudit({
     actorId: viewer.userId,
     universityId: viewer.universityId,
@@ -557,4 +591,42 @@ export async function listAdminAnnouncements(viewer: SocialViewer): Promise<{
 
 export function scheduleValidation(publishAt: Date, now = new Date()): string | null {
   return scheduleError(publishAt, now);
+}
+
+
+/** Push-only broadcast enqueue. In-app rows are computed at read time. */
+async function queueAnnouncementPush(db: TenantClient, announcementId: string): Promise<void> {
+  const row = await db.announcement.findFirst({
+    where: { id: announcementId, status: "PUBLISHED" },
+    select: {
+      id: true,
+      universityId: true,
+      title: true,
+      critical: true,
+      audiencePath: true,
+      audienceLevels: true,
+    },
+  });
+  if (!row) return;
+  await enqueueNotification(db, {
+    universityId: row.universityId,
+    kind: "ANNOUNCEMENT",
+    category: "ANNOUNCEMENTS",
+    dedupeKey: `announcement-push:${row.id}`,
+    payload: {
+      recipients: [],
+      completeTitle: true,
+      title: row.title,
+      targetType: "Announcement",
+      targetId: row.id,
+      critical: row.critical,
+      broadcast: {
+        announcementId: row.id,
+        audienceKind: "PUBLIC",
+        audiencePath: row.audiencePath,
+        audienceLevels: row.audienceLevels,
+        critical: row.critical,
+      },
+    },
+  });
 }

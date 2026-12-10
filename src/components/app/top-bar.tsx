@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, Search, UserRoundPlus } from "lucide-react";
 import type { SessionUser } from "@/lib/auth/guards";
 import { cn } from "@/lib/utils";
@@ -21,12 +21,54 @@ export function TopBar({
   unreadNotifications?: number;
 }) {
   const [scrolled, setScrolled] = useState(false);
+  const [count, setCount] = useState(unreadNotifications);
+  const etag = useRef<string | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    setCount(unreadNotifications);
+  }, [unreadNotifications]);
+
+  // The bell refreshes on focus and on a slow visible-only cadence. It reuses
+  // the existing session; no second realtime connection is opened.
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const response = await fetch("/api/notifications/count", {
+          headers: etag.current ? { "If-None-Match": etag.current } : undefined,
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (response.status === 304) return;
+        if (!response.ok) return;
+        const next = response.headers.get("ETag");
+        if (next) etag.current = next;
+        const body = (await response.json()) as { count?: number };
+        if (!cancelled && typeof body.count === "number") setCount(body.count);
+      } catch {
+        // The badge keeps its last value; the next focus retries.
+      }
+    };
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    const timer = window.setInterval(() => void refresh(), 60_000);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+      window.clearInterval(timer);
+    };
   }, []);
 
   return (
@@ -57,9 +99,9 @@ export function TopBar({
           </Link>
           <Link href="/notifications" aria-label="Notifications" title="Notifications" className={iconLink}>
             <Bell aria-hidden="true" className="size-6" strokeWidth={2} />
-            {unreadNotifications > 0 ? (
+            {count > 0 ? (
               <span className="absolute right-1 top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-chip bg-danger-btn px-1 text-[0.6875rem] font-semibold leading-none tabular-nums text-white ring-2 ring-surface">
-                {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                {count > 99 ? "99+" : count}
               </span>
             ) : null}
           </Link>
