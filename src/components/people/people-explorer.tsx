@@ -7,8 +7,10 @@ import type { PeopleCard } from "@/lib/services/follow";
 import type { DiscoveryChip } from "@/lib/domain/follow";
 import { DISCOVERY_CHIP_LABELS, DISCOVERY_CHIPS } from "@/lib/domain/follow";
 import { apiGet, apiPost } from "@/lib/posts/client";
+import { retryAfterFromError } from "@/lib/read-limit";
 import { Avatar, Skeleton } from "@/components/ui/display";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
+import { RateLimitedState } from "@/components/ui/rate-limited";
 import { useToast } from "@/components/providers/toast-provider";
 import { FollowButton } from "./follow-button";
 import { MessageIconButton } from "@/components/messaging/message-button";
@@ -18,6 +20,7 @@ export function PeopleExplorer({ initial }: { initial: PeopleCard[] }) {
   const [people, setPeople] = useState<PeopleCard[]>(initial);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryAfter, setRetryAfter] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const timer = useRef<number | null>(null);
@@ -34,11 +37,14 @@ export function PeopleExplorer({ initial }: { initial: PeopleCard[] }) {
     setQuery("");
     setLoading(true);
     setError(null);
+    setRetryAfter(null);
     try {
       const { data } = await apiGet<{ people: PeopleCard[] }>(`/api/people/discover?chip=${next}`);
       setPeople(data.people);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't load people.");
+      const seconds = retryAfterFromError(err);
+      if (seconds !== null) setRetryAfter(seconds);
+      else setError(err instanceof Error ? err.message : "Couldn't load people.");
     } finally {
       setLoading(false);
     }
@@ -54,11 +60,14 @@ export function PeopleExplorer({ initial }: { initial: PeopleCard[] }) {
     timer.current = window.setTimeout(() => {
       setSearching(true);
       setError(null);
+      setRetryAfter(null);
       apiGet<{ people: PeopleCard[] }>(`/api/people/search?q=${encodeURIComponent(value.trim())}`)
         .then(({ data }) => setPeople(data.people))
-        .catch((err: unknown) =>
-          setError(err instanceof Error ? err.message : "Couldn't search right now."),
-        )
+        .catch((err: unknown) => {
+          const seconds = retryAfterFromError(err);
+          if (seconds !== null) setRetryAfter(seconds);
+          else setError(err instanceof Error ? err.message : "Couldn't search right now.");
+        })
         .finally(() => setSearching(false));
     }, 300);
   }
@@ -124,6 +133,14 @@ export function PeopleExplorer({ initial }: { initial: PeopleCard[] }) {
       <div className="mt-1 space-y-2 px-3.5 pb-6">
         {loading || searching ? (
           <PeopleSkeleton />
+        ) : retryAfter !== null ? (
+          <div className="rounded-card border border-border bg-surface">
+            <RateLimitedState
+              retryAfter={retryAfter}
+              title="People search is pausing"
+              onRetry={() => (searchingMode ? onQueryChange(query) : void loadChip(chip))}
+            />
+          </div>
         ) : error ? (
           <div className="rounded-card border border-border bg-surface">
             <ErrorState description={error} onRetry={() => (searchingMode ? onQueryChange(query) : void loadChip(chip))} />

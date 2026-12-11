@@ -17,6 +17,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 let university: { id: string };
+let otherUniversity: { id: string };
 let college: { id: string };
 let otherCollege: { id: string };
 let faculty: { id: string };
@@ -93,6 +94,13 @@ const siblingViewer = () =>
   viewer(sibling, [university.id, college.id, faculty.id, siblingDepartment.id, 300]);
 const otherCollegeViewer = () =>
   viewer(otherCollegeStudent, [university.id, otherCollege.id, otherFaculty.id, otherDepartment.id, 300]);
+// Same academic-node shape, different tenant: the hub must be empty here even
+// for an event a student marked PUBLIC inside the first university.
+const outsideUniversityViewer = (): SocialViewer => ({
+  ...viewer(sibling, [otherUniversity.id, college.id, faculty.id, department.id, 300]),
+  universityId: otherUniversity.id,
+  studentPath: [otherUniversity.id, college.id, faculty.id, department.id, 300],
+});
 
 async function makeEvent(data: {
   id: string;
@@ -107,6 +115,7 @@ async function makeEvent(data: {
   startsAt: Date;
   endsAt: Date;
   category?: "TECH" | "ACADEMIC" | "MEETUP";
+  status?: "SCHEDULED" | "CANCELLED" | "REMOVED";
 }) {
   return tenantDb(university.id).event.create({
     data: {
@@ -129,6 +138,7 @@ async function makeEvent(data: {
       waitlistEnabled: true,
       checkInEnabled: true,
       allowOutsideSharing: false,
+      ...(data.status ? { status: data.status } : {}),
     },
   });
 }
@@ -142,6 +152,19 @@ beforeAll(async () => {
       status: "ACTIVE",
       matricPattern: "^[A-Z]{3}/\\d{4}/\\d{3,4}$",
       studentEmailDomains: [`matrix-${suffix}.edu.ng`],
+      labels: {},
+      timezone: "Africa/Lagos",
+    },
+    select: { id: true },
+  });
+  otherUniversity = await platformDb.university.create({
+    data: {
+      name: `Matrix Outside ${suffix}`,
+      shortName: "MOUT",
+      slug: `matrix-outside-${suffix}`,
+      status: "ACTIVE",
+      matricPattern: "^[A-Z]{3}/\\d{4}/\\d{3,4}$",
+      studentEmailDomains: [`matrix-outside-${suffix}.edu.ng`],
       labels: {},
       timezone: "Africa/Lagos",
     },
@@ -607,6 +630,33 @@ describe("events hub visibility matrix", () => {
     expect(past.events.map((event) => event.id)).not.toContain(ids.public);
   });
 
+  it("never shows a removed event in My events or the For you hub, even with a stale RSVP", async () => {
+    const removedId = `m-removed-${suffix}`;
+    await makeEvent({
+      id: removedId,
+      title: "Removed event",
+      creatorId: student.id,
+      audienceKind: "PUBLIC",
+      audiencePath: ["PUBLIC"],
+      startsAt: new Date(Date.now() + 2 * DAY),
+      endsAt: new Date(Date.now() + 2 * DAY + 2 * HOUR),
+      status: "REMOVED",
+    });
+    await tenantDb(university.id).eventRsvp.create({
+      data: {
+        universityId: university.id,
+        eventId: removedId,
+        userId: student.id,
+        status: "GOING",
+      },
+    });
+
+    const hub = await listEvents(insideViewer(), { tab: "for-you", limit: 30 });
+    expect(hub.events.map((event) => event.id)).not.toContain(removedId);
+    const mine = await getMyEvents(insideViewer(), "going");
+    expect(mine.events.map((event) => event.id)).not.toContain(removedId);
+  });
+
   it("creates through the real student path and appears for a peer", async () => {
     __resetMemoryRateLimits();
     // A fresh creator, so the daily creation cap is not already consumed by
@@ -623,6 +673,8 @@ describe("events hub visibility matrix", () => {
     });
     const insideResult = await listEvents(insideViewer(), { tab: "for-you", limit: 30 });
     expect(insideResult.events.map((event) => event.id)).toContain(created.id);
+    const outsideResult = await listEvents(outsideUniversityViewer(), { tab: "for-you", limit: 30 });
+    expect(outsideResult.events.map((event) => event.id)).not.toContain(created.id);
 
     const createdLevel = await createEvent(peerViewer(), {
       title: "Created level event",

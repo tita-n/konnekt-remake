@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 
 const optionalString = z.string().trim().optional().transform((v) => (v === "" ? undefined : v));
@@ -111,8 +112,24 @@ export function formatEnvIssues(error: z.ZodError): string {
   return error.issues.map((issue) => `${issue.path.join(".") || "env"}: ${issue.message}`).join("\n");
 }
 
+/**
+ * The staging events diagnostic imports the app's services, so it also loads
+ * the validated env module, but it never authenticates. Outside production it
+ * may run without AUTH_SECRET; this process gets a random one-off secret so
+ * every consumer sees a complete env and the diagnostic job needs no
+ * credential it cannot use. Production still requires the real secret.
+ */
+export function isReadOnlyDiagnostic(raw: Record<string, string | undefined> = process.env): boolean {
+  if (raw.NODE_ENV === "production") return false;
+  return raw.EVENTS_DIAGNOSTIC_ENV === "staging" || raw.EVENTS_DIAGNOSTIC_LOCAL === "1";
+}
+
 export function validateEnvironment(raw: Record<string, string | undefined> = process.env): Env {
-  const parsed = envSchema.safeParse(raw);
+  const input =
+    isReadOnlyDiagnostic(raw) && !raw.AUTH_SECRET
+      ? { ...raw, AUTH_SECRET: randomBytes(32).toString("hex") }
+      : raw;
+  const parsed = envSchema.safeParse(input);
   if (!parsed.success) {
     throw new Error(`Invalid environment configuration:\n${formatEnvIssues(parsed.error)}`);
   }

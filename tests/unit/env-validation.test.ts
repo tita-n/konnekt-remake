@@ -54,6 +54,28 @@ function checkDeployEnv(overrides: Record<string, string | undefined>): { status
   return { status: result.status ?? 1, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };
 }
 
+describe("read-only diagnostic environment validation", () => {
+  it("lets the staging events diagnostic run without AUTH_SECRET outside production", () => {
+    const result = loadEnv({
+      NODE_ENV: "development",
+      AUTH_SECRET: undefined,
+      EVENTS_DIAGNOSTIC_ENV: "staging",
+    });
+    expect(result.status).toBe(0);
+    expect(result.output).toContain("ENV_OK");
+  });
+
+  it("still requires AUTH_SECRET in production even when the diagnostic flag is set", () => {
+    const result = loadEnv({
+      NODE_ENV: "production",
+      AUTH_SECRET: undefined,
+      EVENTS_DIAGNOSTIC_ENV: "staging",
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain("AUTH_SECRET");
+  });
+});
+
 describe("production environment validation", () => {
   it("accepts a complete production environment", () => {
     const result = loadEnv({});

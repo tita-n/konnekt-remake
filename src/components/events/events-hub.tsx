@@ -346,8 +346,12 @@ export function EventsHub({
               <div className="rounded-card border border-border bg-surface">
                 <EmptyState
                   illustration="events"
-                  title="No events on the calendar"
-                  description={canCreate ? "Be the first to put something on the calendar for your campus." : "New events will appear here as students and communities post them."}
+                  title="No events yet"
+                  description={
+                    canCreate
+                      ? "Nothing has been posted for your campus yet. Create the first event, or check back as students and communities add to the calendar."
+                      : "Nothing has been posted for your campus yet. New events will appear here as students and communities add them."
+                  }
                   action={canCreate ? <ButtonLink href="/events/new">Create event</ButtonLink> : undefined}
                 />
               </div>

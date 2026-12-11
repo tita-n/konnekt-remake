@@ -121,6 +121,61 @@ async function main() {
     viewerCounts[kind.label] = result.events.length;
   }
 
+  // A REMOVED event is invisible to every loader. When the staging hub is
+  // empty, report the removal trail so the cause is provable rather than
+  // inferred. No titles, usernames or ids leave this job: roles and counts only.
+  const removed = await platformDb.event.findMany({
+    where: { universityId: university.id, status: "REMOVED" },
+    select: {
+      id: true,
+      organiserKind: true,
+      audienceKind: true,
+      createdById: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+  const removedIds = removed.map((row) => row.id);
+  const eventAudit = removedIds.length
+    ? await platformDb.auditLog.findMany({
+        where: { targetType: "Event", targetId: { in: removedIds } },
+        orderBy: { createdAt: "asc" },
+        select: { action: true, targetId: true, actorId: true, metadata: true, createdAt: true },
+      })
+    : [];
+  const roleRows =
+    removed.length || eventAudit.length
+      ? await platformDb.roleAssignment.findMany({
+          where: {
+            userId: {
+              in: [
+                ...new Set([
+                  ...removed.map((row) => row.createdById),
+                  ...eventAudit.map((row) => row.actorId).filter((id): id is string => Boolean(id)),
+                ]),
+              ],
+            },
+          },
+          select: { userId: true, role: true },
+        })
+      : [];
+  const rolesByUser = new Map<string, string[]>();
+  for (const row of roleRows) {
+    const current = rolesByUser.get(row.userId) ?? [];
+    current.push(row.role);
+    rolesByUser.set(row.userId, current);
+  }
+  const actorRole = (userId: string | null): string => {
+    if (!userId) return "system_or_deleted_actor";
+    const roles = (rolesByUser.get(userId) ?? []).sort();
+    return roles.length > 0 ? roles.join("|") : "STUDENT";
+  };
+  const previousStatus = (metadata: unknown): string | null => {
+    if (!metadata || typeof metadata !== "object") return null;
+    const value = (metadata as { previousStatus?: unknown }).previousStatus;
+    return typeof value === "string" ? value : null;
+  };
+
   console.log(
     JSON.stringify(
       {
@@ -130,7 +185,28 @@ async function main() {
         eventsByOrganiserKind: counts(byOrganiser, "organiserKind"),
         upcomingEvents: future,
         visibleFirstPageByViewerKind: viewerCounts,
-        note: "Counts only; visibleFirstPageByViewerKind uses the Events hub loader with limit=30.",
+        removedEvents: removed.map((row) => {
+          const history = eventAudit.filter((entry) => entry.targetId === row.id);
+          return {
+            organiserKind: row.organiserKind,
+            audienceKind: row.audienceKind,
+            createdAt: row.createdAt.toISOString(),
+            updatedAt: row.updatedAt.toISOString(),
+            createdByRole: actorRole(row.createdById),
+            auditActions: history.map((entry) => ({
+              action: entry.action,
+              actorRole: actorRole(entry.actorId),
+              actorIsCreator: entry.actorId === row.createdById,
+              createdAt: entry.createdAt.toISOString(),
+              previousStatus: previousStatus(entry.metadata),
+            })),
+          };
+        }),
+        eventAuditActions: counts(
+          eventAudit.map((row) => ({ action: row.action, _count: { _all: 1 } })),
+          "action",
+        ),
+        note: "Counts only; visibleFirstPageByViewerKind uses the Events hub loader with limit=30. removedEvents lists roles and audit actions, never names or ids.",
       },
       null,
       2,

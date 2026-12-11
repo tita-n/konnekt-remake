@@ -12,6 +12,7 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code?: string,
     public readonly details?: unknown,
+    public readonly retryAfter?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -24,9 +25,15 @@ async function invalidateCache(): Promise<void> {
 }
 
 async function parse<T>(response: Response): Promise<T> {
-  const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string } & T;
+  const data = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    code?: string;
+    retryAfter?: number;
+  } & T;
   if (!response.ok) {
-    throw new ApiError(data.error ?? "Something went wrong.", response.status, data.code, data);
+    const header = Number(response.headers.get("retry-after"));
+    const retryAfter = Number.isFinite(header) && header > 0 ? Math.ceil(header) : data.retryAfter;
+    throw new ApiError(data.error ?? "Something went wrong.", response.status, data.code, data, retryAfter);
   }
   return data;
 }

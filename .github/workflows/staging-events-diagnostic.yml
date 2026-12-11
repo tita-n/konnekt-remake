@@ -35,9 +35,8 @@ jobs:
         env:
           EVENTS_DIAGNOSTIC_ENV: staging
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          # The script imports the app's validated env module, which requires a
-          # secret of its own even though counting events never authenticates.
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          # Read-only: the diagnostic never authenticates, so it runs without
+          # AUTH_SECRET. The env module supplies an ephemeral one for this job.
         run: |
           set -euo pipefail
           if [ -z "${DATABASE_URL:-}" ]; then
