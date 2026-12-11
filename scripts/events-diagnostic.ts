@@ -175,6 +175,10 @@ async function main() {
     const value = (metadata as { previousStatus?: unknown }).previousStatus;
     return typeof value === "string" ? value : null;
   };
+  const eventAuditActions: Record<string, number> = {};
+  for (const row of eventAudit) {
+    eventAuditActions[row.action] = (eventAuditActions[row.action] ?? 0) + 1;
+  }
 
   console.log(
     JSON.stringify(
@@ -202,10 +206,7 @@ async function main() {
             })),
           };
         }),
-        eventAuditActions: counts(
-          eventAudit.map((row) => ({ action: row.action, _count: { _all: 1 } })),
-          "action",
-        ),
+        eventAuditActions,
         note: "Counts only; visibleFirstPageByViewerKind uses the Events hub loader with limit=30. removedEvents lists roles and audit actions, never names or ids.",
       },
       null,
