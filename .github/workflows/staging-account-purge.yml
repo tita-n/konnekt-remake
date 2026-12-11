@@ -4,8 +4,6 @@ name: Staging account purge
 # elapsed. If the secret is absent it records a notice and exits successfully:
 # the same purge also runs lazily when an expired account tries to sign in.
 on:
-  schedule:
-    - cron: "23 3 * * *"
   workflow_dispatch:
 
 concurrency:

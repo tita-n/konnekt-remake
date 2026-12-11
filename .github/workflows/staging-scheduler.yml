@@ -1,0 +1,58 @@
+name: Staging daily scheduler
+
+# The single GitHub Actions schedule for staging. Frequent dispatch (every five
+# minutes) runs from an external scheduler against the same endpoints, because
+# GitHub only guarantees a best-effort schedule and every run bills a minute.
+# See docs/SCHEDULER.md. The per-endpoint workflows stay for manual dispatch.
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: staging-scheduler
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  daily:
+    name: Daily fallback and cleanup
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      APP_URL: ${{ secrets.APP_URL }}
+      NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+      ANNOUNCEMENT_CRON_SECRET: ${{ secrets.ANNOUNCEMENT_CRON_SECRET }}
+      ACCOUNT_PURGE_SECRET: ${{ secrets.ACCOUNT_PURGE_SECRET }}
+    steps:
+      - name: Call each protected cron endpoint
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL:-}" ]; then
+            echo "::error title=Scheduler misconfigured::APP_URL is not set in the staging environment."
+            exit 1
+          fi
+          call() {
+            local path="$1" secret="$2" label="$3"
+            if [ -z "$secret" ]; then
+              echo "::notice title=${label} skipped::secret is not set in the staging environment."
+              return 0
+            fi
+            local status
+            status=$(curl -sS -o /tmp/cron-body -w "%{http_code}" -X POST "${APP_URL%/}${path}" \
+              -H "Authorization: Bearer ${secret}" \
+              -H "Cache-Control: no-store")
+            if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+              echo "::error title=${label} failed::HTTP ${status}"
+              cat /tmp/cron-body
+              exit 1
+            fi
+            cat /tmp/cron-body
+            echo "${label} accepted (HTTP ${status})."
+          }
+          call /api/cron/notifications "${NOTIFICATION_DISPATCH_SECRET:-}" "Notification dispatcher"
+          call /api/cron/announcements "${ANNOUNCEMENT_CRON_SECRET:-}" "Announcement publisher"
+          call /api/cron/account-purge "${ACCOUNT_PURGE_SECRET:-}" "Account purge"
