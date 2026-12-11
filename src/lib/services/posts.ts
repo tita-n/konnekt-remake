@@ -133,6 +133,29 @@ function pollViewRow(row: NonNullable<PostRow["poll"]>, votes: Map<string, strin
   };
 }
 
+type MentionMap = Map<string, string[]>;
+
+/** Resolved mention handles per source row, lowercased for the renderer. */
+async function loadMentionMap(
+  db: TenantClient,
+  sourceType: "POST" | "COMMENT" | "BIO",
+  ids: string[],
+): Promise<MentionMap> {
+  if (ids.length === 0) return new Map();
+  const rows = await db.mention.findMany({
+    where: { sourceType, sourceId: { in: ids } },
+    select: { sourceId: true, mentionedUser: { select: { username: true, status: true } } },
+  });
+  const map: MentionMap = new Map();
+  for (const row of rows) {
+    if (row.mentionedUser.status !== "VERIFIED" && row.mentionedUser.status !== "ALUMNI") continue;
+    const list = map.get(row.sourceId) ?? [];
+    list.push(row.mentionedUser.username.toLowerCase());
+    map.set(row.sourceId, list);
+  }
+  return map;
+}
+
 function serializePost(
   row: PostRow,
   input: {
@@ -149,6 +172,7 @@ function serializePost(
     access: CommunityAccess | null;
     accessMap: Map<string, CommunityAccess>;
     eventRsvps: Map<string, string>;
+    mentions: MentionMap;
   },
 ): PostView {
   const isOwner = row.authorId === input.viewerId;
@@ -249,6 +273,7 @@ function serializePost(
     id: row.id,
     type: row.type,
     body: removed ? "" : row.body,
+    mentions: removed ? [] : (input.mentions.get(row.id) ?? []),
     audienceKind: row.audienceKind,
     audienceLabel: audience,
     community: community
@@ -308,6 +333,7 @@ type PreloadedSerialization = {
   state?: ViewerPostState;
   pollVotes?: PollVoteRow[];
   access?: Map<string, CommunityAccess>;
+  mentions?: MentionMap;
 };
 
 async function serializeRows(
@@ -322,7 +348,7 @@ async function serializeRows(
     ...(row.repostOf?.communityId ? [row.repostOf.communityId] : []),
   ]);
   const sharedEventIds = rows.flatMap((row) => (row.sharedEventId ? [row.sharedEventId] : []));
-  const [state, pollVotes, access, relationships, eventRsvps] = await Promise.all([
+  const [state, pollVotes, access, relationships, eventRsvps, mentions] = await Promise.all([
     preloaded?.state ??
       viewerPostState(
         db,
@@ -344,6 +370,7 @@ async function serializeRows(
           select: { eventId: true, status: true },
         })
       : Promise.resolve([]),
+    preloaded?.mentions ?? loadMentionMap(db, "POST", rows.map((row) => row.id)),
   ]);
   const eventRsvpMap = new Map(eventRsvps.map((row) => [row.eventId, row.status]));
   const votes = new Map(pollVotes.map((vote) => [vote.pollId, vote.optionId]));
@@ -362,6 +389,7 @@ async function serializeRows(
       access: row.communityId ? (access.get(row.communityId) ?? null) : null,
       accessMap: access,
       eventRsvps: eventRsvpMap,
+      mentions,
     }),
   );
 }
@@ -650,7 +678,7 @@ export async function getFeed(
   // membership, reactions/bookmarks/reposts and poll votes can all be loaded
   // in one parallel wave, then serialization is pure. This keeps the service
   // at three sequential database waves without widening visibility.
-  const [access, state, pollVotes] = await Promise.all([
+  const [access, state, pollVotes, mentions] = await Promise.all([
     loadCommunityAccessMap(
       db,
       viewer.userId,
@@ -673,6 +701,7 @@ export async function getFeed(
           select: { pollId: true, optionId: true },
         })
       : Promise.resolve([]),
+    loadMentionMap(db, "POST", rows.map((row) => row.id)),
   ]);
   const visibleRows = rows
     .filter((row) => canSeePostInCommunity(viewer.studentPath, row, row.communityId ? access.get(row.communityId) : null))
@@ -680,7 +709,7 @@ export async function getFeed(
   const hasMore = rows.length > pageSize;
   const last = visibleRows[visibleRows.length - 1];
   return {
-    posts: await serializeRows(db, viewer, visibleRows, relationships, { access, state, pollVotes }),
+    posts: await serializeRows(db, viewer, visibleRows, relationships, { access, state, pollVotes, mentions }),
     nextCursor: hasMore && last ? encodeTimeCursor(last.createdAt, last.id) : null,
     hasMore,
   };
@@ -772,12 +801,13 @@ async function serializeComments(
 ): Promise<CommentView[]> {
   const ids = rows.map((row) => row.id);
   if (ids.length === 0) return [];
-  const [reactions, helpful] = await Promise.all([
+  const [reactions, helpful, mentions] = await Promise.all([
     db.reaction.findMany({
       where: { userId: viewer.userId, targetType: "COMMENT", targetId: { in: ids } },
       select: { targetId: true },
     }),
     db.helpfulMark.findMany({ where: { userId: viewer.userId, commentId: { in: ids } }, select: { commentId: true } }),
+    loadMentionMap(db, "COMMENT", ids),
   ]);
   const reacted = new Set(reactions.map((row) => row.targetId));
   const marked = new Set(helpful.map((row) => row.commentId));
@@ -789,6 +819,7 @@ async function serializeComments(
       parentId: row.parentId,
       depth: row.depth,
       body: removed ? "" : row.body,
+      mentions: removed ? [] : (mentions.get(row.id) ?? []),
       status: removed ? ("REMOVED" as const) : ("ACTIVE" as const),
       helpfulCount: row.helpfulCount,
       createdAt: row.createdAt.toISOString(),
@@ -953,7 +984,7 @@ export async function createComment(input: {
     select: { id: true },
   });
   await db.post.update({ where: { id: post.id }, data: { commentCount: { increment: 1 } } });
-  await syncMentions(db, viewer.universityId, "COMMENT", created.id, parseMentions(body), post.communityId);
+  await syncMentions(db, viewer.universityId, "COMMENT", created.id, parseMentions(body), post.communityId, viewer.userId);
 
   // One outbox row per reason, each with explicit recipients. The dispatcher
   // re-checks visibility so a comment that is removed before delivery never
@@ -975,6 +1006,7 @@ export async function createComment(input: {
           title: "replied to your comment",
           targetType: "Post",
           targetId: post.id,
+          targetUrl: `/p/${post.id}#comment-${created.id}`,
           postId: post.id,
           commentId: created.id,
           communityId: post.communityId,
@@ -996,6 +1028,7 @@ export async function createComment(input: {
         title: "commented on your post",
         targetType: "Post",
         targetId: post.id,
+        targetUrl: `/p/${post.id}#comment-${created.id}`,
         postId: post.id,
         commentId: created.id,
         communityId: post.communityId,
@@ -1020,6 +1053,7 @@ export async function createComment(input: {
         title: "mentioned you in a comment",
         targetType: "Post",
         targetId: post.id,
+        targetUrl: `/p/${post.id}#comment-${created.id}`,
         postId: post.id,
         commentId: created.id,
         communityId: post.communityId,
@@ -1058,7 +1092,7 @@ export async function updateComment(viewer: SocialViewer, commentId: string, bod
     throw new SocialError("You can only edit your own comment.");
   }
   await db.comment.update({ where: { id: comment.id }, data: { body, editedAt: new Date() } });
-  await syncMentions(db, viewer.universityId, "COMMENT", comment.id, parseMentions(body), comment.post.communityId);
+  await syncMentions(db, viewer.universityId, "COMMENT", comment.id, parseMentions(body), comment.post.communityId, viewer.userId);
 }
 
 export async function deleteComment(viewer: SocialViewer, commentId: string): Promise<void> {
@@ -1486,7 +1520,8 @@ async function syncMentions(
   sourceType: "POST" | "COMMENT",
   sourceId: string,
   handles: string[],
-  communityId?: string | null,
+  communityId: string | null,
+  authorId: string,
 ): Promise<void> {
   await db.mention.deleteMany({ where: { sourceType, sourceId } });
   if (handles.length === 0) return;
@@ -1505,11 +1540,18 @@ async function syncMentions(
       eligibleIds = members.map((member) => member.userId);
     }
   }
+  // Resolve only people this author may actually reach: same university (the
+  // tenant client), active, not blocked either way and not hidden from them.
+  const relationships = await loadRelationships(db, authorId);
+  const hidden = hiddenAuthorIds(relationships);
   const users = await db.user.findMany({
     where: {
       username: { in: handles },
       status: { in: ["VERIFIED", "ALUMNI"] },
       ...(eligibleIds ? { id: { in: eligibleIds } } : {}),
+      ...(hidden.length > 0
+        ? { id: { notIn: hidden, not: authorId } }
+        : { id: { not: authorId } }),
     },
     select: { id: true },
     take: 20,
@@ -1708,7 +1750,7 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
     });
 
     await syncHashtags(db, viewer.universityId, created.id, parseHashtags(body));
-    await syncMentions(db, viewer.universityId, "POST", created.id, parseMentions(body), communityId);
+    await syncMentions(db, viewer.universityId, "POST", created.id, parseMentions(body), communityId, viewer.userId);
 
     // Mentions on a post are personal items; the dispatcher re-checks that the
     // post is still visible before writing each row.
@@ -1960,7 +2002,7 @@ export async function repostPost(
 
     if (!plain) {
       await syncHashtags(db, viewer.universityId, created.id, parseHashtags(body));
-      await syncMentions(db, viewer.universityId, "POST", created.id, parseMentions(body), original.communityId);
+      await syncMentions(db, viewer.universityId, "POST", created.id, parseMentions(body), original.communityId, viewer.userId);
     }
     return { id: created.id, flagged: false };
   } catch (error) {
@@ -2044,7 +2086,7 @@ export async function updatePost(viewer: SocialViewer, postId: string, bodyInput
     await tx.post.update({ where: { id: post.id }, data: { body, editedAt: new Date() } });
   });
   await syncHashtags(db, viewer.universityId, post.id, parseHashtags(body));
-  await syncMentions(db, viewer.universityId, "POST", post.id, parseMentions(body), post.communityId);
+  await syncMentions(db, viewer.universityId, "POST", post.id, parseMentions(body), post.communityId, viewer.userId);
 }
 
 export async function deletePost(viewer: SocialViewer, postId: string): Promise<void> {
@@ -2318,6 +2360,7 @@ export async function getBookmarks(
 export interface ProfileReply {
   id: string;
   body: string;
+  mentions: string[];
   createdAt: string;
   postId: string;
   postType: string;
@@ -2364,11 +2407,14 @@ export async function getAuthorReplies(viewer: SocialViewer, authorId: string, l
       post: { select: { id: true, type: true, status: true, audiencePath: true, audienceLevels: true, audienceKind: true, authorId: true, communityId: true, questionTitle: true } },
     },
   });
-  const access = await loadCommunityAccessMap(
-    db,
-    viewer.userId,
-    rows.flatMap((row) => (row.post.communityId ? [row.post.communityId] : [])),
-  );
+  const [access, mentions] = await Promise.all([
+    loadCommunityAccessMap(
+      db,
+      viewer.userId,
+      rows.flatMap((row) => (row.post.communityId ? [row.post.communityId] : [])),
+    ),
+    loadMentionMap(db, "COMMENT", rows.map((row) => row.id)),
+  ]);
   return rows
     .filter(
       (row) =>
@@ -2379,6 +2425,7 @@ export async function getAuthorReplies(viewer: SocialViewer, authorId: string, l
     .map((row) => ({
       id: row.id,
       body: row.body,
+      mentions: mentions.get(row.id) ?? [],
       createdAt: row.createdAt.toISOString(),
       postId: row.post.id,
       postType: row.post.type,
@@ -2631,22 +2678,52 @@ export async function deleteDraft(viewer: SocialViewer, draftId: string): Promis
 export async function searchMentionableUsers(
   viewer: SocialViewer,
   query: string,
-): Promise<Array<{ username: string; fullName: string; photoUrl: string | null }>> {
+): Promise<Array<{ id: string; username: string; fullName: string; photoUrl: string | null }>> {
   const q = query.trim().replace(/^@/, "").toLowerCase();
-  if (q.length < 2) return [];
+  if (q.length < 1) return [];
   const db = tenantDb(viewer.universityId);
-  const relationships = await loadRelationships(db, viewer.userId);
-  const hidden = hiddenAuthorIds(relationships);
-  return db.user.findMany({
+  const [relationships, following, followers] = await Promise.all([
+    loadRelationships(db, viewer.userId),
+    db.follow.findMany({ where: { followerId: viewer.userId }, select: { followedId: true } }),
+    db.follow.findMany({ where: { followedId: viewer.userId }, select: { followerId: true } }),
+  ]);
+  const hidden = new Set(hiddenAuthorIds(relationships));
+  const followingIds = new Set(following.map((row) => row.followedId));
+  const followerIds = new Set(followers.map((row) => row.followerId));
+  const candidates = await db.user.findMany({
     where: {
       username: { startsWith: q },
       status: { in: ["VERIFIED", "ALUMNI"] },
-      ...(hidden.length > 0 ? { id: { notIn: hidden } } : {}),
+      id: { notIn: [...hidden, viewer.userId] },
     },
-    orderBy: { username: "asc" },
-    take: 8,
-    select: { username: true, fullName: true, photoUrl: true },
+    take: 50,
+    select: {
+      id: true,
+      username: true,
+      fullName: true,
+      photoUrl: true,
+      departmentNodeId: true,
+      level: true,
+    },
   });
+  const rank = (person: (typeof candidates)[number]): number => {
+    const follows = followingIds.has(person.id);
+    const mutual = follows && followerIds.has(person.id);
+    if (mutual) return 0;
+    if (follows) return 1;
+    if (person.departmentNodeId === viewer.departmentId && person.level === viewer.level) return 2;
+    if (followerIds.has(person.id)) return 3;
+    return 4;
+  };
+  return candidates
+    .sort((a, b) => rank(a) - rank(b) || a.username.localeCompare(b.username))
+    .slice(0, 8)
+    .map((person) => ({
+      id: person.id,
+      username: person.username,
+      fullName: person.fullName,
+      photoUrl: person.photoUrl,
+    }));
 }
 
 export async function searchHashtags(viewer: SocialViewer, query: string): Promise<string[]> {

@@ -23,6 +23,8 @@ export interface NotificationPayload {
   preview?: string | null;
   targetType: string;
   targetId: string;
+  /** Exact in-app deep link, including a comment anchor when one exists. */
+  targetUrl?: string;
   /** Targets used for the send-time visibility re-check. */
   postId?: string | null;
   commentId?: string | null;

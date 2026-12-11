@@ -5,8 +5,6 @@ name: Staging realtime round trip
 # the secret is absent it records a notice and exits successfully because CI's
 # contract tests remain the merge gate.
 on:
-  schedule:
-    - cron: "17 6 * * *"
   workflow_dispatch:
 
 concurrency:

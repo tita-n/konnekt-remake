@@ -33,7 +33,7 @@ test.describe("messaging", () => {
     await scan(page, "inbox conversation");
 
     const marker = `E2E message ${Date.now()}`;
-    const box = page.getByRole("textbox", { name: "Message", exact: true });
+    const box = page.getByRole("combobox", { name: "Message", exact: true });
     await box.fill(marker);
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText(marker)).toBeVisible({ timeout: 20_000 });
@@ -118,7 +118,7 @@ test.describe("messaging", () => {
     await expect(page.getByRole("button", { name: /Follow|Following/ }).first()).toBeVisible();
     await message.click();
     await page.waitForURL(/\/inbox\/[^/]+$/, { timeout: 20_000 });
-    await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Message", exact: true })).toBeVisible();
   });
 
   test("a closed inbox refuses both the profile button and the conversations API", async ({ page }) => {

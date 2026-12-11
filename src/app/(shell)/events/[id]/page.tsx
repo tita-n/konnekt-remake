@@ -6,6 +6,8 @@ import { getEventDetail } from "@/lib/services/events";
 import { composerAudiences } from "@/lib/services/posts";
 import { advancedAudienceScopes } from "@/lib/services/audience";
 import { EventDetail } from "@/components/events/event-detail";
+import { tenantDb } from "@/lib/db/tenant";
+import { markTargetNotificationsRead } from "@/lib/notifications/center";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   if (!viewer) redirect("/onboarding");
   const detail = await getEventDetail(viewer, id).catch(() => null);
   if (!detail) notFound();
+  await markTargetNotificationsRead(tenantDb(viewer.universityId), viewer, "Event", id);
 
   const [audiences, advanced] = await Promise.all([
     Promise.resolve(composerAudiences(viewer)),

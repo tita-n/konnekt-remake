@@ -4,6 +4,8 @@ import { requireStudent } from "@/lib/auth/guards";
 import { loadSocialViewer } from "@/lib/services/social";
 import { getAnnouncementDetail } from "@/lib/services/announcements";
 import { AnnouncementDetail } from "@/components/official/announcement-detail";
+import { tenantDb } from "@/lib/db/tenant";
+import { markTargetNotificationsRead } from "@/lib/notifications/center";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,7 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
   if (!viewer) redirect("/onboarding");
   const detail = await getAnnouncementDetail(viewer, id).catch(() => null);
   if (!detail) notFound();
+  await markTargetNotificationsRead(tenantDb(viewer.universityId), viewer, "Announcement", id);
 
   return (
     <div className="mx-auto w-full max-w-2xl px-3 pt-4">

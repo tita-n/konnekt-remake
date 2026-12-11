@@ -5,6 +5,8 @@ import { getCommunityPage, listCommunityMembers, listCommunityResources } from "
 import { getCommunityFeed } from "@/lib/services/posts";
 import { loadSocialViewer } from "@/lib/services/social";
 import { CommunityPage } from "@/components/communities/community-page";
+import { tenantDb } from "@/lib/db/tenant";
+import { markTargetNotificationsRead } from "@/lib/notifications/center";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +29,7 @@ export default async function CommunityDetailPage({
   if (!viewer) redirect("/onboarding");
   const community = await getCommunityPage(viewer, slug, invite ?? null);
   if (!community) notFound();
+  await markTargetNotificationsRead(tenantDb(viewer.universityId), viewer, "Community", slug);
 
   const [feed, resources, members] = await Promise.all([
     getCommunityFeed(viewer, community.id, "latest"),

@@ -409,7 +409,7 @@ export function PostCard({
                   </h2>
                   {body && (expanded || local.questionTitle !== body) ? (
                     <>
-                      <RichText body={body} className="mt-1 whitespace-pre-line break-words text-[0.9375rem] leading-relaxed text-fg" />
+                      <RichText body={body} mentions={local.mentions} className="mt-1 whitespace-pre-line break-words text-[0.9375rem] leading-relaxed text-fg" />
                       {isLong ? (
                         <button type="button" onClick={() => setShowFull((value) => !value)} className="mt-1 inline-flex min-h-11 items-center text-small font-semibold text-accent-ink hover:underline">
                           {showFull ? "Show less" : "Read more"}
@@ -430,7 +430,7 @@ export function PostCard({
             ) : body ? (
               <div className={cn(showQuestionInlineCta && "flex items-start justify-between gap-3")}>
                 <div className="min-w-0 flex-1">
-                  <RichText body={body} className="whitespace-pre-line break-words text-[0.9375rem] leading-relaxed text-fg" />
+                  <RichText body={body} mentions={local.mentions} className="whitespace-pre-line break-words text-[0.9375rem] leading-relaxed text-fg" />
                   {isLong ? (
                     <button type="button" onClick={() => setShowFull((value) => !value)} className="mt-1 inline-flex min-h-11 items-center text-small font-semibold text-accent-ink hover:underline">
                       {showFull ? "Show less" : "Read more"}

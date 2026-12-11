@@ -134,6 +134,7 @@ enum ReactionTargetType {
 enum MentionSourceType {
   POST
   COMMENT
+  BIO
 }
 
 enum ReportTargetType {
@@ -1882,6 +1883,9 @@ model Notification {
   body         String?
   targetType   String
   targetId     String
+  /// Exact deep link captured at delivery, e.g. a comment anchor. Null falls
+  /// back to the shared type resolver.
+  targetUrl    String?
   /// Personal row de-duplication (one per event/reason), never a content hash.
   dedupeKey    String               @unique
   /// Rolling key for collapse (for example a conversation or an event).

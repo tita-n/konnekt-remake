@@ -161,8 +161,8 @@ Scheduled announcements need one recurring caller for
 production environments (at least 32 random bytes, separate per environment),
 and never put it in a public URL that is logged.
 
-Use Vercel Cron or any external scheduler to send a `POST` (or `GET`) every
-minute, for example:
+Use the external scheduler described in `docs/SCHEDULER.md` to send a `POST`
+(or `GET`) every five minutes, for example:
 
 ```bash
 curl -fsS -X POST https://staging.example/api/cron/announcements \
@@ -198,12 +198,12 @@ email is sent again while a reset link is active or after one is used.
 
 ## 12. Announcement scheduler
 
-The optional **Staging announcement scheduler** workflow calls
-`POST ${APP_URL}/api/cron/announcements` every five minutes with
-`Authorization: Bearer $ANNOUNCEMENT_CRON_SECRET`, exactly as §10 requires. It
-only runs on `main`, only uses the `staging` environment, and skips with a
-notice if the secret is absent. Add the secret to both GitHub staging and the
-Vercel Production environment before relying on it.
+The **Staging announcement scheduler** workflow is manual only
+(`workflow_dispatch`). The five-minute caller is the external scheduler in
+`docs/SCHEDULER.md`: it calls `POST ${APP_URL}/api/cron/announcements` with
+`Authorization: Bearer $ANNOUNCEMENT_CRON_SECRET`, exactly as §10 requires. The
+daily `staging-scheduler.yml` workflow is the fallback. Add the secret to both
+GitHub staging and the Vercel Production environment before relying on it.
 
 ## 13. Staging verification
 

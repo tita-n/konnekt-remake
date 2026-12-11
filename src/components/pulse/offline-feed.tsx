@@ -65,7 +65,7 @@ export function OfflineFeed() {
               </div>
               <p className="mt-1.5 text-tiny text-fg-subtle">to {post.audienceLabel}</p>
               {post.questionTitle ? <p className="mt-2 text-small font-semibold text-fg">{post.questionTitle}</p> : null}
-              <RichText body={post.body} className="mt-1 line-clamp-6 whitespace-pre-line text-small text-fg" />
+              <RichText body={post.body} mentions={post.mentions} className="mt-1 line-clamp-6 whitespace-pre-line text-small text-fg" />
               <p className="mt-2 text-tiny text-fg-subtle">
                 {formatCount(post.commentCount)} comments · {formatCount(post.reactionCount)} reactions
               </p>

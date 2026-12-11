@@ -20,6 +20,7 @@ import type { ConversationPage, MessageView } from "@/lib/messaging/client-types
 import { latestSequence, mergeMessagesBySequence, sequenceGapDetected } from "@/lib/messaging/sync";
 import { useMessaging } from "./messaging-provider";
 import { MessageBubble } from "./message-bubble";
+import { MentionTextArea } from "@/components/pulse/mention-textarea";
 
 interface Me {
   id: string;
@@ -366,13 +367,14 @@ export function ThreadView({
     }
   };
 
+  const other = header.type === "DM" ? header.members.find((member) => member.userId !== me.id) ?? null : null;
   const avatar =
     header.type === "GROUP"
       ? { name: header.name, seed: header.id, src: header.photoUrl }
       : {
           name: header.name,
-          seed: header.members.find((member) => member.userId !== me.id)?.username ?? header.id,
-          src: header.members.find((member) => member.userId !== me.id)?.photoUrl ?? null,
+          seed: other?.username ?? header.id,
+          src: other?.photoUrl ?? null,
         };
 
   return (
@@ -396,7 +398,13 @@ export function ThreadView({
           <span className="min-w-0">
             <span className="block truncate text-small font-semibold text-fg">{header.name}</span>
             <span className="block truncate text-tiny text-fg-muted">
-              {header.type === "GROUP" ? `${header.members.length} members` : header.members.some((member) => member.userId !== me.id) ? "Direct message" : ""}
+              {header.type === "GROUP"
+                ? `${header.members.length} members`
+                : other
+                  ? header.name === "Deleted account"
+                    ? "Deleted account"
+                    : `@${other.username}`
+                  : ""}
             </span>
           </span>
         </Link>
@@ -515,22 +523,19 @@ export function ThreadView({
                   }}
                 />
               </label>
-              <textarea
-                ref={composer}
-                value={text}
-                rows={1}
-                maxLength={4_000}
-                placeholder={editing ? "Edit your message" : "Message"}
-                aria-label="Message"
-                onChange={(event) => setText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    void send();
-                  }
-                }}
-                className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-body text-fg placeholder:text-fg-subtle focus:outline-none"
-              />
+              <div className="relative flex-1">
+                <MentionTextArea
+                  textareaRef={composer}
+                  value={text}
+                  onChange={setText}
+                  rows={1}
+                  maxLength={4_000}
+                  placeholder={editing ? "Edit your message" : "Message"}
+                  ariaLabel="Message"
+                  onEnter={() => void send()}
+                  className="max-h-32 min-h-11 w-full flex-1 resize-none bg-transparent px-2 py-2.5 text-body text-fg placeholder:text-fg-subtle focus:outline-none"
+                />
+              </div>
               <Button
                 size="sm"
                 aria-label="Send message"

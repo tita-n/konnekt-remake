@@ -4,6 +4,25 @@ import { z } from "zod";
 
 export const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
 
+/**
+ * Accepts `#RGB`, `#RRGGBB`, `RGB` and `RRGGBB` (spaces trimmed) and returns a
+ * canonical `#rrggbb`, or null. Never throws, so a field being typed one
+ * character at a time cannot crash a render.
+ */
+export function normalizeHex(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  const value = input.trim().replace(/^#/, "");
+  if (!/^(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value)) return null;
+  const expanded =
+    value.length === 3
+      ? value
+          .split("")
+          .map((char) => `${char}${char}`)
+          .join("")
+      : value;
+  return `#${expanded.toLowerCase()}`;
+}
+
 export interface Rgb {
   r: number;
   g: number;
@@ -11,11 +30,12 @@ export interface Rgb {
 }
 
 export function parseHex(hex: string): Rgb | null {
-  if (!HEX_COLOUR.test(hex)) return null;
+  const normalized = normalizeHex(hex);
+  if (!normalized) return null;
   return {
-    r: parseInt(hex.slice(1, 3), 16),
-    g: parseInt(hex.slice(3, 5), 16),
-    b: parseInt(hex.slice(5, 7), 16),
+    r: parseInt(normalized.slice(1, 3), 16),
+    g: parseInt(normalized.slice(3, 5), 16),
+    b: parseInt(normalized.slice(5, 7), 16),
   };
 }
 
@@ -26,11 +46,14 @@ function channel(value: number): number {
 
 export function relativeLuminance(hex: string): number {
   const rgb = parseHex(hex);
-  if (!rgb) throw new Error(`Not a hex colour: ${hex}`);
+  // An invalid value contributes no light instead of throwing mid-render; the
+  // caller shows the inline validation message and keeps the last valid colour.
+  if (!rgb) return 0;
   return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
 }
 
 export function contrastRatio(a: string, b: string): number {
+  if (!parseHex(a) || !parseHex(b)) return 0;
   const la = relativeLuminance(a);
   const lb = relativeLuminance(b);
   const [light, dark] = la > lb ? [la, lb] : [lb, la];
@@ -43,6 +66,7 @@ export function roundRatio(ratio: number): number {
 
 /** Text/icon colour to place on top of an accent-coloured surface. */
 export function readableOn(background: string): "#0C1411" | "#FFFFFF" {
+  if (!parseHex(background)) return "#0C1411";
   return contrastRatio(background, "#FFFFFF") >= contrastRatio(background, "#0C1411") ? "#FFFFFF" : "#0C1411";
 }
 
@@ -68,8 +92,9 @@ export interface ContrastReport {
  * must clear WCAG 1.4.11 (3:1) in both themes, and whichever text colour we
  * derive on top of it must clear 4.5:1.
  */
-export function checkAccentContrast(accent: string): ContrastReport {
-  if (!HEX_COLOUR.test(accent)) {
+export function checkAccentContrast(input: string): ContrastReport {
+  const accent = normalizeHex(input);
+  if (!accent) {
     return {
       onWhite: 0,
       onDark: 0,
@@ -140,8 +165,9 @@ export interface AccentCssVars {
  * Automatically lifts a university's accent for dark mode so both text/icons
  * (>= 4.5:1 on #171A1F) and filled buttons (>= 4.5:1 white text) pass WCAG AA.
  */
-export function deriveDarkAccents(accent: string): { darkButton: string; darkInk: string } {
-  if (!HEX_COLOUR.test(accent)) {
+export function deriveDarkAccents(input: string): { darkButton: string; darkInk: string } {
+  const accent = normalizeHex(input);
+  if (!accent) {
     return { darkButton: "#5C5BF0", darkInk: "#8B93FF" };
   }
   if (accent.toUpperCase() === "#4F46E5") {
@@ -173,7 +199,8 @@ export function deriveDarkAccents(accent: string): { darkButton: string; darkInk
  * Tinted surfaces are derived in CSS (color-mix) so they follow the active
  * theme instead of baking in light-theme values.
  */
-export function accentCssVars(accent: string): AccentCssVars {
+export function accentCssVars(input: string): AccentCssVars {
+  const accent = normalizeHex(input) ?? "#4f46e5";
   const { darkButton, darkInk } = deriveDarkAccents(accent);
   return {
     "--accent": accent,
@@ -183,6 +210,15 @@ export function accentCssVars(accent: string): AccentCssVars {
   };
 }
 
-export const hexColourSchema = z
-  .string()
-  .regex(HEX_COLOUR, "Use a 6-digit hex colour, e.g. #1B7F5A");
+export const hexColourSchema = z.string().transform((value, ctx) => {
+  const normalized = normalizeHex(value);
+  if (!normalized) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Use a hex colour such as #1B7F5A, #1b7 or 1B7F5A.",
+      input: value,
+    });
+    return z.NEVER;
+  }
+  return normalized;
+});
