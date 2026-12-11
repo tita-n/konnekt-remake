@@ -5,8 +5,6 @@ name: Staging announcement scheduler
 # it records a notice and exits successfully because scheduled publishing also
 # happens lazily when a student reads the feed.
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 concurrency:
