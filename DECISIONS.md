@@ -840,3 +840,26 @@ dispatches run from the external cron in `docs/SCHEDULER.md`; the single
 `staging-scheduler.yml` schedule runs notifications, announcements and account
 purge once a day. This keeps scheduled Ubuntu minutes at roughly 30 per month
 instead of over 2,000.
+
+## Fix Pack 3 — read limits and the empty events hub
+
+**A read limit is a state, not a server error.** People discovery/search, inbox
+sync, mention search and the other read policies return or render a friendly
+paused state with the server's `Retry-After`. The people page catches a 429
+from its loader instead of throwing, the explorer, mention menus and inbox show
+the remaining pause, and every read 429 carries the header. Writes and auth
+limits keep their existing fail-closed behaviour.
+
+**The staging event diagnostic is read-only, not an authenticated app.** Outside
+production it may run without `AUTH_SECRET`; the env module supplies an
+ephemeral per-process secret that the job never uses. Production still refuses
+to start without the real secret. The diagnostic also reports the removal audit
+trail (roles and actions only), which is how the single staging REMOVED event was
+traced to its creator, a platform/university admin, using `event.remove` twice
+with a restore between.
+
+**A removed event is invisible, including to its own RSVPs.** `getMyEvents`,
+the hub and the calendar all exclude `REMOVED`, so a stale RSVP cannot resurrect
+it. The empty hub now says explicitly that nothing has been posted yet and,
+when the viewer is eligible, offers `Create event`; a new account still gets the
+explanation without the action.

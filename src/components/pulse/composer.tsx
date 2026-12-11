@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import type { DraftView } from "@/lib/posts/types";
 import { ApiError, apiGet, apiPost, apiPut } from "@/lib/posts/client";
+import { retryAfterFromError } from "@/lib/read-limit";
 import { uploadPostImage, type UploadedPostImage } from "@/lib/client/post-image";
 import {
   enqueueOutbox,
@@ -221,6 +222,7 @@ export function Composer({
     | null
   >(null);
   const [suggestionIndex, setSuggestionIndex] = useState(0);
+  const [mentionNotice, setMentionNotice] = useState<string | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
@@ -494,6 +496,7 @@ export function Composer({
           if (!cancelled) {
             setSuggestions({ kind: "mention", items: data.people });
             setSuggestionIndex(0);
+            setMentionNotice(null);
           }
         } else {
           const { data } = await apiGet<{ tags: string[] }>(`/api/hashtags?q=${encodeURIComponent(query)}`);
@@ -502,8 +505,14 @@ export function Composer({
             setSuggestionIndex(0);
           }
         }
-      } catch {
-        if (!cancelled) setSuggestions(null);
+      } catch (error) {
+        if (!cancelled) {
+          setSuggestions(null);
+          const seconds = symbol === "@" ? retryAfterFromError(error) : null;
+          setMentionNotice(
+            seconds !== null ? `Mention search is pausing. Try again in ${seconds} second${seconds === 1 ? "" : "s"}.` : null,
+          );
+        }
       }
     }, 150);
     return () => {
@@ -908,6 +917,12 @@ export function Composer({
               />
             </div>
           )}
+
+          {mentionNotice ? (
+            <p role="status" aria-live="polite" className="mt-2 text-tiny text-fg-muted">
+              {mentionNotice}
+            </p>
+          ) : null}
 
           {suggestions && suggestions.items.length > 0 ? (
             <div className="mt-2 overflow-hidden rounded-card border border-border bg-surface shadow-floating">

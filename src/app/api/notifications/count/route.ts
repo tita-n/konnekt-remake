@@ -17,7 +17,12 @@ export async function GET(request: NextRequest) {
   const viewer = await loadSocialViewer(actor.user).catch(() => null);
   if (!viewer) return Response.json({ count: 0 }, { headers: { "Cache-Control": "no-store" } });
   const limit = await rateLimit("notificationCount", viewer.userId);
-  if (!limit.success) return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  if (!limit.success) {
+    return new Response(null, {
+      status: 204,
+      headers: { "Cache-Control": "no-store", "Retry-After": String(limit.resetSeconds) },
+    });
+  }
   const count = await unreadNotificationCount(tenantDb(viewer.universityId), viewer).catch(() => 0);
   const etag = `W/"${createHash("sha256").update(`${viewer.userId}:${count}`).digest("hex").slice(0, 24)}"`;
   if (request.headers.get("if-none-match") === etag) {

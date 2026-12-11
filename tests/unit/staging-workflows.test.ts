@@ -40,6 +40,13 @@ describe("staging-only workflows", () => {
     expect(`${result.stdout ?? ""}${result.stderr ?? ""}`).toContain("DEPLOY_ENVIRONMENT");
   });
 
+  it("runs the events diagnostic without an authentication secret", () => {
+    const source = workflow("staging-events-diagnostic.yml");
+    expect(source).toContain("EVENTS_DIAGNOSTIC_ENV: staging");
+    expect(source).not.toContain("AUTH_SECRET:");
+    expect(source).not.toContain("secrets.AUTH_SECRET");
+  });
+
   it("fails the deploy when runtime and migration databases disagree", () => {
     expect(workflow("deploy.yml")).toContain("scripts/check-staging-db.mjs");
   });

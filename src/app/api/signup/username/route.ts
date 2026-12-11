@@ -9,7 +9,10 @@ export async function GET(request: Request): Promise<NextResponse> {
   const context = await requestContext();
   const limit = await rateLimit("usernameCheck", hashIp(context.ip) ?? "unknown");
   if (!limit.success) {
-    return NextResponse.json({ available: false, reason: "RATE_LIMITED" }, { status: 429 });
+    return NextResponse.json(
+      { available: false, reason: "RATE_LIMITED" },
+      { status: 429, headers: { "Retry-After": String(limit.resetSeconds) } },
+    );
   }
 
   const value = new URL(request.url).searchParams.get("username") ?? "";

@@ -20,6 +20,8 @@ interface MessagingContextValue {
   mode: "ably" | "polling" | "connecting";
   online: boolean;
   pointer: MessagePointer | null;
+  /** Seconds until inbox polling may retry after a read rate limit. */
+  syncRetryAfter: number | null;
   refresh: () => Promise<void>;
 }
 
@@ -57,6 +59,7 @@ export function MessagingProvider({
   const [unread, setUnread] = useState(() => initialChats.reduce((total, row) => total + row.unread, 0));
   const [mode, setMode] = useState<"ably" | "polling" | "connecting">("connecting");
   const [online, setOnline] = useState(true);
+  const [syncRetryAfter, setSyncRetryAfter] = useState<number | null>(null);
   const [active, setActive] = useState(false);
   const [pointer, setPointer] = useState<MessagePointer | null>(null);
   const pointerCount = useRef(0);
@@ -80,8 +83,17 @@ export function MessagingProvider({
     try {
       const query = cursor.current ? `?cursor=${encodeURIComponent(cursor.current)}` : "";
       const response = await fetch(`/api/inbox/sync${query}`, { headers: { Accept: "application/json" } });
-      if (response.status === 304) return;
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get("retry-after"));
+        setSyncRetryAfter(Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60);
+        return;
+      }
+      if (response.status === 304) {
+        setSyncRetryAfter(null);
+        return;
+      }
       if (!response.ok) return;
+      setSyncRetryAfter(null);
       apply((await response.json()) as InboxSync);
     } catch {
       // Offline: keep the cached inbox on screen.
@@ -270,8 +282,8 @@ export function MessagingProvider({
   }, [refresh]);
 
   const value = useMemo(
-    () => ({ userId, chats, requests, unread, mode, online, pointer, refresh }),
-    [userId, chats, requests, unread, mode, online, pointer, refresh],
+    () => ({ userId, chats, requests, unread, mode, online, pointer, syncRetryAfter, refresh }),
+    [userId, chats, requests, unread, mode, online, pointer, syncRetryAfter, refresh],
   );
 
   return <MessagingContext.Provider value={value}>{children}</MessagingContext.Provider>;

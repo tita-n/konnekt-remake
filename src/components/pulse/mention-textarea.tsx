@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/display";
+import { retryAfterFromError } from "@/lib/read-limit";
 
 interface Person {
   id: string;
@@ -52,6 +53,7 @@ export function MentionTextArea({
   const [items, setItems] = useState<Person[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [retryAfter, setRetryAfter] = useState<number | null>(null);
 
   const token = (() => {
     const before = value.slice(0, caret);
@@ -66,6 +68,7 @@ export function MentionTextArea({
     if (query.length < 1) {
       setItems([]);
       setOpen(false);
+      setRetryAfter(null);
       return;
     }
     let cancelled = false;
@@ -73,12 +76,24 @@ export function MentionTextArea({
       void fetch(`/api/mentions?q=${encodeURIComponent(query)}`, {
         headers: { Accept: "application/json" },
       })
-        .then((response) => (response.ok ? response.json() : { people: [] }))
-        .then((data: { people?: Person[] }) => {
+        .then(async (response) => {
+          if (response.status === 429) {
+            const seconds = retryAfterFromError({
+              status: 429,
+              retryAfter: Number(response.headers.get("retry-after")),
+            });
+            return { people: [] as Person[], retryAfter: seconds };
+          }
+          if (!response.ok) return { people: [] as Person[], retryAfter: null };
+          const data = (await response.json()) as { people?: Person[] };
+          return { people: data.people ?? [], retryAfter: null };
+        })
+        .then(({ people, retryAfter: seconds }) => {
           if (cancelled) return;
-          setItems(data.people ?? []);
+          setRetryAfter(seconds);
+          setItems(people);
           setActive(0);
-          setOpen((data.people ?? []).length > 0);
+          setOpen(people.length > 0);
         })
         .catch(() => {
           if (!cancelled) {
@@ -165,6 +180,11 @@ export function MentionTextArea({
         }}
         className={className}
       />
+      {retryAfter !== null ? (
+        <p role="status" aria-live="polite" className="mt-1 text-tiny text-fg-muted">
+          Mention search is pausing. Try again in {retryAfter} second{retryAfter === 1 ? "" : "s"}.
+        </p>
+      ) : null}
       {open && items.length > 0 ? (
         <ul
           id={listId}
