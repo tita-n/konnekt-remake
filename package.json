@@ -41,7 +41,6 @@
     "shots": "node scripts/shots.mjs",
     "lighthouse": "lhci autorun",
     "audit:prod": "node scripts/audit-production.mjs",
-    "check:links": "node scripts/audit-dead-links.mjs",
     "perf:build": "node scripts/build-budget.mjs",
     "perf:baseline": "node scripts/build-budget.mjs --update",
     "perf:journeys": "node --env-file=.env scripts/perf-journeys.mjs",

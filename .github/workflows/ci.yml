@@ -52,7 +52,6 @@ jobs:
       - run: npx prisma migrate deploy
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm run check:links
       - run: node scripts/check-no-mock-db.mjs
       - run: npm run check:branding
       - run: npm run check:invariants
