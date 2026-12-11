@@ -195,3 +195,109 @@ Scheduling moved to one daily GitHub schedule plus an external five-minute
 cron. Setup, secret names, rollback and the monthly minute table are in
 `docs/SCHEDULER.md`. Scheduled GitHub usage drops from roughly 2,160 to 30
 billed minutes per month.
+
+## Pull requests and merges
+
+| PR | Branch | Scope | Merge commit |
+| --- | --- | --- | --- |
+| #72 | `fix/messaging-authorization` | item 1 and repair | `7629b11` |
+| #73 | `fix/hex-inbox-mentions-richtext` | 2A–2F | `d2ad072` |
+| #74 | `fix/dead-links-audit` | 2G and link guards | `a26906e` |
+| #75 | `chore/external-scheduler` | section 3 scheduling | `fe2b918` |
+
+Every PR was green before its normal merge; no force-push and no Dependabot PR
+was merged. The scheduler PR merged first because it was independent and green
+while the E2E jobs for #73/#74 were still running; the application changes did
+not depend on it.
+
+## Messaging matrix and repair
+
+`canStartOrContinueConversation` was exercised over four relationships, three
+privacy settings, seven membership states and five account statuses, plus
+blocks and an inactive sender. All 25 enumerated entry paths are listed in
+`docs/MESSAGING-AUTHORIZATION.md`; the write-boundary scan fails if a path
+outside the messaging service writes a conversation, member or message.
+
+The repair ran against `konnekt_dev` with these counts:
+
+```json
+{ "scanned": 2, "candidates": 0, "repaired": 0, "skippedFollow": 0,
+  "skippedAccepted": 0, "skippedReplied": 1 }
+```
+
+No active conversation met the conservative bypass conditions, so nothing was
+moved to `REQUESTED`. The report prints counts only.
+
+## Notification targets
+
+| Target | Destination |
+| --- | --- |
+| Post | `/p/<post id>` |
+| Comment reply or comment mention | `/p/<post id>#comment-<comment id>` |
+| Profile | `/profile/<user id>` |
+| Conversation | `/inbox/<conversation id>` |
+| Event | `/events/<event id>` |
+| Community | `/c/<slug>` |
+| Announcement | `/official/a/<announcement id>` |
+| Audience aggregate | `/pulse?filter=level` or `?filter=department` |
+| Unknown or unavailable | friendly unavailable screen; row still marked read |
+
+Personal rows open `/notifications/open/<notification id>`, which marks the row
+read, checks current visibility and redirects. Push uses the same route.
+Opening a post, conversation, event, community, profile or announcement
+directly marks related unread rows.
+
+## Dead-link findings
+
+- No dead page link was confirmed. The first audit pass flagged
+  `/platform/waitlist/export` because it only mapped `page.tsx`; the guarded
+  route handler already existed. The audit now maps `route.ts` too and reports
+  218 routes with no dead literal links.
+- `docs/UI-AUDIT-RELAY.md` had a stale `/people` claim; corrected.
+- CI now runs the static audit and a bounded role-aware crawler.
+
+## Scheduler setup and minutes
+
+`docs/SCHEDULER.md` has the full steps. In short: create a five-minute `POST`
+job at the staging host for `/api/cron/notifications` with
+`Authorization: Bearer $NOTIFICATION_DISPATCH_SECRET`; optionally add
+`/api/cron/announcements`. The daily GitHub workflow calls notifications,
+announcements and account purge once. Scheduled GitHub minutes fall from about
+2,160 to 30 per month; external calls are free at the documented providers.
+
+## Test counts and CI
+
+| Check | Before | After |
+| --- | ---: | ---: |
+| Unit | 372 | 944 |
+| Integration | 158 | 172 |
+| E2E | 69 | 70 |
+| Invariants | 67 | 70 |
+
+Final local runs: typecheck and lint clean, `check:invariants` 70 named tests,
+`check:links` 218 routes, Playwright messaging 11 passed, dead-link crawl passed.
+All four PRs passed the full CI matrix (types/lint/unit/integration, E2E,
+Lighthouse, security, performance, dependency audit, floors). Staging deploy
+after the application merge succeeded; the later deploy runs are listed in
+GitHub Actions.
+
+## Extra decisions
+
+Recorded in `DECISIONS.md`: total hex parsing with last-valid accent, explicit
+server-resolved mentions and safe URL schemes, inbox previews following the
+notification preference, one notification resolver route, and external
+five-minute scheduling with a daily GitHub fallback.
+
+## Unresolved
+
+- The external cron account/job itself must be created in the hosting dashboard;
+  no account was created from this sandbox.
+- The staging `NOTIFICATION_DISPATCH_SECRET`, `ANNOUNCEMENT_CRON_SECRET` and
+  `ACCOUNT_PURGE_SECRET` must exist in GitHub and Vercel before the external
+  scheduler can run; absent secrets make the workflows skip with a notice.
+- Real-device push delivery still needs a configured VAPID pair and a dispatcher
+  run against staging; that was not available here.
+- The crawler checks rendered links on the seeded student role only; admin and
+  platform screens are covered by the static route audit, not the live crawl.
+
+**STOP.** Fix Pack 2 is complete; no Campus Voice or new phase was started.
