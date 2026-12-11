@@ -4,6 +4,8 @@ import { requireStudent } from "@/lib/auth/guards";
 import { loadSocialViewer } from "@/lib/services/social";
 import { getConversationMessages } from "@/lib/services/messaging";
 import { ThreadView } from "@/components/messaging/thread-view";
+import { tenantDb } from "@/lib/db/tenant";
+import { markTargetNotificationsRead } from "@/lib/notifications/center";
 
 export const metadata: Metadata = { title: "Conversation" };
 export const dynamic = "force-dynamic";
@@ -15,6 +17,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   if (!viewer) notFound();
   const page = await getConversationMessages(viewer, id).catch(() => null);
   if (!page) notFound();
+  await markTargetNotificationsRead(tenantDb(viewer.universityId), viewer, "Conversation", id);
   return (
     <ThreadView
       conversationId={id}

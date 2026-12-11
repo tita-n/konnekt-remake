@@ -68,11 +68,11 @@ export function CreateUniversityForm() {
               name="accentColor"
               value={accent}
               onChange={(event) => setAccent(event.target.value)}
-              pattern="^#[0-9a-fA-F]{6}$"
+              pattern="^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
               required
               className="h-11 min-w-0 flex-1 rounded-input border border-border bg-surface px-3 font-mono text-small"
             />
-            <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "#147A57"} onChange={(event) => setAccent(event.target.value)} aria-label="Pick accent colour" className="h-11 w-12 rounded-input border border-border bg-surface p-1" />
+            <input type="color" value={/^(?:#[0-9a-fA-F]{6})$/.test(accent) ? accent : "#147A57"} onChange={(event) => setAccent(event.target.value)} aria-label="Pick accent colour" className="h-11 w-12 rounded-input border border-border bg-surface p-1" />
           </div>
           <p className={`mt-1 flex items-center gap-1 text-[0.6875rem] font-semibold ${contrast.passes ? "text-success" : "text-danger"}`}>
             {contrast.passes ? <Check aria-hidden="true" className="size-3" /> : <AlertCircle aria-hidden="true" className="size-3" />}

@@ -399,7 +399,17 @@ export async function listConversations(
 ): Promise<ConversationSummary[]> {
   const db = tenantDb(viewer.universityId);
   const states: MemberState[] = box === "chats" ? ["ACTIVE"] : ["REQUESTED", "INVITED"];
-  const relationships = await loadRelationships(db, viewer.userId);
+  const [relationships, previewPreference] = await Promise.all([
+    loadRelationships(db, viewer.userId),
+    db.notificationPreference.findFirst({
+      where: { userId: viewer.userId },
+      select: { showPreviews: true },
+    }),
+  ]);
+  // The inbox follows the same preview decision as notifications: an incoming
+  // message body is shown only when the recipient opted in. Own messages and
+  // system lines are always shown.
+  const showPreviews = previewPreference?.showPreviews ?? false;
   const rows = await db.conversationMember.findMany({
     where: { userId: viewer.userId, state: { in: states } },
     orderBy: box === "chats" ? [{ pinnedAt: "desc" }, { conversation: { lastMessageAt: "desc" } }] : { updatedAt: "desc" },
@@ -450,7 +460,14 @@ export async function listConversations(
       visibleMemberView(member, viewer.userId, row.conversation.type),
     );
     const last = row.conversation.messages[0] ?? null;
-    const snippet = snippetFor(last);
+    const snippet =
+      last && box === "chats" && !showPreviews && last.senderId !== viewer.userId && last.kind !== "SYSTEM"
+        ? {
+            snippet: last.kind === "IMAGE" ? "Photo" : "New message",
+            snippetKind: (last.kind === "IMAGE" ? "IMAGE" : "TEXT") as ConversationSummary["snippetKind"],
+            snippetSenderId: last.senderId,
+          }
+        : snippetFor(last);
     return {
       id: row.conversation.id,
       type: row.conversation.type,

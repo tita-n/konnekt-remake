@@ -24,6 +24,8 @@ export interface CenterItem {
   read: boolean;
   targetType: string;
   targetId: string;
+  /** Personal rows open through the shared resolver route; broadcasts do not. */
+  openable: boolean;
   aggregate?: { scope: "LEVEL" | "DEPARTMENT"; count: number; href: string };
   href: string;
 }
@@ -106,6 +108,7 @@ async function audienceAggregates(
       read: cursors.has(levelKey) ? levelLast.createdAt <= levelSince : false,
       targetType: "Audience",
       targetId: `level:${level}`,
+      openable: false,
       aggregate: { scope: "LEVEL", count: levelCount, href: "/pulse?filter=level" },
       href: "/pulse?filter=level",
     });
@@ -122,6 +125,7 @@ async function audienceAggregates(
       read: cursors.has(departmentKey) ? departmentLast.createdAt <= departmentSince : false,
       targetType: "Audience",
       targetId: "department",
+      openable: false,
       aggregate: { scope: "DEPARTMENT", count: departmentCount, href: "/pulse?filter=department" },
       href: "/pulse?filter=department",
     });
@@ -158,6 +162,7 @@ async function announcements(
     read: since ? (row.publishedAt ?? new Date()) <= since : false,
     targetType: "Announcement",
     targetId: row.id,
+    openable: false,
     href: `/official/a/${row.id}`,
   }));
 }
@@ -189,6 +194,7 @@ export async function loadNotificationCenter(
       title: true,
       targetType: true,
       targetId: true,
+      targetUrl: true,
       readAt: true,
       createdAt: true,
       actor: { select: { id: true, fullName: true, username: true, photoUrl: true } },
@@ -207,7 +213,8 @@ export async function loadNotificationCenter(
     read: Boolean(row.readAt),
     targetType: row.targetType,
     targetId: row.targetId,
-    href: hrefFor(row.targetType, row.targetId),
+    openable: true,
+    href: row.targetUrl ?? hrefFor(row.targetType, row.targetId),
   }));
 
   if (tab === "all") {
@@ -311,7 +318,7 @@ type Row = {
  * Open-time visibility. A queued item is already filtered at send time, but a
  * student may block the actor or leave the community before opening the center.
  */
-async function filterVisibleRows<T extends Row>(db: TenantClient, viewer: SocialViewer, rows: T[]): Promise<T[]> {
+export async function filterVisibleRows<T extends Row>(db: TenantClient, viewer: SocialViewer, rows: T[]): Promise<T[]> {
   if (rows.length === 0) return rows;
   const actorIds = [...new Set(rows.map((row) => row.actor?.id).filter((id): id is string => Boolean(id)))];
   const [blocks, blocksBy, mutes] = await Promise.all([
@@ -346,8 +353,12 @@ async function filterVisibleRows<T extends Row>(db: TenantClient, viewer: Social
       : [],
     conversationIds.length
       ? db.conversationMember.findMany({
-          where: { userId: viewer.userId, conversationId: { in: conversationIds }, state: "ACTIVE" },
-          select: { conversationId: true, mutedUntil: true },
+          where: {
+            userId: viewer.userId,
+            conversationId: { in: conversationIds },
+            state: { in: ["ACTIVE", "REQUESTED"] },
+          },
+          select: { conversationId: true, mutedUntil: true, state: true },
         })
       : [],
     eventIds.length
@@ -378,6 +389,9 @@ async function filterVisibleRows<T extends Row>(db: TenantClient, viewer: Social
     if (row.targetType === "Conversation") {
       const member = conversationById.get(row.targetId);
       if (!member) return false;
+      if (member.state !== "ACTIVE" && !(row.kind === "MESSAGE_REQUEST" && member.state === "REQUESTED")) {
+        return false;
+      }
       return !member.mutedUntil || member.mutedUntil.getTime() <= Date.now();
     }
     if (row.targetType === "Event") {
@@ -389,6 +403,22 @@ async function filterVisibleRows<T extends Row>(db: TenantClient, viewer: Social
       return Boolean(community && community.status !== "DELETED");
     }
     return true;
+  });
+}
+
+/**
+ * Opening a target by any route marks the related personal notifications read.
+ * Idempotent: only unread rows are touched.
+ */
+export async function markTargetNotificationsRead(
+  db: TenantClient,
+  viewer: { userId: string },
+  targetType: string,
+  targetId: string,
+): Promise<void> {
+  await db.notification.updateMany({
+    where: { userId: viewer.userId, targetType, targetId, readAt: null },
+    data: { readAt: new Date() },
   });
 }
 

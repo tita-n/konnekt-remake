@@ -35,8 +35,13 @@ test.describe("follows and people discovery", () => {
 
     const tunde = page.locator("li", { hasText: "Tunde Adeyemi" }).first();
     if (await tunde.isVisible().catch(() => false)) {
+      const dismissed = page.waitForResponse(
+        (response) => response.url().includes("/api/people/dismiss") && response.ok(),
+      );
       await tunde.getByRole("button", { name: /Not interested in Tunde Adeyemi/ }).click();
       await expect(page.locator("li", { hasText: "Tunde Adeyemi" })).toHaveCount(0);
+      // The row disappears optimistically; wait for the write before reloading.
+      await dismissed;
       await page.reload({ waitUntil: "networkidle" });
       await expect(page.locator("li", { hasText: "Tunde Adeyemi" })).toHaveCount(0);
     }

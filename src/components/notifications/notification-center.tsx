@@ -96,7 +96,7 @@ function Row({
       </div>
       <div className="min-w-0 flex-1">
         <Link
-          href={item.href}
+          href={item.openable ? `/notifications/open/${item.id}` : item.href}
           onClick={() => {
             if (!item.read) onRead(item.id);
           }}
@@ -104,6 +104,9 @@ function Row({
         >
           <p className="text-[0.9375rem] leading-snug text-fg">
             {item.actor ? <strong className="font-semibold">{item.actor.fullName}</strong> : null}
+            {item.actor && (item.kind === "MESSAGE" || item.kind === "MESSAGE_REQUEST") ? (
+              <span className="text-fg-muted"> @{item.actor.username}</span>
+            ) : null}
             {item.actor ? " " : null}
             {item.title}
           </p>

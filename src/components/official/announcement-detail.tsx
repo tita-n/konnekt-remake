@@ -10,6 +10,7 @@ import { apiPost } from "@/lib/posts/client";
 import { formatEventDate, formatEventTime } from "@/lib/domain/event-display";
 import { ANNOUNCEMENT_CATEGORY_LABELS, type AnnouncementCategory } from "@/lib/domain/announcements";
 import type { SerializedAnnouncement } from "@/lib/services/announcements";
+import { RichText } from "@/components/pulse/rich-text";
 
 export function AnnouncementDetail({
   announcement,
@@ -76,7 +77,7 @@ export function AnnouncementDetail({
         </div>
       </header>
 
-      <div className="whitespace-pre-line px-1 text-[0.9375rem] leading-relaxed text-fg">{announcement.body}</div>
+      <RichText body={announcement.body} className="whitespace-pre-line px-1 text-[0.9375rem] leading-relaxed text-fg" />
 
       {announcement.attachments.length > 0 ? (
         <section aria-labelledby="announcement-attachments">

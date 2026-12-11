@@ -58,6 +58,8 @@ const BodyEditor = memo(function BodyEditor({
   autoGrow,
   onChangeRef,
   onCaret,
+  onKeyDown,
+  combobox,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   initial: string;
@@ -68,6 +70,8 @@ const BodyEditor = memo(function BodyEditor({
   autoGrow?: boolean;
   onChangeRef: RefObject<(value: string) => void>;
   onCaret: (value: number) => void;
+  onKeyDown?: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  combobox?: { expanded: boolean; controls: string; active?: string };
 }) {
   const [text, setText] = useState(initial);
   return (
@@ -91,6 +95,12 @@ const BodyEditor = memo(function BodyEditor({
         }}
         rows={rows}
         placeholder={placeholder}
+        onKeyDown={onKeyDown}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={combobox?.expanded ?? false}
+        aria-controls={combobox?.controls}
+        aria-activedescendant={combobox?.active}
         className={className}
       />
       <p className={cn("mt-1 text-right text-tiny tabular-nums", text.length > 1900 ? "text-warning" : "text-fg-subtle")}>
@@ -210,6 +220,7 @@ export function Composer({
     | { kind: "hashtag"; items: string[] }
     | null
   >(null);
+  const [suggestionIndex, setSuggestionIndex] = useState(0);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
@@ -480,15 +491,21 @@ export function Composer({
           const { data } = await apiGet<{ people: Array<{ username: string; fullName: string; photoUrl: string | null }> }>(
             `/api/mentions?q=${encodeURIComponent(query)}`,
           );
-          if (!cancelled) setSuggestions({ kind: "mention", items: data.people });
+          if (!cancelled) {
+            setSuggestions({ kind: "mention", items: data.people });
+            setSuggestionIndex(0);
+          }
         } else {
           const { data } = await apiGet<{ tags: string[] }>(`/api/hashtags?q=${encodeURIComponent(query)}`);
-          if (!cancelled) setSuggestions({ kind: "hashtag", items: data.tags });
+          if (!cancelled) {
+            setSuggestions({ kind: "hashtag", items: data.tags });
+            setSuggestionIndex(0);
+          }
         }
       } catch {
         if (!cancelled) setSuggestions(null);
       }
-    }, 220);
+    }, 150);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -521,6 +538,40 @@ export function Composer({
     if (!match) return;
     const replaceLength = match[0].length;
     insert(value.startsWith("#") || value.startsWith("@") ? `${value} ` : `@${value} `, replaceLength);
+  }
+
+  function suggestionValue(index: number): string | null {
+    if (!suggestions) return null;
+    const item = suggestions.items[index];
+    if (item === undefined) return null;
+    return suggestions.kind === "mention" ? (item as { username: string }).username : `#${item}`;
+  }
+
+  function onComposerKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    const count = suggestions?.items.length ?? 0;
+    if (count === 0) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setSuggestionIndex((index) => (index + 1) % count);
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setSuggestionIndex((index) => (index - 1 + count) % count);
+      return;
+    }
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+      const value = suggestionValue(suggestionIndex);
+      if (value) {
+        event.preventDefault();
+        applySuggestion(value);
+      }
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setSuggestions(null);
+    }
   }
 
   async function addFiles(files: FileList | null) {
@@ -844,6 +895,15 @@ export function Composer({
                 autoGrow
                 onChangeRef={bodyChangeRef}
                 onCaret={(value) => { caret.current = value; }}
+                onKeyDown={onComposerKeyDown}
+                combobox={{
+                  expanded: Boolean(suggestions && suggestions.items.length > 0),
+                  controls: "composer-suggestions",
+                  active:
+                    suggestions && suggestions.items.length > 0
+                      ? `composer-suggestion-${suggestionIndex}`
+                      : undefined,
+                }}
                 className="min-h-36 w-full resize-none border-0 bg-transparent px-0 py-3 text-[1.0625rem] leading-relaxed text-fg placeholder:text-fg-subtle focus:outline-none focus-visible:outline-none"
               />
             </div>
@@ -854,11 +914,17 @@ export function Composer({
               <p className="border-b border-border px-3 py-1.5 text-tiny font-semibold uppercase tracking-wide text-fg-subtle">
                 {suggestions.kind === "mention" ? "People at your university" : "Hashtags"}
               </p>
-              <ul className="max-h-52 overflow-y-auto">
+              <ul id="composer-suggestions" role="listbox" aria-label="Mention suggestions" className="max-h-52 overflow-y-auto">
                 {suggestions.kind === "mention"
-                  ? (suggestions.items as Array<{ username: string; fullName: string; photoUrl: string | null }>).map((person) => (
-                      <li key={person.username}>
-                        <button type="button" onClick={() => applySuggestion(person.username)} className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-2">
+                  ? (suggestions.items as Array<{ username: string; fullName: string; photoUrl: string | null }>).map((person, index) => (
+                      <li
+                        key={person.username}
+                        id={`composer-suggestion-${index}`}
+                        role="option"
+                        aria-selected={index === suggestionIndex}
+                        className={index === suggestionIndex ? "bg-accent-soft" : undefined}
+                      >
+                        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => applySuggestion(person.username)} className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-2">
                           <Avatar name={person.fullName} seed={person.username} src={person.photoUrl} size="xs" />
                           <span className="min-w-0">
                             <span className="block truncate text-small font-semibold text-fg">{person.fullName}</span>
@@ -867,9 +933,15 @@ export function Composer({
                         </button>
                       </li>
                     ))
-                  : (suggestions.items as string[]).map((tag) => (
-                      <li key={tag}>
-                        <button type="button" onClick={() => applySuggestion(`#${tag}`)} className="block w-full px-3 py-2 text-left text-small text-fg hover:bg-surface-2">
+                  : (suggestions.items as string[]).map((tag, index) => (
+                      <li
+                        key={tag}
+                        id={`composer-suggestion-${index}`}
+                        role="option"
+                        aria-selected={index === suggestionIndex}
+                        className={index === suggestionIndex ? "bg-accent-soft" : undefined}
+                      >
+                        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => applySuggestion(`#${tag}`)} className="block w-full px-3 py-2 text-left text-small text-fg hover:bg-surface-2">
                           #{tag}
                         </button>
                       </li>

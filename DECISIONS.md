@@ -806,3 +806,37 @@ and every directly added member carry `contactApprovedAt`.
 only when it is active with no acceptance audit, no follow in either direction
 and no message from the recipient. Existing seeded or legitimately accepted
 pairs are left alone. It is idempotent and prints no ids.
+
+## Fix Pack 2 — colour, rich text and notification targets
+
+**Hex input never crashes the page.** `normalizeHex` accepts only `#RGB` or
+`#RRGGBB`, and the contrast helpers fall back to black/white instead of throwing.
+The admin form validates on input, debounces the live preview and keeps the last
+valid accent until the field is valid again. The root and global error
+boundaries are the safety net for anything that still throws during render.
+
+**Mentions are server-resolved, links are allowlisted.** The renderer links a
+handle only when the server's mention map contains that user; blocked, muted and
+self-mentions are not synced. Only `http`, `https` and bare `www.` URLs become
+links; `javascript:`, `data:` and every other scheme stay text. Bio is a first
+class mention source with an idempotent backfill.
+
+**Notification links go through one resolver route.** Every personal
+notification stores an exact `targetUrl` (including `#comment-...`) when the
+producer knows it, and falls back to `hrefFor(type, id)`. Tapping in the centre
+or on a push opens `/notifications/open/<row id>`, which marks the row read and
+either redirects or shows a friendly unavailable screen when the target is gone
+or no longer visible. Opening a post, conversation, event, community, profile or
+announcement directly also marks its related notifications read.
+
+**Inbox previews follow the notification preview setting.** An incoming message
+body is hidden behind "New message" in the Chats list when the recipient has
+previews off; the sender's own last line and system lines stay readable. The
+Requests tab always shows enough of the first message to decide whether to
+accept, decline or block.
+
+**Scheduling is external, GitHub keeps one daily fallback.** Five-minute
+dispatches run from the external cron in `docs/SCHEDULER.md`; the single
+`staging-scheduler.yml` schedule runs notifications, announcements and account
+purge once a day. This keeps scheduled Ubuntu minutes at roughly 30 per month
+instead of over 2,000.

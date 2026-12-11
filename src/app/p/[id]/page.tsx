@@ -6,6 +6,8 @@ import { getSession } from "@/lib/auth/session";
 import { accentCssVars } from "@/lib/domain/color";
 import { getPostDetail, getPublicPreview } from "@/lib/services/posts";
 import { loadSocialViewer } from "@/lib/services/social";
+import { tenantDb } from "@/lib/db/tenant";
+import { markTargetNotificationsRead } from "@/lib/notifications/center";
 import { PostCard } from "@/components/pulse/post-card";
 import { CommentSection } from "@/components/pulse/comments";
 import { ButtonLink } from "@/components/ui/button";
@@ -34,6 +36,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
     if (!viewer) notFound();
     const detail = await getPostDetail(viewer, id);
     if (!detail) notFound();
+    await markTargetNotificationsRead(tenantDb(viewer.universityId), viewer, "Post", id);
     const titleLabel = detail.post.type === "QUESTION" ? "Question" : "Post";
     return (
       <div
