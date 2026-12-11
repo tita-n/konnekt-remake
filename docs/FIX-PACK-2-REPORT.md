@@ -167,17 +167,19 @@ visible to `REQUESTED` recipients.
 resolver table; the dispatcher and visibility suite runs in
 `tests/integration/notifications.test.ts`.
 
-## 2G. Dead links — reproduces: YES
+## 2G. Dead links — reproduces: NO (audit tooling gap: YES)
 
-**Evidence.** The static audit found `/platform/waitlist/export` linked from the
-platform waitlist page with no route behind it. `docs/UI-AUDIT-RELAY.md` also
-claimed `/people` never paints, which stopped being true once discovery used a
-memory-only policy.
+**Evidence.** The first static pass flagged `/platform/waitlist/export`, but the
+handler already existed with a platform-admin guard and an export audit; the
+pass had only mapped `page.tsx` and ignored `route.ts`. No dead page link was
+confirmed. `docs/UI-AUDIT-RELAY.md` did contain a stale claim that `/people`
+never paints, which stopped being true once discovery used a memory-only
+policy.
 
-**Fix.** Added the guarded CSV export handler
-(`src/app/platform/waitlist/export/route.ts`), corrected the audit note, added a
-static link audit (`npm run check:links`, 219 routes) and a Playwright crawler
-that requests every rendered student link on eight screens.
+**Fix.** The audit now includes route handlers, reports 218 routes and no dead
+literal links, and fails CI (`npm run check:links`). The audit note was
+corrected. A role-aware Playwright crawler requests the rendered internal links
+on eight student screens with a bounded HEAD crawl.
 
 **Regression tests.** `scripts/audit-dead-links.mjs` in the quality job and
 `e2e/dead-links.spec.ts`.
