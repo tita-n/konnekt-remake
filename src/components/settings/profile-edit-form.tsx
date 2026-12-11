@@ -8,7 +8,8 @@ import { updateProfileAction } from "@/app/(shell)/settings/profile/actions";
 import { emptyFormState } from "@/lib/action-state";
 import { Avatar } from "@/components/ui/display";
 import { Button } from "@/components/ui/button";
-import { Chip, SelectField, Switch, TextArea, TextField } from "@/components/ui/form-controls";
+import { Chip, SelectField, Switch, TextField } from "@/components/ui/form-controls";
+import { MentionTextArea } from "@/components/pulse/mention-textarea";
 import { Dialog } from "@/components/ui/overlays";
 import { ImageCropper } from "@/components/ui/image-cropper";
 import { FormMessage } from "@/components/auth/auth-shell";
@@ -152,15 +153,26 @@ export function ProfileEditForm({
           onChange={(event) => setFullName(event.target.value)}
           error={state.field === "fullName" ? state.error : null}
         />
-        <TextArea
-          label="Bio"
-          name="bio"
-          value={bio}
-          onChange={(event) => setBio(event.target.value)}
-          maxLength={280}
-          hint={`${bio.length}/280`}
-          error={state.field === "bio" ? state.error : null}
-        />
+        <div>
+          <label htmlFor="bio" className="mb-1 block text-small font-semibold text-fg">Bio</label>
+          <MentionTextArea
+            id="bio"
+            value={bio}
+            onChange={setBio}
+            rows={3}
+            maxLength={280}
+            ariaLabel="Bio"
+            placeholder="Tell classmates a little about yourself"
+            wrapperClassName="relative"
+            className="w-full resize-none rounded-input border border-border bg-surface px-3 py-2 text-small text-fg placeholder:text-fg-subtle focus:border-accent"
+          />
+          <input type="hidden" name="bio" value={bio} />
+          <p className="mt-1 flex justify-between text-tiny text-fg-subtle">
+            <span>Type @ to mention a classmate.</span>
+            <span>{bio.length}/280</span>
+          </p>
+          {state.field === "bio" && state.error ? <p className="mt-1 text-small text-danger">{state.error}</p> : null}
+        </div>
         <SelectField
           label="Department"
           name="departmentId"

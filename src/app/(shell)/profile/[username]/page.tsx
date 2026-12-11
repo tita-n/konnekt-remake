@@ -7,6 +7,7 @@ import { getAuthorPosts, getAuthorReplies } from "@/lib/services/posts";
 import { loadSocialViewer } from "@/lib/services/social";
 import { getFollowState } from "@/lib/services/follow";
 import { getMessageAccess } from "@/lib/services/messaging";
+import { markTargetNotificationsRead } from "@/lib/notifications/center";
 import { parseLabels } from "@/lib/services/universities";
 import { ProfileView } from "@/components/student/profile-view";
 
@@ -25,8 +26,10 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
 
   // Blocks are symmetric and invisible: if either student blocked the other,
   // this profile must be indistinguishable from one that never existed.
+  const db = tenantDb(viewer.universityId);
+  await markTargetNotificationsRead(db, { userId: viewer.id }, "Profile", profile.id);
   if (profile.id !== viewer.id) {
-    const block = await tenantDb(viewer.universityId).block.findFirst({
+    const block = await db.block.findFirst({
       where: {
         OR: [
           { userId: viewer.id, blockedUserId: profile.id },

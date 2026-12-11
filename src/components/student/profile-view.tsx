@@ -22,6 +22,7 @@ import type { ProfileReply } from "@/lib/services/posts";
 import type { FollowState } from "@/lib/services/follow";
 import { FollowButton } from "@/components/people/follow-button";
 import { MessageButton } from "@/components/messaging/message-button";
+import { RichText } from "@/components/pulse/rich-text";
 import { FirstFollowHint } from "@/components/messaging/first-follow-hint";
 import type { MessageAccessView } from "@/lib/messaging/client-types";
 import { formatDate } from "@/lib/utils";
@@ -139,7 +140,7 @@ export function ProfileView({
         </div>
 
         {profile.bio ? (
-          <p className="mt-2.5 whitespace-pre-line text-small leading-relaxed text-fg">{profile.bio}</p>
+          <RichText body={profile.bio} mentions={profile.mentions} className="mt-2.5 whitespace-pre-line text-small leading-relaxed text-fg" />
         ) : (
           <p className="mt-2.5 text-small text-fg-subtle">
             {isSelf ? "Add a bio so classmates know who they're meeting." : "No bio yet."}

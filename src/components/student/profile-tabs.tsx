@@ -79,7 +79,7 @@ export function ProfileTabs({
                       Reply to {reply.postType === "QUESTION" ? "a question" : "a post"} · {timeAgo(reply.createdAt)}
                     </p>
                     {reply.postQuestionTitle ? <p className="mt-1 truncate text-small font-semibold text-fg">{reply.postQuestionTitle}</p> : null}
-                    <RichText body={reply.body} className="mt-1 line-clamp-3 whitespace-pre-line text-small text-fg-muted" />
+                    <RichText body={reply.body} mentions={reply.mentions} className="mt-1 line-clamp-3 whitespace-pre-line text-small text-fg-muted" />
                   </Link>
                 </li>
               ))}

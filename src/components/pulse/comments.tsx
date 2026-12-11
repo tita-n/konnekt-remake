@@ -22,6 +22,7 @@ import { IconButton } from "@/components/ui/button";
 import { useToast } from "@/components/providers/toast-provider";
 import { cn, timeAgo } from "@/lib/utils";
 import { RichText } from "./rich-text";
+import { MentionTextArea } from "./mention-textarea";
 import { ReportSheet } from "./post-card";
 
 export function CommentSection({
@@ -219,13 +220,16 @@ export function CommentSection({
         <Avatar name={viewer.fullName} seed={viewer.username} src={viewer.photoUrl} size="sm" />
         <label htmlFor="new-comment" className="sr-only">Add a comment</label>
         <div className="flex flex-1 items-center rounded-full border border-border bg-surface px-4 focus-within:border-accent">
-          <textarea
+          <MentionTextArea
             id="new-comment"
             value={body}
-            onChange={(event) => setBody(event.target.value.slice(0, 1000))}
+            onChange={(value) => setBody(value.slice(0, 1000))}
             rows={1}
+            maxLength={1000}
+            ariaLabel="Add a comment"
             placeholder={post.type === "QUESTION" ? "Write an answer…" : "Add a comment…"}
-            className="max-h-24 min-h-11 flex-1 resize-none border-0 bg-transparent py-2.5 text-small text-fg placeholder:text-fg-subtle focus:outline-none"
+            wrapperClassName="relative flex-1"
+            className="max-h-24 min-h-11 w-full flex-1 resize-none border-0 bg-transparent py-2.5 text-small text-fg placeholder:text-fg-subtle focus:outline-none"
           />
         </div>
         <button
@@ -444,7 +448,7 @@ function CommentRow({
                 </p>
               ) : null}
               <div className={cn("mt-2", !isQuestion && "rounded-[12px] bg-surface-2 px-3 py-2")}>
-                <RichText body={comment.body} className="whitespace-pre-line break-words text-small leading-relaxed text-fg" />
+                <RichText body={comment.body} mentions={comment.mentions} className="whitespace-pre-line break-words text-small leading-relaxed text-fg" />
               </div>
             </>
           )}
@@ -509,13 +513,16 @@ function CommentRow({
             >
               <Avatar name={viewerName} seed={viewerUsername} src={viewerPhoto} size="xs" />
               <label htmlFor={`reply-${comment.id}`} className="sr-only">Reply to {comment.author?.fullName ?? "comment"}</label>
-              <textarea
+              <MentionTextArea
                 id={`reply-${comment.id}`}
                 value={replyBody}
-                onChange={(event) => setReplyBody(event.target.value.slice(0, 1000))}
+                onChange={(value) => setReplyBody(value.slice(0, 1000))}
                 rows={1}
+                maxLength={1000}
+                ariaLabel={`Reply to ${comment.author?.fullName ?? "comment"}`}
                 placeholder="Write a reply…"
-                className="min-h-9 flex-1 resize-none rounded-full border border-border bg-surface px-3.5 py-1.5 text-small focus:border-accent"
+                wrapperClassName="relative flex-1"
+                className="min-h-9 w-full flex-1 resize-none rounded-full border border-border bg-surface px-3.5 py-1.5 text-small focus:border-accent"
               />
               <button type="submit" className="flex size-11 items-center justify-center rounded-full bg-accent text-accent-fg" aria-label="Send reply">
                 <Send aria-hidden="true" className="size-3.5" />

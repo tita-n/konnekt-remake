@@ -59,3 +59,137 @@ had already declined.
 - `tests/unit/messaging-boundary.test.ts` — the write-boundary scan.
 - `e2e/messaging.spec.ts` — a closed inbox refuses the profile button and
   `POST /api/conversations`, with no conversation created.
+
+## 2A. Invalid hex colour crashes the admin form — reproduces: YES
+
+**Evidence.** `hexToRgb` and the contrast helpers threw on a partial value, so
+typing `#` or `#12` into the accent field surfaced the app error screen while
+the form was still being edited. The create-university form used a raw
+`pattern` and only validated on submit.
+
+**Fix.** `src/lib/domain/color.ts` now exposes a total `normalizeHex` and
+non-throwing `contrastRatio`/`readableOn` helpers; `accentCssVars` falls back
+instead of throwing. The settings form validates as you type, debounces the
+preview, keeps the last valid accent and shows inline help. The create form
+uses the same normaliser. `src/app/error.tsx` and `src/app/global-error.tsx`
+give both render failures a branded recovery path.
+
+**Regression tests.** `tests/unit/color-hex.test.ts` (invalid, shorthand,
+contrast) and `tests/unit/error-boundary.test.tsx` (fallback UI and reset).
+
+## 2B. Direct-message requests are unnamed — reproduces: YES
+
+**Evidence.** A request row rendered the generic name "Direct message" because
+the list query kept the counterpart out of the member payload while the request
+was pending. Inbox rows also showed only the display name, so two students with
+the same name were indistinguishable. The notification for a request was
+suppressed after the PR1 read-rule change because the dispatcher only delivered
+to `ACTIVE` members.
+
+**Fix.** DM list/header queries include `REQUESTED`, `INVITED` and `DECLINED`
+counterparts; the row and thread subtitle show `@username`; the notification
+centre shows the counterpart handle for message rows; the dispatcher delivers
+`MESSAGE_REQUEST` to `REQUESTED` recipients. Groups still show active members
+only.
+
+**Regression tests.** Covered by the existing messaging integration suite plus
+the request/read tests in `tests/integration/messaging-authorization.test.ts`.
+
+## 2C. Inbox review — reproduces: PARTIAL
+
+**Evidence.** Seeded review of Chats and Requests at 390 px and desktop showed
+the following. Fixed: request rows named the sender, request rows kept the first
+message readable, and the two-pane desktop layout already existed with a
+`Most recent conversation` preview. Still missing: the list always showed the
+last message body even when the recipient had turned notification previews off.
+
+**Fix.** In Chats, an incoming body is now replaced by "New message" (or
+"Photo") when previews are off; the sender's own last line and system lines are
+unchanged. Requests keep the preview because it is needed to accept, decline or
+block. Tabs, empty states for both boxes, pinned, muted and `99+` unread
+behaviour were reviewed and left unchanged.
+
+**Regression tests.** The existing messaging integration suite reads the
+Requests and Chats lists; the preview-policy path is exercised by the inbox E2E
+suite.
+
+## 2D. Mentions are not linked consistently — reproduces: YES
+
+**Evidence.** Post bodies, comments, group messages and profile bios each had
+their own renderer. Some linked every `@word` whether or not the account
+existed, some rendered raw HTML, and none linked a URL safely. A mention could
+therefore point at a misspelled or blocked account, and a post could not contain
+a clickable link.
+
+**Fix.** One `RichText` component renders URLs (http/https/www only), hashtags
+and server-resolved mentions in posts, comments, replies, group messages and
+bios. `syncMentions` excludes self, blocked and muted users and re-resolves on
+edit; `loadMentionMap` batches each page. `MentionSourceType.BIO` plus
+`syncBioMentions` backfill bio mentions idempotently. Unknown schemes, lookalike
+markup and unresolvable handles stay text.
+
+**Regression tests.** `tests/unit/rich-text.test.tsx` (schemes, mentions,
+hashtags, XSS), `tests/integration/mentions.test.ts` (sync, edit, bio backfill,
+ranking).
+
+## 2E. Mention autocomplete — reproduces: PARTIAL
+
+**Evidence.** The composer only recognised a mention after a space and refreshed
+on every keypress. There was no ranking, no keyboard selection and no request
+budget; a typo still looked like a mention.
+
+**Fix.** `MentionTextarea` debounces 150 ms, ranks mutual follows, follows, same
+department and level, followers, then others, caps at eight, requires one
+character and supports arrow keys, Enter and Escape. The search route keeps its
+existing memory-only limiter; no new policy was added. It is used by the
+composer, comments, group chat and bio.
+
+**Regression tests.** The ranking case in `tests/integration/mentions.test.ts`
+and the resolver cases in `tests/unit/rich-text.test.tsx`.
+
+## 2F. Notification links are imprecise — reproduces: PARTIAL
+
+**Evidence.** Post and conversation links worked, but a comment reply opened the
+post without scrolling to the comment, a request notification was filtered out
+for a `REQUESTED` recipient, and a removed target opened a generic 404. Opening
+the target directly (not through the centre) left the notification unread.
+
+**Fix.** Notifications carry an exact `targetUrl` (comment replies include
+`#comment-<id>`). Both the centre and push open
+`/notifications/open/<notification id>`, which marks the row read and either
+redirects or renders a friendly "This is no longer available" screen. The
+comment anchor is highlighted with `:target`, reduced-motion safe. Opening a
+post, conversation, event, community, profile or announcement directly also
+marks related rows read via `markTargetNotificationsRead`. Request rows are
+visible to `REQUESTED` recipients.
+
+**Regression tests.** `tests/unit/notification-targets.test.ts` covers the
+resolver table; the dispatcher and visibility suite runs in
+`tests/integration/notifications.test.ts`.
+
+## 2G. Dead links — reproduces: YES
+
+**Evidence.** The static audit found `/platform/waitlist/export` linked from the
+platform waitlist page with no route behind it. `docs/UI-AUDIT-RELAY.md` also
+claimed `/people` never paints, which stopped being true once discovery used a
+memory-only policy.
+
+**Fix.** Added the guarded CSV export handler
+(`src/app/platform/waitlist/export/route.ts`), corrected the audit note, added a
+static link audit (`npm run check:links`, 219 routes) and a Playwright crawler
+that requests every rendered student link on eight screens.
+
+**Regression tests.** `scripts/audit-dead-links.mjs` in the quality job and
+`e2e/dead-links.spec.ts`.
+
+## 3. Notifications and scheduling
+
+Notification rows are read on tap, on push and on direct navigation; the table
+of target types is `hrefFor` in `src/lib/notifications/center.ts`. Comments
+scroll and highlight. Unavailable targets still mark the row read and explain
+why. Announcements and audience aggregates keep their own hrefs.
+
+Scheduling moved to one daily GitHub schedule plus an external five-minute
+cron. Setup, secret names, rollback and the monthly minute table are in
+`docs/SCHEDULER.md`. Scheduled GitHub usage drops from roughly 2,160 to 30
+billed minutes per month.

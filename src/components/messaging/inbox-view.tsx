@@ -31,6 +31,7 @@ function when(iso: string | null): string {
 
 function ConversationRow({ row, userId }: { row: ConversationSummary; userId: string }) {
   const avatar = rowAvatar(row, userId);
+  const other = row.type === "DM" ? row.members.find((member) => member.userId !== userId) ?? null : null;
   const muted = row.viewer.mutedUntil && new Date(row.viewer.mutedUntil) > new Date();
   return (
     <Link
@@ -51,6 +52,9 @@ function ConversationRow({ row, userId }: { row: ConversationSummary; userId: st
           <span className="shrink-0 text-tiny text-fg-subtle">{when(row.lastMessageAt)}</span>
         </span>
         <span className="mt-0.5 flex items-center gap-1.5">
+          {other ? (
+            <span className="shrink-0 text-tiny text-fg-subtle">@{other.username}</span>
+          ) : null}
           <span className={`truncate text-small ${row.unread > 0 ? "font-medium text-fg" : "text-fg-muted"}`}>
             {row.snippetKind === "IMAGE" ? "Photo" : row.snippet || "No messages yet"}
           </span>
@@ -72,6 +76,7 @@ function RequestRow({ row, userId }: { row: ConversationSummary; userId: string 
   const [error, setError] = useState<string | null>(null);
   const { refresh } = useMessaging();
   const avatar = rowAvatar(row, userId);
+  const other = row.type === "DM" ? row.members.find((member) => member.userId !== userId) ?? null : null;
 
   const act = async (action: "accept" | "decline" | "block") => {
     setBusy(action);
@@ -95,6 +100,7 @@ function RequestRow({ row, userId }: { row: ConversationSummary; userId: string 
         <div className="min-w-0 flex-1">
           <p className="truncate text-body font-semibold text-fg">{row.name}</p>
           <p className="truncate text-tiny text-fg-muted">
+            {other ? `@${other.username} · ` : ""}
             {row.type === "GROUP" ? "Group invite" : "Wants to message you"} · {when(row.lastMessageAt)}
           </p>
           <p className="mt-1 line-clamp-2 text-small text-fg-muted">{row.snippet || "No message yet"}</p>

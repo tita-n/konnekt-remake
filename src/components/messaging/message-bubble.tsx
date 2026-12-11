@@ -9,6 +9,7 @@ import { TextArea } from "@/components/ui/form-controls";
 import { apiDelete, apiPatch, apiPost } from "@/lib/posts/client";
 import { REPORT_REASON_LABELS, REPORT_REASONS } from "@/lib/domain/moderation";
 import type { MessageView } from "@/lib/messaging/client-types";
+import { RichText } from "@/components/pulse/rich-text";
 
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
@@ -142,7 +143,10 @@ export function MessageBubble({
                 />
               </a>
             ) : (
-              <p className="whitespace-pre-wrap break-words">{message.body}</p>
+              <RichText
+                body={message.body ?? ""}
+                className={`whitespace-pre-wrap break-words ${own ? "[&_a]:text-accent-fg" : ""}`}
+              />
             )}
             <p className={`mt-1 flex items-center gap-1 text-tiny ${own ? "justify-end text-accent-fg/70" : "text-fg-subtle"}`}>
               {time(message.createdAt)}

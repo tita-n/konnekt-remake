@@ -24,6 +24,7 @@ import { BottomSheet } from "@/components/ui/overlays";
 import { FormMessage } from "@/components/auth/auth-shell";
 import { apiPost, apiDelete, apiPatch } from "@/lib/posts/client";
 import { cn } from "@/lib/utils";
+import { RichText } from "@/components/pulse/rich-text";
 import { formatEventDate, formatEventTime } from "@/lib/domain/event-display";
 import {
   eventAudienceLabel,
@@ -486,7 +487,7 @@ export function EventDetail({
           <h2 id="about-event" className="text-h3 text-fg">
             About this event
           </h2>
-          <p className="mt-2 whitespace-pre-line text-small leading-relaxed text-fg">{event.description}</p>
+          <RichText body={event.description} className="mt-2 whitespace-pre-line text-small leading-relaxed text-fg" />
         </section>
 
         <section className="mt-6" aria-labelledby="attendees">
@@ -546,7 +547,7 @@ export function EventDetail({
                       {formatEventDate(update.createdAt, event.timezone)}
                     </time>
                   </div>
-                  <p className="mt-2 whitespace-pre-line text-small text-fg">{update.body}</p>
+                  <RichText body={update.body} className="mt-2 whitespace-pre-line text-small text-fg" />
                 </li>
               ))}
             </ul>
@@ -594,7 +595,7 @@ export function EventDetail({
                       {formatEventDate(comment.createdAt, event.timezone)}
                     </time>
                   </div>
-                  <p className="mt-2 whitespace-pre-line text-small text-fg">{comment.body}</p>
+                  <RichText body={comment.body} className="mt-2 whitespace-pre-line text-small text-fg" />
                   {comment.replies.length > 0 ? (
                     <ul className="mt-2 space-y-2 border-l-2 border-border pl-3">
                       {comment.replies.map((reply) => (

@@ -86,6 +86,8 @@ export interface PostView {
   id: string;
   type: PostTypeView;
   body: string;
+  /** Usernames the server resolved in this body; unresolved @names stay text. */
+  mentions: string[];
   audienceKind: AudienceKindView;
   audienceLabel: string;
   community: PostCommunityView | null;
@@ -134,6 +136,8 @@ export interface CommentView {
   depth: number;
   replyTo?: { id: string; username: string } | null;
   body: string;
+  /** Usernames the server resolved in this body. */
+  mentions: string[];
   status: "ACTIVE" | "REMOVED";
   helpfulCount: number;
   createdAt: string;

@@ -7,6 +7,7 @@ import { tenantDb } from "@/lib/db/tenant";
 import { listDepartmentChoices } from "@/lib/services/academic";
 import { bioSchema, fullNameSchema, interestsSchema, levelSchema } from "@/lib/validation/schemas";
 import { writeAudit } from "@/lib/audit";
+import { syncBioMentions } from "@/lib/services/profile";
 import type { FormState } from "@/lib/action-state";
 
 const schema = z.object({
@@ -54,6 +55,8 @@ export async function updateProfileAction(_prev: FormState, formData: FormData):
       interests: parsed.data.interests,
     },
   });
+
+  await syncBioMentions(user.id, user.universityId, parsed.data.bio?.trim() || null);
 
   await writeAudit({
     actorId: user.id,

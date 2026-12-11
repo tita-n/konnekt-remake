@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { AlertCircle, Bell, Check, ImagePlus, Loader2, Search, ShieldCheck } from "lucide-react";
 import { universitySettingsAction } from "@/app/admin/actions";
 import { emptyFormState } from "@/lib/action-state";
-import { accentCssVars, checkAccentContrast, readableOn } from "@/lib/domain/color";
+import { accentCssVars, checkAccentContrast, normalizeHex, readableOn } from "@/lib/domain/color";
 import { UniversityShieldMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import type { UniversitySettings } from "@/lib/services/admin";
@@ -16,7 +16,11 @@ function readCookie(name: string): string | null {
 
 export function UniversitySettingsForm({ settings }: { settings: UniversitySettings }) {
   const [state, formAction, pending] = useActionState(universitySettingsAction, emptyFormState);
-  const [accent, setAccent] = useState(settings.accentColor);
+  const initialAccent = normalizeHex(settings.accentColor) ?? "#4f46e5";
+  const [accentInput, setAccentInput] = useState(settings.accentColor);
+  const [accent, setAccent] = useState(initialAccent);
+  const [accentError, setAccentError] = useState<string | null>(null);
+  const accentTimer = useRef<number | null>(null);
   const [shortName, setShortName] = useState(settings.shortName);
   const [logoUrl, setLogoUrl] = useState(settings.logoUrl);
   const [previewTheme, setPreviewTheme] = useState<"light" | "dark">("light");
@@ -25,7 +29,31 @@ export function UniversitySettingsForm({ settings }: { settings: UniversitySetti
   const [pattern, setPattern] = useState(settings.matricPattern);
   const [matricProbe, setMatricProbe] = useState("");
   const contrast = checkAccentContrast(accent);
-  const previewVars = ( /^#[0-9a-fA-F]{6}$/.test(accent) ? accentCssVars(accent) : accentCssVars("#4f46e5") ) as React.CSSProperties;
+  const previewVars = accentCssVars(accent) as React.CSSProperties;
+
+  useEffect(() => () => {
+    if (accentTimer.current) window.clearTimeout(accentTimer.current);
+  }, []);
+
+  /**
+   * Typing a hex value one character at a time must never reach the colour
+   * maths. Keep the last valid accent for every derived style, show an inline
+   * message while the draft is invalid, and only commit a valid draft after a
+   * short debounce.
+   */
+  const changeAccent = (value: string) => {
+    setAccentInput(value);
+    if (accentTimer.current) window.clearTimeout(accentTimer.current);
+    accentTimer.current = window.setTimeout(() => {
+      const normalized = normalizeHex(value);
+      if (normalized) {
+        setAccent(normalized);
+        setAccentError(null);
+      } else {
+        setAccentError("Enter a hex colour such as #1B7F5A, #1b7 or 1B7F5A. The preview keeps the last valid colour.");
+      }
+    }, 150);
+  };
 
   let patternValid = true;
   let probeMatches = false;
@@ -86,20 +114,40 @@ export function UniversitySettingsForm({ settings }: { settings: UniversitySetti
                 <input
                   id="uni-accent"
                   name="accentColor"
-                  value={accent}
-                  onChange={(event) => setAccent(event.target.value)}
+                  value={accentInput}
+                  onChange={(event) => changeAccent(event.target.value)}
+                  onBlur={() => {
+                    const normalized = normalizeHex(accentInput);
+                    if (normalized) {
+                      setAccent(normalized);
+                      setAccentInput(normalized);
+                      setAccentError(null);
+                    }
+                  }}
                   required
-                  pattern="^#[0-9a-fA-F]{6}$"
+                  pattern="^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                  aria-invalid={Boolean(accentError)}
+                  aria-describedby={accentError ? "uni-accent-error" : undefined}
                   className="h-11 min-w-0 flex-1 rounded-input border border-border bg-surface px-3 font-mono text-small"
                 />
                 <input
                   type="color"
-                  value={/^#[0-9a-fA-F]{6}$/.test(accent) ? accent : "#4F46E5"}
-                  onChange={(event) => setAccent(event.target.value)}
+                  value={accent}
+                  onChange={(event) => {
+                    if (accentTimer.current) window.clearTimeout(accentTimer.current);
+                    setAccentInput(event.target.value);
+                    setAccent(event.target.value);
+                    setAccentError(null);
+                  }}
                   aria-label="Pick accent colour"
                   className="h-11 w-12 cursor-pointer rounded-input border border-border bg-surface p-1"
                 />
               </div>
+              {accentError ? (
+                <p id="uni-accent-error" role="status" className="mt-1 text-[0.6875rem] text-danger">
+                  {accentError}
+                </p>
+              ) : null}
             </div>
           </div>
 

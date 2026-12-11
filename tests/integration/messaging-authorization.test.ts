@@ -357,6 +357,23 @@ describe("the database repeats the authorization boundary", () => {
     ).rejects.toThrow(/requires a recorded policy decision or acceptance/);
   });
 
+  it("hides an incoming preview in Chats until the recipient opts in", async () => {
+    const db = tenantDb(universityId);
+    const sender = viewers.get("sender")!;
+    const recipient = viewers.get("mutual")!;
+    const { conversationId } = await startDirectConversation(sender, recipient.username);
+    await sendMessage(sender, conversationId, { body: "private preview text", clientMessageId: `preview-${suffix}` });
+
+    const hidden = (await listConversations(recipient, "chats")).find((row) => row.id === conversationId);
+    expect(hidden?.snippet).toBe("New message");
+
+    await db.notificationPreference.create({
+      data: { universityId, userId: recipient.userId, showPreviews: true },
+    });
+    const shown = (await listConversations(recipient, "chats")).find((row) => row.id === conversationId);
+    expect(shown?.snippet).toBe("private preview text");
+  });
+
   it("refuses a message from a non-member and from another university", async () => {
     const db = tenantDb(universityId);
     const conversation = await db.conversation.create({

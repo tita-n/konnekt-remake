@@ -40,10 +40,6 @@ function parsePayload(row: OutboxRow): (NotificationPayload & { actorName?: stri
   return payload;
 }
 
-function targetUrlFor(payload: NotificationPayload): string {
-  return notificationTargetUrl(payload.targetType, payload.targetId);
-}
-
 function studentPathOf(user: {
   university: { path: string } | null;
   department: { path: string | null } | null;
@@ -141,7 +137,13 @@ async function stillVisible(
   if (row.kind === "MESSAGE" || row.kind === "MESSAGE_REQUEST") {
     if (!payload.conversationId) return false;
     const member = await db.conversationMember.findFirst({
-      where: { conversationId: payload.conversationId, userId: recipient.id, state: "ACTIVE" },
+      where: {
+        conversationId: payload.conversationId,
+        userId: recipient.id,
+        // A request notification must reach the recipient who has not accepted
+        // yet; that is the only way they hear about it.
+        state: row.kind === "MESSAGE_REQUEST" ? { in: ["ACTIVE", "REQUESTED"] } : "ACTIVE",
+      },
       select: { mutedUntil: true },
     });
     if (!member) return false;
@@ -295,7 +297,9 @@ async function deliverPush(
     title,
     targetType: payload.targetType,
     targetId: payload.targetId,
-    targetUrl: targetUrlFor(payload),
+    // The service worker opens the same resolver route as the in-app list, so
+    // a push click marks the row read and degrades identically when gone.
+    targetUrl: `/notifications/open/${notification.id}`,
     showPreviews: prefs.showPreviews,
     preview,
     critical,
@@ -356,6 +360,7 @@ async function createNotificationRow(
         title,
         targetType: payload.targetType,
         targetId: payload.targetId,
+        targetUrl: payload.targetUrl ?? null,
         dedupeKey: `${row.dedupeKey}:${recipient.id}`,
         collapseKey,
         expiresAt: new Date(now.getTime() + NOTIFICATION_RETENTION_DAYS * 24 * 60 * 60 * 1000),
@@ -373,6 +378,7 @@ async function createNotificationRow(
         targetId: true,
         dedupeKey: true,
         collapseKey: true,
+        targetUrl: true,
         readAt: true,
         dismissedAt: true,
         pushedAt: true,

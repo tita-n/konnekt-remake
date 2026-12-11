@@ -529,6 +529,33 @@
         "collapses several messages in one conversation into one unread row",
         "keeps rows inside their tenant and marks them read for the owner only"
       ]
+    },
+    {
+      "name": "Colour helpers never throw on invalid input",
+      "file": "tests/unit/color-hex.test.ts",
+      "tests": [
+        "rejects partial and non-hex strings",
+        "keeps defined output for an invalid accent",
+        "still computes real contrast for valid colours"
+      ]
+    },
+    {
+      "name": "Rich text links only safe schemes and resolved mentions",
+      "file": "tests/unit/rich-text.test.tsx",
+      "tests": [
+        "links http and https URLs with safe external attributes",
+        "never links javascript:, data: or other schemes",
+        "links only a mention the server resolved",
+        "links a hashtag in-app"
+      ]
+    },
+    {
+      "name": "Notification targets always resolve inside the app",
+      "file": "tests/unit/notification-targets.test.ts",
+      "tests": [
+        "maps every stored target type to an in-app route",
+        "never invents an external or protocol-relative link"
+      ]
     }
   ]
 }
