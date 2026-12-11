@@ -121,6 +121,24 @@ test.describe("messaging", () => {
     await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
   });
 
+  test("a closed inbox refuses both the profile button and the conversations API", async ({ page }) => {
+    test.setTimeout(90_000);
+    await loginAs(page, "student");
+    await page.goto("/profile/closed_inbox", { waitUntil: "networkidle" });
+    await expect(page.getByText("Not accepting messages")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Message Closed Inbox/ })).toBeDisabled();
+
+    // The API used to be a route around the profile button. It must answer the
+    // same way: a generic refusal with no conversation row created.
+    const csrf = (await page.context().cookies()).find((cookie) => cookie.name === "konnekt_csrf")?.value ?? "";
+    const response = await page.request.post("/api/conversations", {
+      data: { username: "closed_inbox" },
+      headers: { "x-konnekt-csrf": decodeURIComponent(csrf) },
+    });
+    expect(response.status()).toBe(403);
+    expect(await response.text()).not.toContain("closed_inbox");
+  });
+
   test("people rows and follower lists expose a named Message action", async ({ page }) => {
     test.setTimeout(90_000);
     await loginAs(page, "student");
@@ -158,6 +176,9 @@ test.describe("messaging", () => {
       await page.getByRole("button", { name: "Follow", exact: true }).click();
     }
     await expect(page.getByText(/You can start a chat with the Message button above/)).toBeVisible();
+    // The follow is also a push opt-in moment; dismiss that sheet first.
+    const notNow = page.getByRole("button", { name: "Not now" });
+    if (await notNow.isVisible().catch(() => false)) await notNow.click();
     await page.getByRole("button", { name: "Dismiss messaging hint" }).click();
     await expect(page.getByText(/You can start a chat with the Message button above/)).toHaveCount(0);
   });

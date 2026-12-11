@@ -151,6 +151,7 @@ async function main() {
     level: number;
     matric?: string;
     bio?: string;
+    whoCanMessage?: "EVERYONE" | "FOLLOWING" | "NOBODY";
     role?: "PLATFORM_ADMIN" | "UNIVERSITY_ADMIN" | "REVIEWER";
     roleUniversityId?: string | null;
   }) {
@@ -163,6 +164,7 @@ async function main() {
       fullName: input.fullName,
       status: input.status,
       bio: input.bio ?? null,
+      whoCanMessage: input.whoCanMessage ?? "EVERYONE",
       matricNumber: input.matric ?? null,
       matricNormalized: input.matric?.toUpperCase() ?? null,
       departmentNodeId: nodes.get(input.departmentKey)!.id,
@@ -185,6 +187,7 @@ async function main() {
         matricNumber: data.matricNumber,
         matricNormalized: data.matricNormalized,
         bio: data.bio,
+        whoCanMessage: data.whoCanMessage,
         passwordHash,
         emailVerified: true,
         onboardingCompletedAt: data.onboardingCompletedAt,
@@ -272,6 +275,18 @@ async function main() {
     level: 300,
     matric: "SWE/2023/0912",
     bio: "New to Konnekt and still finding my way around campus.",
+  });
+  // Closed inbox: the server must refuse a first contact, including through the
+  // conversations API that used to be reachable outside the profile button.
+  await account({
+    email: "closed@nova.edu.ng",
+    username: "closed_inbox",
+    fullName: "Closed Inbox",
+    status: "VERIFIED",
+    departmentKey: "swe",
+    level: 300,
+    matric: "SWE/2023/0999",
+    whoCanMessage: "NOBODY",
   });
   const otherDept = await account({
     email: "otherdept@nova.edu.ng",

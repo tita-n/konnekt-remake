@@ -27,7 +27,15 @@ export async function seedMessaging(db: PrismaClient, input: SeedMessagingInput)
     });
     await db.conversationMember.createMany({
       data: [
-        { universityId, conversationId: conversation.id, userId: a, role: "OWNER", state: "ACTIVE", joinedAt: at },
+        {
+          universityId,
+          conversationId: conversation.id,
+          userId: a,
+          role: "OWNER",
+          state: "ACTIVE",
+          joinedAt: at,
+          contactApprovedAt: at,
+        },
         {
           universityId,
           conversationId: conversation.id,
@@ -35,6 +43,7 @@ export async function seedMessaging(db: PrismaClient, input: SeedMessagingInput)
           role: "MEMBER",
           state: recipientState,
           joinedAt: at,
+          contactApprovedAt: recipientState === "ACTIVE" ? at : null,
         },
       ],
     });
@@ -112,9 +121,9 @@ export async function seedMessaging(db: PrismaClient, input: SeedMessagingInput)
   if (groupMembers === 0) {
     await db.conversationMember.createMany({
       data: [
-        { universityId, conversationId: group.id, userId: input.verifiedId, role: "OWNER", state: "ACTIVE", joinedAt: new Date(now - 3 * 86_400_000) },
-        { universityId, conversationId: group.id, userId: input.levelmateId, role: "ADMIN", state: "ACTIVE", joinedAt: new Date(now - 3 * 86_400_000) },
-        { universityId, conversationId: group.id, userId: input.otherLevelId, role: "MEMBER", state: "ACTIVE", joinedAt: new Date(now - 2 * 86_400_000) },
+        { universityId, conversationId: group.id, userId: input.verifiedId, role: "OWNER", state: "ACTIVE", joinedAt: new Date(now - 3 * 86_400_000), contactApprovedAt: new Date(now - 3 * 86_400_000) },
+        { universityId, conversationId: group.id, userId: input.levelmateId, role: "ADMIN", state: "ACTIVE", joinedAt: new Date(now - 3 * 86_400_000), contactApprovedAt: new Date(now - 3 * 86_400_000) },
+        { universityId, conversationId: group.id, userId: input.otherLevelId, role: "MEMBER", state: "ACTIVE", joinedAt: new Date(now - 2 * 86_400_000), contactApprovedAt: new Date(now - 2 * 86_400_000) },
       ],
     });
   }

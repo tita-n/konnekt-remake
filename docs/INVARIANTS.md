@@ -107,6 +107,8 @@
 | Message reports show only reported messages plus bounded context | `tests/integration/messaging.test.ts` | `queues a message report, shows only its context, and removes on decision` |
 | Account deletion erases authored messages | `tests/integration/messaging.test.ts` | `erases authored messages when the account is deleted` |
 | Group read cursors are never exposed to peers | `tests/integration/messaging.test.ts` | `never exposes another member's read cursor in a group` |
+| Messaging authorization is one decision, on start and continuation | `tests/integration/messaging-authorization.test.ts` | `delivers INBOX, REQUESTED or DENIED for each relationship and privacy setting`; `closes an existing conversation when the recipient switches to Nobody`; `lets a request recipient read the request but not reply until accepting`; `never opens an invited group until the invite is accepted` |
+| The database refuses an active DM without approval | `tests/integration/messaging-authorization.test.ts` | `refuses an ACTIVE DM member without a recorded decision or acceptance`; `refuses a message from a non-member and from another university` |
 | A client resumes from its stored seq without a gap | `tests/integration/messaging.test.ts` | `fills a client gap with messages after the stored seq` |
 | Event shares never leak a narrower event | `tests/integration/event-share.test.ts` | `never leaks a narrower event to a viewer outside its audience`; `rejects sharing a hidden or nonexistent event` |
 | Account purge erases identifying data and is idempotent | `tests/integration/account-purge.test.ts` | `erases personal data but keeps the tombstone and authored content`; `is idempotent` |

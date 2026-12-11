@@ -24,7 +24,18 @@ export function isAllowedReaction(value: string): value is MessageReactionEmoji 
   return (MESSAGE_REACTIONS as readonly string[]).includes(value);
 }
 
-export type WhoCanMessage = "EVERYONE" | "FOLLOWING" | "NOBODY";
+import {
+  canOpenConversation,
+  canSendInConversation,
+  canStartOrContinueConversation,
+  groupAddOutcome as groupAddOutcomeRule,
+  type ConversationType,
+  type MemberState,
+  type WhoCanMessage,
+} from "./messaging-authorization";
+
+export type { ConversationType, MemberState, WhoCanMessage } from "./messaging-authorization";
+export { canOpenConversation, canSendInConversation } from "./messaging-authorization";
 
 export const WHO_CAN_MESSAGE_LABELS: Record<WhoCanMessage, string> = {
   EVERYONE: "Everyone",
@@ -51,36 +62,50 @@ export function canStartConversation(input: {
   blockedEitherWay: boolean;
   recipientActive: boolean;
 }): MessageAccess {
-  if (input.blockedEitherWay) return { allowed: false, reason: "blocked" };
-  if (!input.recipientActive) return { allowed: false, reason: "inactive" };
-  if (input.whoCanMessage === "NOBODY") return { allowed: false, reason: "nobody" };
-  if (input.whoCanMessage === "FOLLOWING" && !input.recipientFollowsSender) {
-    return { allowed: false, reason: "not_followed" };
+  const decision = canStartOrContinueConversation({
+    senderId: "sender",
+    recipientId: "recipient",
+    senderStatus: "VERIFIED",
+    recipientStatus: input.recipientActive ? "VERIFIED" : "SUSPENDED",
+    recipientWhoCanMessage: input.whoCanMessage,
+    recipientFollowsSender: input.recipientFollowsSender,
+    senderFollowsRecipient: false,
+    blockedEitherWay: input.blockedEitherWay,
+  });
+  if (!decision.allowed) {
+    const reason =
+      decision.reason === "blocked"
+        ? "blocked"
+        : decision.reason === "nobody"
+          ? "nobody"
+          : decision.reason === "not_followed"
+            ? "not_followed"
+            : "inactive";
+    return { allowed: false, reason };
   }
-  return {
-    allowed: true,
-    delivery: input.recipientFollowsSender ? "INBOX" : "REQUEST",
-  };
+  return { allowed: true, delivery: decision.delivery ?? "REQUEST" };
 }
 
-export type MemberState = "ACTIVE" | "REQUESTED" | "INVITED" | "DECLINED" | "LEFT" | "REMOVED";
 export type MemberRole = "OWNER" | "ADMIN" | "MEMBER";
-export type ConversationType = "DM" | "GROUP";
 
 /** Active membership is the only key that opens a conversation. */
 export function canReadConversation(input: {
   memberState: MemberState | null;
   memberUniversityId: string | null;
   viewerUniversityId: string;
+  conversationType?: ConversationType;
 }): boolean {
   return Boolean(
-    input.memberState === "ACTIVE" && input.memberUniversityId === input.viewerUniversityId,
+    input.memberUniversityId === input.viewerUniversityId &&
+      canOpenConversation({
+        memberState: input.memberState,
+        conversationType: input.conversationType ?? "GROUP",
+      }),
   );
 }
 
 export function canSend(input: { memberState: MemberState | null; conversationType: ConversationType }): boolean {
-  if (input.memberState !== "ACTIVE") return false;
-  return true;
+  return canSendInConversation(input);
 }
 
 /**
@@ -159,7 +184,7 @@ export function canGroup(input: {
  * direction; otherwise they receive a group invite.
  */
 export function groupAddOutcome(input: { followsEitherWay: boolean }): "ADD" | "INVITE" {
-  return input.followsEitherWay ? "ADD" : "INVITE";
+  return groupAddOutcomeRule(input);
 }
 
 /** Deterministic key for a DM pair, independent of who started it. */
