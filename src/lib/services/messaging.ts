@@ -6,6 +6,7 @@ import {
   canDeleteForEveryone,
   canEditMessage,
   canGroup,
+  canOpenConversation,
   canSend,
   canStartConversation,
   dmKeyFor,
@@ -25,6 +26,7 @@ import {
   type MemberState,
   type WhoCanMessage,
 } from "@/lib/domain/messaging";
+import { canStartOrContinueConversation } from "@/lib/domain/messaging-authorization";
 import { SocialError } from "@/lib/posts/errors";
 import { rateLimit } from "@/lib/security/rate-limit";
 import type { MessageAccessView } from "@/lib/messaging/client-types";
@@ -290,7 +292,9 @@ function displayName(
 ): string {
   if (conversation.type === "GROUP") return conversation.name ?? "Group chat";
   const other = members.find((member) => member.userId !== viewerId);
-  return other?.fullName ?? "Direct message";
+  // The counterpart is present even while a request is pending. Falling back
+  // only when the account row is gone keeps a deleted account named honestly.
+  return other?.fullName?.trim() || (other ? "Deleted account" : "Direct message");
 }
 
 async function headerFor(
@@ -299,10 +303,26 @@ async function headerFor(
   conversationId: string,
 ): Promise<ConversationHeader> {
   const member = await requireMembership(db, viewer, conversationId, {
-    states: ["ACTIVE", "REQUESTED", "INVITED"],
+    states: ["ACTIVE", "REQUESTED"],
   });
+  if (
+    !canOpenConversation({
+      memberState: member.state as MemberState,
+      conversationType: member.conversation.type as "DM" | "GROUP",
+    })
+  ) {
+    notAvailable();
+  }
   const members = await db.conversationMember.findMany({
-    where: { conversationId, state: "ACTIVE" },
+    where: {
+      conversationId,
+      // A direct-message request must still name its sender. A group only ever
+      // lists active members; an invitee reads the invite preview instead.
+      state:
+        member.conversation.type === "DM"
+          ? { in: ["ACTIVE", "REQUESTED", "INVITED", "DECLINED"] }
+          : "ACTIVE",
+    },
     orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
     select: { userId: true, role: true, state: true, lastReadSeq: true, user: { select: userCard } },
   });
@@ -401,7 +421,9 @@ export async function listConversations(
           lastSeq: true,
           lastMessageAt: true,
           members: {
-            where: { state: "ACTIVE" },
+            // Direct messages always carry both real names, including while a
+            // request is pending. Groups expose active members only.
+            where: { state: { in: ["ACTIVE", "REQUESTED", "INVITED", "DECLINED"] } },
             select: { userId: true, role: true, state: true, lastReadSeq: true, user: { select: userCard } },
           },
           messages: {
@@ -420,7 +442,11 @@ export async function listConversations(
       return !other || !isHiddenAuthor(relationships, other.userId, viewer.userId);
     })
     .map((row) => {
-    const members = row.conversation.members.map((member) =>
+    const visibleMembers =
+      row.conversation.type === "GROUP"
+        ? row.conversation.members.filter((member) => member.state === "ACTIVE")
+        : row.conversation.members;
+    const members = visibleMembers.map((member) =>
       visibleMemberView(member, viewer.userId, row.conversation.type),
     );
     const last = row.conversation.messages[0] ?? null;
@@ -599,8 +625,16 @@ export async function getConversationMessages(
 ): Promise<ConversationPage> {
   const db = tenantDb(viewer.universityId);
   const member = await requireMembership(db, viewer, conversationId, {
-    states: ["ACTIVE", "REQUESTED", "INVITED"],
+    states: ["ACTIVE", "REQUESTED"],
   });
+  if (
+    !canOpenConversation({
+      memberState: member.state as MemberState,
+      conversationType: member.conversation.type as "DM" | "GROUP",
+    })
+  ) {
+    notAvailable();
+  }
   const header = await headerFor(db, viewer, conversationId);
   const delta = typeof afterSeq === "number" && Number.isInteger(afterSeq) && afterSeq >= 0;
   const rows = await db.message.findMany({
@@ -674,17 +708,24 @@ async function assertNotRestricted(db: TenantClient, viewer: SocialViewer): Prom
   }
 }
 
-async function findOrCreateDm(
+/**
+ * The one place a direct-message decision is made. It reads the current block,
+ * follow and privacy state every time, including for an existing conversation,
+ * and returns the recipient's existing membership so the service can repair a
+ * stale REQUESTED/DECLINED row instead of reusing it blindly.
+ */
+async function authorizeDm(
+  db: TenantClient,
   viewer: SocialViewer,
-  targetUsername: string,
-): Promise<{ id: string; created: boolean }> {
-  const db = tenantDb(viewer.universityId);
-  const target = await db.user.findFirst({
-    where: { username: targetUsername.toLowerCase() },
-    select: { id: true, status: true, whoCanMessage: true, universityId: true, username: true },
-  });
-  if (!target || target.id === viewer.userId) throw new SocialError("That student isn't available.", 404);
-  const [block, follows] = await Promise.all([
+  target: {
+    id: string;
+    status: string;
+    whoCanMessage: string;
+    username: string;
+  },
+  conversationId?: string,
+) {
+  const [block, recipientFollows, senderFollows, existingMember] = await Promise.all([
     db.block.findFirst({
       where: {
         OR: [
@@ -698,24 +739,77 @@ async function findOrCreateDm(
       where: { followerId: target.id, followedId: viewer.userId },
       select: { id: true },
     }),
+    db.follow.findFirst({
+      where: { followerId: viewer.userId, followedId: target.id },
+      select: { id: true },
+    }),
+    conversationId
+      ? db.conversationMember.findFirst({
+          where: { conversationId, userId: target.id },
+          select: { id: true, state: true },
+        })
+      : Promise.resolve(null),
   ]);
-  const access = canStartConversation({
-    whoCanMessage: target.whoCanMessage as WhoCanMessage,
-    recipientFollowsSender: Boolean(follows),
+  const decision = canStartOrContinueConversation({
+    senderId: viewer.userId,
+    recipientId: target.id,
+    senderStatus: "VERIFIED",
+    recipientStatus: target.status as "VERIFIED" | "ALUMNI" | "PENDING" | "REJECTED" | "SUSPENDED" | "DELETED" | "DEACTIVATED",
+    recipientWhoCanMessage: target.whoCanMessage as WhoCanMessage,
+    recipientFollowsSender: Boolean(recipientFollows),
+    senderFollowsRecipient: Boolean(senderFollows),
     blockedEitherWay: Boolean(block),
-    recipientActive: target.status === "VERIFIED" || target.status === "ALUMNI",
+    existingRecipientState: (existingMember?.state as MemberState | undefined) ?? null,
+    existingConversation: Boolean(conversationId),
   });
-  if (!access.allowed) {
-    if (access.reason === "blocked") throw new SocialError("That student isn't available.", 404);
-    throw new SocialError("This student isn't accepting messages right now.", 403, "messaging_closed");
+  return { decision, existingMember };
+}
+
+function assertDmAllowed(decision: ReturnType<typeof canStartOrContinueConversation>): void {
+  if (decision.allowed) return;
+  if (decision.reason === "blocked" || decision.reason === "recipient_inactive" || decision.reason === "self") {
+    throw new SocialError("That student isn't available.", 404);
   }
+  throw new SocialError("This student isn't accepting messages right now.", 403, "messaging_closed");
+}
+
+async function findOrCreateDm(
+  viewer: SocialViewer,
+  targetUsername: string,
+): Promise<{ id: string; created: boolean }> {
+  const db = tenantDb(viewer.universityId);
+  const target = await db.user.findFirst({
+    where: { username: targetUsername.toLowerCase() },
+    select: { id: true, status: true, whoCanMessage: true, universityId: true, username: true },
+  });
+  if (!target || target.id === viewer.userId) throw new SocialError("That student isn't available.", 404);
 
   const key = dmKeyFor(viewer.userId, target.id);
   const existing = await db.conversation.findFirst({
     where: { dmKey: key, type: "DM" },
     select: { id: true },
   });
-  if (existing) return { id: existing.id, created: false };
+  const { decision, existingMember } = await authorizeDm(db, viewer, target, existing?.id);
+  assertDmAllowed(decision);
+
+  if (existing) {
+    // Re-evaluate an existing pair instead of trusting its old state. A policy
+    // change (NOBODY/FOLLOWING), a declined request or a stale ACTIVE row must
+    // not be a way around the setting.
+    const nextState: MemberState =
+      decision.outcome === "ACTIVE" ? "ACTIVE" : "REQUESTED";
+    if (existingMember && existingMember.state !== nextState) {
+      await db.conversationMember.update({
+        where: { id: existingMember.id },
+        data: {
+          state: nextState,
+          joinedAt: nextState === "ACTIVE" ? new Date() : undefined,
+          contactApprovedAt: nextState === "ACTIVE" ? new Date() : null,
+        },
+      });
+    }
+    return { id: existing.id, created: false };
+  }
 
   await assertNotRestricted(db, viewer);
   await assertMessagingLimit(db, viewer, viewer.accountAgeHours < 24 ? "newConversationYoung" : "newConversationDaily");
@@ -731,6 +825,7 @@ async function findOrCreateDm(
         },
         select: { id: true },
       });
+      const approvedAt = new Date();
       await tx.conversationMember.createMany({
         data: [
           {
@@ -739,13 +834,15 @@ async function findOrCreateDm(
             userId: viewer.userId,
             role: "MEMBER",
             state: "ACTIVE",
+            contactApprovedAt: approvedAt,
           },
           {
             universityId: viewer.universityId,
             conversationId: conversation.id,
             userId: target.id,
             role: "MEMBER",
-            state: access.delivery === "INBOX" ? ("ACTIVE" as const) : ("REQUESTED" as const),
+            state: decision.outcome === "ACTIVE" ? ("ACTIVE" as const) : ("REQUESTED" as const),
+            contactApprovedAt: decision.outcome === "ACTIVE" ? approvedAt : null,
           },
         ],
         skipDuplicates: true,
@@ -824,6 +921,7 @@ export async function createGroup(
           userId: viewer.userId,
           role: "OWNER",
           state: "ACTIVE",
+          contactApprovedAt: new Date(),
         },
         ...targets.map((target) => ({
           universityId: viewer.universityId,
@@ -834,6 +932,8 @@ export async function createGroup(
             groupAddOutcome({ followsEitherWay: followed.has(target.id) }) === "ADD"
               ? ("ACTIVE" as const)
               : ("INVITED" as const),
+          contactApprovedAt:
+            groupAddOutcome({ followsEitherWay: followed.has(target.id) }) === "ADD" ? new Date() : null,
           invitedById: viewer.userId,
         })),
       ],
@@ -895,8 +995,28 @@ export async function sendMessage(
     select: messageSelect,
   });
   if (existing) {
+    // A replay returns the original row even if the pair has since closed; it
+    // performs no new write and must stay idempotent under retries.
     const hidden = await hiddenMessageIds(db, viewer.userId, [existing.id]);
     return messageView(existing, viewer.userId, hidden.has(existing.id));
+  }
+  if (member.conversation.type === "DM") {
+    const counterpart = await db.conversationMember.findFirst({
+      where: { conversationId, userId: { not: viewer.userId } },
+      select: { userId: true, user: { select: { status: true, whoCanMessage: true, username: true } } },
+    });
+    if (!counterpart) notAvailable();
+    const { decision } = await authorizeDm(db, viewer, {
+      id: counterpart.userId,
+      status: counterpart.user.status,
+      whoCanMessage: counterpart.user.whoCanMessage,
+      username: counterpart.user.username,
+    }, conversationId);
+    // Mutual blocks are already a 404 in requireMembership; every other closed
+    // setting is a refusal that reveals nothing about the conversation.
+    if (!decision.allowed) {
+      throw new SocialError("This student isn't accepting messages right now.", 403, "messaging_closed");
+    }
   }
 
   const kind = input.kind ?? "TEXT";
@@ -1262,7 +1382,7 @@ export async function acceptRequest(viewer: SocialViewer, conversationId: string
   const member = await requireMembership(db, viewer, conversationId, { states: ["REQUESTED"] });
   await db.conversationMember.update({
     where: { id: member.id },
-    data: { state: "ACTIVE", joinedAt: new Date() },
+    data: { state: "ACTIVE", joinedAt: new Date(), contactApprovedAt: new Date() },
   });
   await writeAudit({
     actorId: viewer.userId,
@@ -1293,7 +1413,7 @@ export async function acceptGroupInvite(viewer: SocialViewer, conversationId: st
   if (count >= 50) throw new SocialError("That group is full.");
   await db.conversationMember.update({
     where: { id: member.id },
-    data: { state: "ACTIVE", joinedAt: new Date() },
+    data: { state: "ACTIVE", joinedAt: new Date(), contactApprovedAt: new Date() },
   });
 }
 
@@ -1397,6 +1517,7 @@ export async function addGroupMembers(
           userId: target,
           role: "MEMBER",
           state: outcome === "ADD" ? "ACTIVE" : "INVITED",
+          contactApprovedAt: outcome === "ADD" ? new Date() : null,
           invitedById: viewer.userId,
         },
       });

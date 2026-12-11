@@ -436,6 +436,24 @@
       ]
     },
     {
+      "name": "Messaging authorization is one decision on start and continuation",
+      "file": "tests/integration/messaging-authorization.test.ts",
+      "tests": [
+        "delivers INBOX, REQUESTED or DENIED for each relationship and privacy setting",
+        "closes an existing conversation when the recipient switches to Nobody",
+        "lets a request recipient read the request but not reply until accepting",
+        "never opens an invited group until the invite is accepted"
+      ]
+    },
+    {
+      "name": "The database refuses an active DM without approval",
+      "file": "tests/integration/messaging-authorization.test.ts",
+      "tests": [
+        "refuses an ACTIVE DM member without a recorded decision or acceptance",
+        "refuses a message from a non-member and from another university"
+      ]
+    },
+    {
       "name": "A client resumes from its stored seq without a gap",
       "file": "tests/integration/messaging.test.ts",
       "tests": [

@@ -774,3 +774,35 @@ self-service (the caller's own rows/devices/preferences), platform-admin read
 only, or secret-authenticated for the dispatcher. None of them grants a rank a
 new power over another user, so the generated matrix is unchanged;
 `node scripts/authority-matrix.mjs --check` stays the gate.
+
+## Messaging authorization (December 2026)
+
+**One decision, applied on continuation too.** `canStartOrContinueConversation`
+is the only messaging authorization table. Earlier code only evaluated the
+recipient's `whoCanMessage`, follow and block state when it created a DM.
+Every send now evaluates the same table, so switching to `NOBODY` or losing a
+`FOLLOWING` relationship closes an existing conversation. A declined pair is
+never reused silently; it either starts a new request when policy allows or is
+refused.
+
+**Acceptance is recorded, and the database checks it.** `ConversationMember`
+carries `contactApprovedAt`. A DM member row cannot be `ACTIVE` without a
+recorded policy decision or an explicit acceptance, and a message can only be
+written by an active member in the same university and never into a
+declined/left/removed DM. The triggers repeat the service rule so a direct SQL
+write cannot bypass it.
+
+**Requests are readable, invites are not.** A direct-message request recipient
+sees the request thread in order to accept, decline or block, but cannot reply
+until accepting. An invited group member cannot read group content until they
+join; the Requests tab shows the invite preview.
+
+**Groups keep the follow rule.** A person is added directly only when either
+side follows the other; otherwise the row is `INVITED`. The creator's own row
+and every directly added member carry `contactApprovedAt`.
+
+**Repair is conservative and reports counts only.**
+`scripts/repair-conversation-authorization.mjs` moves a DM back to `REQUESTED`
+only when it is active with no acceptance audit, no follow in either direction
+and no message from the recipient. Existing seeded or legitimately accepted
+pairs are left alone. It is idempotent and prints no ids.

@@ -51,7 +51,8 @@
     "db:seed:load": "tsx scripts/load-seed.ts",
     "perf:wire": "node --env-file=.env scripts/perf-wire-ledger.mjs",
     "perf:wire:validate": "node --env-file=.env scripts/perf-wire-validate.mjs",
-    "vapid:keys": "node scripts/generate-vapid-keys.mjs"
+    "vapid:keys": "node scripts/generate-vapid-keys.mjs",
+    "repair:messaging-auth": "node scripts/repair-conversation-authorization.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
