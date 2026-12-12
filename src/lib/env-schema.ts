@@ -54,6 +54,17 @@ export const envSchema = z
       "must be an http(s) DSN",
     ),
     SENTRY_ENVIRONMENT: optionalString,
+    /// Exact Sentry ingest hostname used in the CSP (for example
+    /// o123.ingest.sentry.io). A hostname, never a URL or wildcard.
+    SENTRY_INGEST_HOST: optionalString.refine(
+      (value) => value === undefined || /^[a-z0-9.-]+$/i.test(value),
+      "must be a bare hostname",
+    ),
+    /// Contact address published in /.well-known/security.txt.
+    SECURITY_CONTACT_EMAIL: optionalString.refine(
+      (value) => value === undefined || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+      "must be an email address",
+    ),
     SEED_PLATFORM_ADMIN_EMAIL: optionalString,
     /// Explicit production choice: push (ably) or the adaptive polling sync.
     REALTIME_MODE: z.enum(["ably", "polling"]).optional(),

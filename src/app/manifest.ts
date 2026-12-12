@@ -1,14 +1,18 @@
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
+  // On the production domain the manifest must identify that origin, so an
+  // installed app is bound to getkonnekt.com rather than the build host.
+  const origin = process.env.APP_URL?.replace(/\/+$/, "");
+  const productionOrigin = origin && /^https:\/\//i.test(origin) ? origin : null;
   return {
-    id: "/",
+    id: productionOrigin ? `${productionOrigin}/` : "/",
     name: "Konnekt — Your university, socially connected",
     short_name: "Konnekt",
     description:
       "The verified-students-only social network for Nigerian universities. Join your campus space, meet your department and stay connected.",
-    start_url: "/pulse",
-    scope: "/",
+    start_url: productionOrigin ? `${productionOrigin}/pulse` : "/pulse",
+    scope: productionOrigin ? `${productionOrigin}/` : "/",
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
     orientation: "portrait-primary",

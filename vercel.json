@@ -3,5 +3,13 @@
   "git": {
     "deploymentEnabled": false
   },
-  "regions": ["fra1"]
+  "regions": ["fra1"],
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.getkonnekt.com" }],
+      "destination": "https://getkonnekt.com/$1",
+      "permanent": true
+    }
+  ]
 }

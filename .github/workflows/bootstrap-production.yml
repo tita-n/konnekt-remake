@@ -1,0 +1,80 @@
+name: Bootstrap production
+
+# Manual, production-only, idempotent. Creates one real university from the
+# supplied JSON, its academic tree from the supplied CSV, and invites the first
+# university admin and first platform admin by email. It never seeds demo data,
+# never prints a password or token, and refuses if the run is not explicitly
+# targeted at production.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type "bootstrap production" to confirm
+        type: string
+        required: true
+      university_json:
+        description: University config JSON (name, shortName, slug, accentColor, timezone, studentEmailDomains, matricPattern)
+        type: string
+        required: true
+      academic_csv:
+        description: "Academic CSV: type,name,parent,levels (levels pipe-separated, header optional)"
+        type: string
+        required: true
+      university_admin_email:
+        description: First university administrator email
+        type: string
+        required: true
+      platform_admin_email:
+        description: First platform administrator email
+        type: string
+        required: true
+
+concurrency:
+  group: bootstrap-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    name: Create the first production university and admins
+    runs-on: ubuntu-24.04
+    environment: production
+    env:
+      DEPLOY_ENVIRONMENT: production
+      NODE_ENV: production
+      APP_URL: ${{ secrets.PRODUCTION_APP_URL }}
+      DATABASE_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+      RESEND_API_KEY: ${{ secrets.PRODUCTION_RESEND_API_KEY }}
+      EMAIL_FROM: ${{ secrets.PRODUCTION_EMAIL_FROM }}
+      PRODUCTION_UNIVERSITY_JSON: ${{ github.event.inputs.university_json }}
+      PRODUCTION_ACADEMIC_CSV: ${{ github.event.inputs.academic_csv }}
+      PRODUCTION_UNIVERSITY_ADMIN_EMAIL: ${{ github.event.inputs.university_admin_email }}
+      PRODUCTION_PLATFORM_ADMIN_EMAIL: ${{ github.event.inputs.platform_admin_email }}
+    steps:
+      - name: Require explicit confirmation
+        env:
+          CONFIRM: ${{ github.event.inputs.confirm }}
+        run: |
+          set -euo pipefail
+          if [ "$CONFIRM" != "bootstrap production" ]; then
+            echo "::error::Refusing: type 'bootstrap production' in the confirmation field."
+            exit 1
+          fi
+          if [ "$DEPLOY_ENVIRONMENT" != "production" ]; then
+            echo "::error::Refusing production bootstrap outside the production target."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Apply Prisma migrations with the unpooled URL
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+        run: npx prisma migrate deploy
+      - name: Create the university, academic tree and admin invites
+        run: npx tsx scripts/production-bootstrap.ts

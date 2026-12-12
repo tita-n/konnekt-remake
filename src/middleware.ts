@@ -5,15 +5,40 @@ import { NextResponse, type NextRequest } from "next/server";
  * bootstrap scripts when it sees the CSP header. Styles use inline allowances
  * for React style attributes; there are no inline event handlers anywhere.
  */
+/**
+ * Exact third-party hosts, never wildcards. Ably's default endpoints and its
+ * five documented fallback hosts are listed explicitly; the Sentry ingest host
+ * comes from SENTRY_INGEST_HOST (for example o123.ingest.sentry.io) so the CSP
+ * matches the production project without a *.sentry.io wildcard.
+ */
+const ABLY_CONNECT_HOSTS = [
+  "https://rest.ably.io",
+  "wss://realtime.ably.io",
+  "wss://a.ably-realtime.com",
+  "wss://b.ably-realtime.com",
+  "wss://c.ably-realtime.com",
+  "wss://d.ably-realtime.com",
+  "wss://e.ably-realtime.com",
+];
+
+function sentryIngestOrigin(): string | null {
+  const host = process.env.SENTRY_INGEST_HOST?.trim();
+  if (!host || !/^[a-z0-9.-]+$/i.test(host)) return null;
+  return `https://${host}`;
+}
+
 function buildCsp(nonce: string, isDev: boolean): string {
   const turnstile = "https://challenges.cloudflare.com";
+  const realtime = process.env.REALTIME_MODE === "ably" ? ABLY_CONNECT_HOSTS : [];
+  const sentry = sentryIngestOrigin();
+  const connect = ["'self'", turnstile, "https://api.cloudinary.com", ...realtime, ...(sentry ? [sentry] : [])];
   const directives = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${turnstile}${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://res.cloudinary.com",
     "font-src 'self' data:",
-    `connect-src 'self' ${turnstile} https://api.cloudinary.com${isDev ? " ws: wss:" : ""}`,
+    `connect-src ${connect.join(" ")}${isDev ? " ws: wss:" : ""}`,
     `frame-src ${turnstile}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",
