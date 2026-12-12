@@ -1,0 +1,98 @@
+name: Restore drill
+
+# Manual, reviewed restore of the newest encrypted dump into a scratch Neon
+# branch. It reports PASS or FAIL and records counts only. The age private key
+# is a secret in the dedicated `restore-drill` environment, which has its own
+# required reviewer; the primary key can otherwise stay offline with the owner.
+on:
+  workflow_dispatch:
+    inputs:
+      backup_key:
+        description: Optional explicit object key (defaults to the newest daily dump)
+        type: string
+        required: false
+
+concurrency:
+  group: restore-drill
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    name: Restore and verify
+    runs-on: ubuntu-24.04
+    environment: restore-drill
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.PRODUCTION_BACKUP_S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.PRODUCTION_BACKUP_S3_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.PRODUCTION_BACKUP_S3_REGION }}
+      AWS_PAGER: ""
+      S3_ENDPOINT: ${{ secrets.PRODUCTION_BACKUP_S3_ENDPOINT }}
+      S3_BUCKET: ${{ secrets.PRODUCTION_BACKUP_S3_BUCKET }}
+      RESTORE_DATABASE_URL: ${{ secrets.PRODUCTION_RESTORE_DATABASE_URL }}
+      BACKUP_KEY_INPUT: ${{ github.event.inputs.backup_key }}
+      # Must equal the Neon project's PostgreSQL major version.
+      PG_MAJOR: "17"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Install age
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq age
+      - name: Download the newest daily backup
+        run: |
+          set -euo pipefail
+          mkdir -p backups
+          if [ -n "$BACKUP_KEY_INPUT" ]; then
+            KEY="$BACKUP_KEY_INPUT"
+          else
+            KEY=$(aws s3api list-objects-v2 --bucket "$S3_BUCKET" --prefix daily/ --endpoint-url "$S3_ENDPOINT" \
+              --query 'sort_by(Contents,&Key)[-1].Key' --output text)
+          fi
+          case "$KEY" in
+            daily/*.dump.age) ;;
+            *) echo "::error::Refusing an unexpected backup key."; exit 1 ;;
+          esac
+          aws s3 cp "s3://$S3_BUCKET/$KEY" backups/latest.dump.age --endpoint-url "$S3_ENDPOINT" --only-show-errors
+          test -s backups/latest.dump.age
+          echo "Downloaded the newest daily backup."
+      - name: Write the age identity without printing it
+        env:
+          AGE_IDENTITY: ${{ secrets.RESTORE_AGE_IDENTITY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$AGE_IDENTITY" > "$RUNNER_TEMP/age.key"
+          echo "RESTORE_AGE_IDENTITY=$RUNNER_TEMP/age.key" >> "$GITHUB_ENV"
+      - name: Decrypt the dump
+        run: |
+          set -euo pipefail
+          age --decrypt --identity "$RESTORE_AGE_IDENTITY" --output backups/restore.dump backups/latest.dump.age
+          test -s backups/restore.dump
+      - name: Restore with the matching PostgreSQL client
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD/backups:/backups" "postgres:$PG_MAJOR" \
+            pg_restore --no-owner --no-privileges --exit-on-error \
+            --dbname "$RESTORE_DATABASE_URL" /backups/restore.dump
+      - name: Verify migrations and invariants
+        env:
+          BACKUP_FILE: backups/latest.dump.age
+          RESTORE_SKIP_RESTORE: "1"
+        run: npx tsx scripts/restore-drill.ts
+      - name: Upload the drill result (no data)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: restore-drill-result
+          path: ci/restore-drill.json
+          retention-days: 30
+          if-no-files-found: ignore

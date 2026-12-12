@@ -1,0 +1,91 @@
+name: Backup
+
+# Independent encrypted logical backup. Daily at 02:17 UTC; manual dispatch for
+# an extra recovery point before a risky migration. Dumps are encrypted with
+# age and uploaded to a private S3-compatible bucket; they are never uploaded as
+# workflow artifacts and the database URL is never printed.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: backup-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Encrypted production dump
+    runs-on: ubuntu-24.04
+    environment: production
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.PRODUCTION_BACKUP_S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.PRODUCTION_BACKUP_S3_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.PRODUCTION_BACKUP_S3_REGION }}
+      AWS_PAGER: ""
+      S3_ENDPOINT: ${{ secrets.PRODUCTION_BACKUP_S3_ENDPOINT }}
+      S3_BUCKET: ${{ secrets.PRODUCTION_BACKUP_S3_BUCKET }}
+      # Must equal the Neon project's PostgreSQL major version.
+      PG_MAJOR: "17"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install age
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq age
+      - name: Dump with a read-only role
+        env:
+          PGURL: ${{ secrets.PRODUCTION_BACKUP_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p backups
+          # Match the server major version without installing it on the runner.
+          docker run --rm -e PGURL -v "$PWD/backups:/backups" "postgres:$PG_MAJOR" \
+            sh -c 'pg_dump "$PGURL" --format=custom --no-owner --no-privileges --file=/backups/konnekt.dump'
+          test -s backups/konnekt.dump
+      - name: Encrypt with the offline-key public half
+        env:
+          AGE_PUBLIC_KEY: ${{ secrets.PRODUCTION_BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          DATE=$(date -u +%F)
+          age --encrypt --recipient "$AGE_PUBLIC_KEY" --output "backups/konnekt-$DATE.dump.age" backups/konnekt.dump
+          rm -f backups/konnekt.dump
+          test -s "backups/konnekt-$DATE.dump.age"
+          echo "DATE=$DATE" >> "$GITHUB_ENV"
+      - name: Upload daily backup
+        run: |
+          set -euo pipefail
+          aws s3 cp "backups/konnekt-$DATE.dump.age" \
+            "s3://$S3_BUCKET/daily/konnekt-$DATE.dump.age" \
+            --endpoint-url "$S3_ENDPOINT" --only-show-errors
+      - name: Keep one weekly copy
+        if: github.event_name == 'schedule'
+        run: |
+          set -euo pipefail
+          if [ "$(date -u +%u)" = "7" ]; then
+            WEEK=$(date -u +%G-W%V)
+            aws s3 cp "backups/konnekt-$DATE.dump.age" \
+              "s3://$S3_BUCKET/weekly/konnekt-$WEEK.dump.age" \
+              --endpoint-url "$S3_ENDPOINT" --only-show-errors
+          fi
+      - name: Prune to 7 daily and 4 weekly
+        run: |
+          set -euo pipefail
+          aws s3api list-objects-v2 --bucket "$S3_BUCKET" --endpoint-url "$S3_ENDPOINT" --output json > backups/listing.json
+          node scripts/backup-retention.mjs --daily-keep=7 --weekly-keep=4 < backups/listing.json > backups/delete.txt
+          while IFS= read -r key; do
+            [ -z "$key" ] && continue
+            echo "Pruning an expired backup object."
+            aws s3 rm "s3://$S3_BUCKET/$key" --endpoint-url "$S3_ENDPOINT" --only-show-errors
+          done < backups/delete.txt
+          rm -f backups/listing.json backups/delete.txt
+      - name: Record the recovery point
+        run: echo "Encrypted backup uploaded and retention applied for $DATE."
