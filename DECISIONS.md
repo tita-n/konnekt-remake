@@ -863,3 +863,38 @@ the hub and the calendar all exclude `REMOVED`, so a stale RSVP cannot resurrect
 it. The empty hub now says explicitly that nothing has been posted yet and,
 when the viewer is eligible, offers `Create event`; a new account still gets the
 explanation without the action.
+
+## Pilot readiness — production environment
+
+**Production is a separate Vercel project, not a second environment in the
+staging project.** The existing project keeps serving staging in its Production
+slot. Production has its own `production` GitHub Environment with a required
+reviewer, its own Neon project, Upstash database, Cloudinary key set, Turnstile
+widget, Ably app, VAPID keys, Resend domain, Sentry project and backup bucket.
+The staging deploy workflow is unchanged.
+
+**Production deploys are manual, tagged and backup-gated.** A deploy accepts a
+`v*` tag or an explicitly chosen full commit SHA that is already on `main` with
+a green CI run, requires the typed confirmation, and runs in the reviewed
+`production` environment. It validates the full production variable profile,
+requires a successful backup run younger than 26 hours, migrates with the
+unpooled URL, deploys, and runs the production smoke profile. There is no
+automatic production path.
+
+**The production profile is stricter than the boot check.** `check:env --
+production` additionally requires the scheduler secret, VAPID keys, Sentry,
+the exact Sentry ingest host and a security contact, and refuses staging-only
+variables such as `EMAIL_REDIRECT_TO`, `TURNSTILE_BYPASS=1` or a demo seed
+email. The boot check keeps its existing boot-critical set so staging behaves
+as before.
+
+**The CSP lists exact third-party hosts only.** Ably's documented REST,
+realtime and five fallback hosts are listed literally; the Sentry ingest host
+comes from `SENTRY_INGEST_HOST` (a bare hostname) so no `*.sentry.io` wildcard
+is needed. `frame-ancestors` stays `none`.
+
+**Production bootstrap is not the demo seed.** It creates one real university
+from workflow inputs, builds the academic tree from a CSV, and invites the first
+university and platform admins by single-use password link. It is idempotent,
+audited, refuses anything but an explicit production run, and never creates
+demo accounts or a shared password.
