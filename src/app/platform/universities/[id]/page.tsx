@@ -7,6 +7,7 @@ import { getPlatformUniversity } from "@/lib/services/platform";
 import { Card } from "@/components/ui/display";
 import { Badge, UniversityStatusBadge } from "@/components/admin/status-badge";
 import { FeaturesForm, InviteAdminForm, PlatformInviteCancel, StatusControls } from "@/components/platform/university-controls";
+import { UniversityBrakesForm } from "@/components/platform/brakes-form";
 import { buttonStyles } from "@/components/ui/button-styles";
 
 export const metadata: Metadata = { title: "University" };
@@ -98,6 +99,18 @@ export default async function PlatformUniversityPage({ params }: { params: Promi
                 featureFlags={university.featureFlags}
               />
             </div>
+          </Card>
+
+          <Card className="p-4">
+            <h2 className="text-h3 text-fg">Signup cap and kill switches</h2>
+            <p className="mb-3 mt-1 text-small text-fg-muted">
+              The cap counts verified and pending students. When it is reached, new sign-ups join the waitlist.
+            </p>
+            <UniversityBrakesForm
+              universityId={university.id}
+              signupCap={university.signupCap}
+              features={university.featureFlags}
+            />
           </Card>
 
           <Card className="p-4">

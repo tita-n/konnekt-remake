@@ -32,6 +32,7 @@ import { rateLimit } from "@/lib/security/rate-limit";
 import type { MessageAccessView } from "@/lib/messaging/client-types";
 import { enqueueNotification } from "@/lib/notifications/producers";
 import { isHiddenAuthor, loadRelationships, type SocialViewer } from "./social";
+import { assertWrite } from "./brakes";
 
 const NOT_AVAILABLE = "This conversation isn't available.";
 
@@ -1002,6 +1003,7 @@ export async function sendMessage(
   conversationId: string,
   input: SendInput,
 ): Promise<MessageView> {
+  await assertWrite("message", viewer.universityId);
   const db = tenantDb(viewer.universityId);
   const member = await requireMembership(db, viewer, conversationId);
   if (!canSend({ memberState: member.state as MemberState, conversationType: member.conversation.type })) {

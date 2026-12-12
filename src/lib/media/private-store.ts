@@ -4,6 +4,7 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { v2 as cloudinary } from "cloudinary";
 import { env, hasCloudinary, isProduction } from "@/lib/env";
+import { assertWrite } from "@/lib/services/brakes";
 
 /**
  * Private image storage for ID cards.
@@ -28,6 +29,7 @@ function configureCloudinary() {
 }
 
 export async function putPrivateImage(buffer: Buffer, folder: string): Promise<string> {
+  await assertWrite("upload");
   if (!configureCloudinary()) {
     if (isProduction) throw new Error("Private image storage is not configured");
     await mkdir(LOCAL_DIR, { recursive: true });

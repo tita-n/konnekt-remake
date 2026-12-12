@@ -91,6 +91,7 @@ import {
   type SocialViewer,
 } from "./social";
 import { authorizeAudience } from "./audience";
+import { assertWrite } from "./brakes";
 import { coverUrl } from "./events";
 import { followedIds } from "./follow";
 
@@ -913,6 +914,7 @@ export async function createComment(input: {
   parentId?: string | null;
 }): Promise<{ id: string; flagged: boolean }> {
   const viewer = input.viewer;
+  await assertWrite("comment", viewer.universityId);
   const young = viewer.accountAgeHours < 24;
   if (!viewer.contentLimitExempt) {
     const minute = await rateLimit(young ? "commentCreateYoung" : "commentCreate", viewer.userId, {
@@ -1565,6 +1567,7 @@ async function syncMentions(
 
 export async function createPost(input: CreatePostInput): Promise<{ id: string; flagged: boolean }> {
   const viewer = input.viewer;
+  await assertWrite("post", viewer.universityId);
   if (input.type === "REPOST") {
     return repostPost(viewer, input.repostOfId ?? "", input.body, input.idempotencyKey);
   }

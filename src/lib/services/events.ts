@@ -46,6 +46,7 @@ import { rateLimit } from "@/lib/security/rate-limit";
 import { loadCommunityAccessMap } from "./community-access";
 import { authorizeAudience } from "./audience";
 import { isHiddenAuthor, loadRelationships, type RelationshipSets, type SocialViewer } from "./social";
+import { assertWrite } from "./brakes";
 
 /**
  * Event service. All reads and writes go through tenantDb, and every read
@@ -849,6 +850,7 @@ export async function createEvent(
   viewer: SocialViewer,
   input: CreateEventInput,
 ): Promise<{ id: string }> {
+  await assertWrite("event", viewer.universityId);
   if (viewer.accountAgeHours < 24) {
     throw new SocialError("Your account must be at least 24 hours old before you can create an event.", 403, "account_too_new");
   }
@@ -1350,6 +1352,7 @@ export async function rsvpEvent(
   eventId: string,
   target: "GOING" | "INTERESTED",
 ): Promise<RsvpResult> {
+  await assertWrite("event", viewer.universityId);
   const limit = await rateLimit("eventRsvp", viewer.userId);
   if (!limit.success) throw new SocialError("You're RSVPing very quickly. Try again in a minute.", 429, "rate_limited");
   const db = tenantDb(viewer.universityId);
