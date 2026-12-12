@@ -1,0 +1,48 @@
+{
+  "ranAt": "2026-12-12T08:14:04.175Z",
+  "passed": true,
+  "durationSeconds": 1,
+  "source": "logical-dump",
+  "checks": [
+    {
+      "name": "pg_restore",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "database reachable",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "migration readiness",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "required tables",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "at least one university",
+      "passed": true,
+      "detail": "count 1"
+    },
+    {
+      "name": "at least one platform admin",
+      "passed": true,
+      "detail": "count 1"
+    },
+    {
+      "name": "every community has an active owner",
+      "passed": true,
+      "detail": "0 without an owner"
+    },
+    {
+      "name": "data present",
+      "passed": true,
+      "detail": "users 60, posts 523, communities 30"
+    }
+  ]
+}

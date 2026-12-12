@@ -32,6 +32,8 @@
     "smoke:production": "node scripts/smoke-production.mjs",
     "bootstrap:production": "tsx scripts/production-bootstrap.ts",
     "check:recovery": "node scripts/check-recovery-point.mjs",
+    "backup:retention": "node scripts/backup-retention.mjs",
+    "restore:drill": "tsx scripts/restore-drill.ts",
     "verify:staging": "node scripts/staging-verify.mjs",
     "bootstrap:staging": "tsx scripts/staging-bootstrap.ts",
     "check:pwa": "node scripts/check-pwa.mjs",

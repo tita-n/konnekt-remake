@@ -924,3 +924,31 @@ successful scheduler workflow run, documented in `docs/OBSERVABILITY.md`.
 **Error logs carry a type and a bounded code, nothing else.** Service error
 paths use `redactedLogLine`; a test scans those paths and fails if a raw error
 object or `error.message` reaches `console.error`.
+
+## Pilot readiness — backups and recovery
+
+**Neon's free plan is a 6-hour, 1 GB-change history window, not a backup.**
+That was verified on 12 December 2026 from Neon's plans page and free-plan FAQ
+and recorded in `docs/BACKUPS.md`. It gives fast recovery inside six hours; the
+independent daily dump is what covers anything older, a lost project or a
+departure from Neon.
+
+**Backups are encrypted before they leave the runner.** A read-only database
+role is dumped with `pg_dump`, encrypted to an age public key, and uploaded to a
+private S3-compatible bucket. The private key stays offline; only the public
+key is a secret. Dumps are never workflow artifacts. Retention is explicit (7
+daily, 4 weekly) and pruned by a tested selector rather than a provider
+lifecycle rule.
+
+**The restore drill is a real gate, not a checkbox.** It restores into a scratch
+database, compares the applied migration with the build manifest, checks
+required tables and requires at least one university, one platform admin and an
+active owner for every community. It writes counts and booleans only. The first
+local run caught a genuinely stale local database and, after migrating it,
+passed; `ci/restore-drill.json` records that result. Automated production drills
+use a separate reviewed `restore-drill` environment for the age identity so the
+primary key can stay offline.
+
+**Recovery objectives are stated honestly.** Up to 24 hours of loss for the
+logical backup path, 6 hours only while the Neon window holds, 15–45 minutes for
+a recent branch restore and 1–3 hours for a full logical restore.
