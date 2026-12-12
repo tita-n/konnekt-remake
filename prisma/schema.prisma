@@ -76,6 +76,13 @@ enum WaitlistKind {
   STUDENT
 }
 
+enum SupportCaseStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
 enum Visibility {
   EVERYONE
   UNIVERSITY
@@ -1279,6 +1286,27 @@ model IdempotencyRecord {
 
   @@unique([userId, key])
   @@index([createdAt])
+}
+
+/// A support request. Visible to the university's admins and every platform
+/// admin. Never stores a password or an ID photo; an optional screenshot uses
+/// the normal private-media path.
+model SupportCase {
+  id            String            @id @default(cuid())
+  universityId  String?
+  userId        String?
+  email         String
+  category      String
+  description   String
+  screenshotRef String?
+  status        SupportCaseStatus @default(OPEN)
+  internalNotes String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([status, createdAt])
+  @@index([universityId, createdAt])
+  @@index([email])
 }
 
 model WaitlistEntry {

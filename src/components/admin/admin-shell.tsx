@@ -12,6 +12,7 @@ import {
   Megaphone,
   Home,
   Layers,
+  LifeBuoy,
   MessagesSquare,
   Settings,
   ShieldCheck,
@@ -66,6 +67,7 @@ export function AdminShell({
     { href: "/admin/academic", label: "Academic structure", icon: Layers, adminOnly: true },
     { href: "/admin/officers", label: "Officers", icon: ShieldCheck, adminOnly: true },
     { href: "/admin/team", label: "Team", icon: ShieldCheck, adminOnly: true },
+    { href: "/admin/support", label: "Support", icon: LifeBuoy, adminOnly: true },
     { href: "/admin/settings", label: "Settings", icon: Settings, adminOnly: true },
   ];
   const visible = nav.filter(

@@ -104,6 +104,7 @@ export const POLICIES = {
   testNotification: { limit: 5, windowSeconds: 24 * 60 * 60 },
   notificationDispatcher: { limit: 30, windowSeconds: 10 * 60 },
   eventReminderCron: { limit: 30, windowSeconds: 10 * 60 },
+  support: { limit: 5, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, Policy>;
 
 export type PolicyName = keyof typeof POLICIES;
@@ -200,6 +201,7 @@ export const POLICY_KINDS = {
   testNotification: "write",
   notificationDispatcher: "write",
   eventReminderCron: "write",
+  support: "write",
 } as const satisfies Record<PolicyName, PolicyKind>;
 
 export interface LimitResult {

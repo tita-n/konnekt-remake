@@ -922,3 +922,17 @@ export async function updateUniversitySettings(input: {
 
 /** Accept/decline a decision is in verification.ts; re-export reason type labels. */
 export type { DecisionReason, UserStatus };
+
+/** Launch-checklist counts. Reads only; no tenant data leaves this function. */
+export async function getOnboardingSnapshot(universityId: string) {
+  const db = tenantDb(universityId);
+  const [campus, announcements, posts] = await Promise.all([
+    platformDb.university.findUniqueOrThrow({
+      where: { id: universityId },
+      select: { policyVersion: true, accentColor: true },
+    }),
+    db.announcement.count(),
+    db.post.count(),
+  ]);
+  return { policyVersion: campus.policyVersion, accentColor: campus.accentColor, announcements, posts };
+}
