@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { AppearanceProvider } from "@/components/providers/appearance-provider";
 import { ToastProvider } from "@/components/providers/toast-provider";
 import { OfflineBanner, PwaProvider } from "@/components/pwa/pwa-provider";
+import { SiteNotice } from "@/components/app/site-notice";
 import "./globals.css";
 
 // Self-hosted variable fonts. Building with next/font/google requires a
@@ -89,6 +90,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               Skip to content
             </a>
             <OfflineBanner />
+            <SiteNotice />
             {children}
           </ToastProvider>
         </AppearanceProvider>

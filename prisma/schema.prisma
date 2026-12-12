@@ -391,6 +391,8 @@ model University {
   timezone            String           @default("Africa/Lagos")
   /// Required consent version for this university's signup, e.g. "2026-01-01"
   policyVersion       String           @default("2026-01-01")
+  /// Verified + pending students stop new sign-ups at this number.
+  signupCap           Int              @default(500)
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
@@ -1279,6 +1281,20 @@ model IdempotencyRecord {
 
   @@unique([userId, key])
   @@index([createdAt])
+}
+
+/// Singleton platform-wide controls: read-only mode, global kill switches and
+/// the site-wide notice banner. Platform admins only; audited on every change.
+model PlatformControl {
+  id             String   @id @default("global")
+  readOnly       Boolean  @default(false)
+  /// { posting, comments, messaging, events, uploads, notifications, push, signups }
+  features       Json     @default("{}")
+  bannerMessage  String?
+  /// INFO, WARNING or CRITICAL
+  bannerSeverity String   @default("INFO")
+  updatedById    String?
+  updatedAt      DateTime @updatedAt
 }
 
 model WaitlistEntry {
