@@ -7,6 +7,7 @@ import { withTenantTransaction } from "@/lib/db/tenant";
 import { hmac, randomToken, safeEqual, sha256 } from "@/lib/crypto";
 import { hashPassword } from "@/lib/auth/password";
 import { writeAudit } from "@/lib/audit";
+import { redactedLogLine } from "@/lib/observability/log-redaction";
 import { normalizeMatric, validateMatric } from "@/lib/domain/matric";
 import { isStudentEmail } from "@/lib/domain/student-email";
 import { academicStudentPath, type AcademicPathRow } from "./student-path";
@@ -375,7 +376,7 @@ export async function completeSignup(draftId: string, emailVerified: boolean): P
   } catch (error) {
     const message = uniqueError(error);
     if (message) return { ok: false, error: message };
-    console.error("[signup] completion failed", error instanceof Error ? error.message : "unknown");
+    console.error(redactedLogLine("[signup] completion failed", error));
     return { ok: false, error: "We could not create your account. Please try again." };
   }
 }

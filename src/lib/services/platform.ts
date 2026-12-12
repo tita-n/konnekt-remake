@@ -6,6 +6,7 @@ import { checkAccentContrast } from "@/lib/domain/color";
 import { sha256, randomToken } from "@/lib/crypto";
 import { sendUniversityInvite } from "@/lib/email";
 import { writeAudit } from "@/lib/audit";
+import { redactedLogLine } from "@/lib/observability/log-redaction";
 import { DEFAULT_LABELS, parseFeatureFlags, parseLabels } from "./universities";
 import { PAGE_SIZE } from "./admin";
 
@@ -236,7 +237,7 @@ export async function createUniversity(
     }
     return { ok: true, universityId: university.id };
   } catch (error) {
-    console.error("[platform] create university failed", error instanceof Error ? error.message : "unknown");
+    console.error(redactedLogLine("[platform] create university failed", error));
     return { ok: false, error: "Could not create that university." };
   }
 }

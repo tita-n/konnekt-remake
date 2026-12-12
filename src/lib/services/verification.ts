@@ -8,6 +8,7 @@ import { DECISION_REASON_LABELS } from "@/lib/validation/schemas";
 import { deletePrivateImage } from "@/lib/media/private-store";
 import { sendVerificationDecision, sendVouchRequest } from "@/lib/email";
 import { writeAudit } from "@/lib/audit";
+import { redactedLogLine } from "@/lib/observability/log-redaction";
 import { revokeAllSessions } from "@/lib/auth/session";
 import { enqueueNotification } from "@/lib/notifications/producers";
 
@@ -98,7 +99,7 @@ export async function submitIdVerification(input: {
       return { ok: false, error: "You already have a request under review." };
     }
     await deletePrivateImage(input.idImageRef);
-    console.error("[verification] submit failed", error instanceof Error ? error.message : "unknown");
+    console.error(redactedLogLine("[verification] submit failed", error));
     return { ok: false, error: "We couldn't submit that request. Try again." };
   }
 
@@ -277,7 +278,7 @@ export async function decideVerification(input: DecisionInput): Promise<{ ok: bo
     const message = error instanceof Error ? error.message : "";
     if (message === "ALREADY_DECIDED") return { ok: false, error: "Someone else just decided this request." };
     if (message === "BAD_STATUS") return { ok: false, error: "That student's account cannot be approved right now." };
-    console.error("[verification] decision failed", error);
+    console.error(redactedLogLine("[verification] decision failed", error));
     return { ok: false, error: "Could not save that decision. Try again." };
   }
 
