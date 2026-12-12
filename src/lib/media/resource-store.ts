@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { v2 as cloudinary } from "cloudinary";
+import { assertWrite } from "@/lib/services/brakes";
 import {
   ALLOWED_RESOURCE_MIME,
   MAX_RESOURCE_BYTES,
@@ -84,6 +85,7 @@ export async function storeResourceFile(input: {
   contentType: string;
   bytes: Buffer;
 }): Promise<StoredResource> {
+  await assertWrite("upload");
   if (input.bytes.length === 0) throw new Error("That file is empty.");
   if (input.bytes.length > MAX_RESOURCE_BYTES) throw new Error("Files can be up to 10 MB.");
   const extension = resourceExtension(input.filename);

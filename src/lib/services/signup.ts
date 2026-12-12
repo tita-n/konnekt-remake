@@ -11,6 +11,7 @@ import { redactedLogLine } from "@/lib/observability/log-redaction";
 import { normalizeMatric, validateMatric } from "@/lib/domain/matric";
 import { isStudentEmail } from "@/lib/domain/student-email";
 import { academicStudentPath, type AcademicPathRow } from "./student-path";
+import { assertWrite, getSignupCapacity, joinCapacityWaitlist, WriteBlockedError } from "./brakes";
 
 const SIGNUP_COOKIE = "konnekt_signup";
 export const SIGNUP_CSRF_COOKIE = "konnekt_signup_csrf";
@@ -308,6 +309,24 @@ export async function completeSignup(draftId: string, emailVerified: boolean): P
   const university = await platformDb.university.findUnique({ where: { id: draft.universityId } });
   if (!university || university.status !== "ACTIVE") {
     return { ok: false, error: "That university is no longer accepting sign-ups." };
+  }
+
+  try {
+    await assertWrite("signup", draft.universityId);
+  } catch (error) {
+    if (error instanceof WriteBlockedError) return { ok: false, error: error.message };
+    throw error;
+  }
+
+  // The cap protects the free tiers. Verified students already here are not
+  // affected; a new person joins the existing student waitlist instead.
+  const capacity = await getSignupCapacity(draft.universityId);
+  if (capacity.reached) {
+    if (draft.pendingEmail) await joinCapacityWaitlist(draft.pendingEmail);
+    return {
+      ok: false,
+      error: "Your campus is at capacity for now. You're on the waitlist and we'll email you when a place opens.",
+    };
   }
 
   const verifiedByStudentEmail =

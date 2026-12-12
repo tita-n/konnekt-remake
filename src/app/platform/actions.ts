@@ -20,6 +20,8 @@ import {
 } from "@/lib/services/platform-users";
 import type { Role } from "@prisma/client";
 import type { FormState } from "@/lib/action-state";
+import { FEATURE_KEYS, type FeatureKey } from "@/lib/domain/brakes";
+import { setPlatformControls, setUniversityControls } from "@/lib/services/brakes";
 
 const createSchema = z.object({
   name: universityNameSchema,
@@ -222,4 +224,77 @@ export async function platformRevokeRoleAction(prev: FormState, formData: FormDa
   if (!result.ok) return { error: result.error };
   revalidatePath(`/platform/users/${parsed.data.userId}`);
   return { ok: true, message: "Role removed. Their sessions were revoked." };
+}
+
+/* ------------------------------ Pilot brakes ------------------------------- */
+
+const controlsSchema = z.object({
+  readOnly: z.boolean(),
+  bannerMessage: z.string().trim().max(280).optional().default(""),
+  bannerSeverity: z.enum(["INFO", "WARNING", "CRITICAL"]),
+  reason: z.string().trim().min(3, "Add a reason for the audit log.").max(300),
+});
+
+export async function setControlsAction(prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requirePlatformAdmin();
+  const parsed = controlsSchema.safeParse({
+    readOnly: formData.get("readOnly") === "on",
+    bannerMessage: String(formData.get("bannerMessage") ?? ""),
+    bannerSeverity: String(formData.get("bannerSeverity") ?? "INFO"),
+    reason: String(formData.get("reason") ?? ""),
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue?.message ?? "Check the form.", field: String(issue?.path[0] ?? "") };
+  }
+  const features = Object.fromEntries(
+    FEATURE_KEYS.map((key) => [key, formData.get(`feature_${key}`) === "on"]),
+  ) as Partial<Record<FeatureKey, boolean>>;
+  try {
+    await setPlatformControls({
+      actorId: admin.id,
+      readOnly: parsed.data.readOnly,
+      features,
+      bannerMessage: parsed.data.bannerMessage || null,
+      bannerSeverity: parsed.data.bannerSeverity,
+      reason: parsed.data.reason,
+    });
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Could not save the controls." };
+  }
+  revalidatePath("/");
+  revalidatePath("/platform/controls");
+  revalidatePath("/platform");
+  return { ok: true, message: parsed.data.readOnly ? "Read-only mode is on." : "Controls saved." };
+}
+
+const universityBrakesSchema = z.object({
+  universityId: z.string().min(1),
+  signupCap: z.coerce.number().int().min(1).max(100_000),
+  reason: z.string().trim().min(3, "Add a reason for the audit log.").max(300),
+});
+
+export async function setUniversityBrakesAction(prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requirePlatformAdmin();
+  const parsed = universityBrakesSchema.safeParse({
+    universityId: formData.get("universityId"),
+    signupCap: formData.get("signupCap"),
+    reason: formData.get("reason"),
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue?.message ?? "Check the form.", field: String(issue?.path[0] ?? "") };
+  }
+  const features = Object.fromEntries(
+    FEATURE_KEYS.map((key) => [key, formData.get(`feature_${key}`) === "on"]),
+  ) as Partial<Record<FeatureKey, boolean>>;
+  try {
+    await setUniversityControls({ actorId: admin.id, ...parsed.data, features });
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Could not save the brakes." };
+  }
+  revalidatePath(`/platform/universities/${parsed.data.universityId}`);
+  revalidatePath("/platform/universities");
+  revalidatePath("/admin");
+  return { ok: true, message: "Signup cap and switches saved." };
 }

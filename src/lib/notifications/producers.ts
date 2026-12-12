@@ -3,6 +3,7 @@ import type { NotificationCategory, NotificationKind, Prisma } from "@prisma/cli
 import { tenantDb, type TenantClient } from "@/lib/db/tenant";
 import { KIND_CATEGORY, MENTION_RECIPIENT_CAP, NOTIFICATION_RETENTION_DAYS, type PreferenceShape } from "./catalog";
 import { scheduleOutboxDelivery } from "./schedule";
+import { assertWrite } from "@/lib/services/brakes";
 
 /**
  * Producer side of the notification outbox.
@@ -63,6 +64,13 @@ export async function enqueueNotification(
   db: TenantClient,
   input: EnqueueInput,
 ): Promise<{ id: string } | null> {
+  // A switched-off notifications category skips the outbox row; the business
+  // write has already committed and must not fail because of a preference.
+  try {
+    await assertWrite("notification", input.universityId);
+  } catch {
+    return null;
+  }
   const recipients = [...new Set(input.payload.recipients.filter(Boolean))];
   if (recipients.length === 0 && !input.payload.broadcast) return null;
   const capped =

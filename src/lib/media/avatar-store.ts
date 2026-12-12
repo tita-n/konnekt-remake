@@ -4,12 +4,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { v2 as cloudinary } from "cloudinary";
 import { env, hasCloudinary, isProduction } from "@/lib/env";
+import { assertWrite } from "@/lib/services/brakes";
 
 /**
  * Avatars are public images (unlike ID cards). Cloudinary in deployed
  * environments; a local directory in development.
  */
 export async function putPublicAvatar(buffer: Buffer): Promise<string> {
+  await assertWrite("upload");
   if (!hasCloudinary) {
     if (isProduction) throw new Error("Avatar storage is not configured");
     const dir = path.join(process.cwd(), "public", "uploads", "avatars");

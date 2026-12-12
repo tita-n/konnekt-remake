@@ -63,6 +63,7 @@ export interface PlatformUniversity {
   vouchingEnabled: boolean;
   matricPattern: string;
   policyVersion: string;
+  signupCap: number;
   createdAt: Date;
   userCount: number;
   pendingCount: number;
@@ -83,6 +84,7 @@ function toPlatformUniversity(row: {
   vouchingEnabled: boolean;
   matricPattern: string;
   policyVersion: string;
+  signupCap: number;
   createdAt: Date;
   _count: { users: number; verificationRequests: number };
 }): PlatformUniversity {
@@ -101,6 +103,7 @@ function toPlatformUniversity(row: {
     vouchingEnabled: row.vouchingEnabled,
     matricPattern: row.matricPattern,
     policyVersion: row.policyVersion,
+    signupCap: row.signupCap,
     createdAt: row.createdAt,
     userCount: row._count.users,
     pendingCount: row._count.verificationRequests,
@@ -138,6 +141,7 @@ export async function listPlatformUniversities(filters: { q?: string; status?: U
       vouchingEnabled: true,
       matricPattern: true,
       policyVersion: true,
+      signupCap: true,
       createdAt: true,
       _count: { select: { users: true, verificationRequests: true } },
     },
@@ -163,6 +167,7 @@ export async function getPlatformUniversity(id: string) {
       vouchingEnabled: true,
       matricPattern: true,
       policyVersion: true,
+      signupCap: true,
       createdAt: true,
       _count: { select: { users: true, verificationRequests: true } },
       users: {

@@ -924,3 +924,28 @@ successful scheduler workflow run, documented in `docs/OBSERVABILITY.md`.
 **Error logs carry a type and a bounded code, nothing else.** Service error
 paths use `redactedLogLine`; a test scans those paths and fails if a raw error
 object or `error.message` reaches `console.error`.
+
+## Pilot readiness — brakes
+
+**Capacity is a first-class university setting.** `University.signupCap`
+defaults to 500 and counts VERIFIED plus PENDING students. At the cap a new
+sign-up joins the existing student waitlist and the person is told plainly;
+verified students already on the campus are unaffected.
+
+**Kill switches are server-side and audited.** A singleton `PlatformControl`
+row holds global read-only mode, the global switches and the notice banner;
+each university's `featureFlags` holds its own switches. The decision is a pure
+function (`src/lib/domain/brakes.ts`) used by `assertWrite` in the post,
+comment, message, event/RSVP, upload, notification and signup paths, with global
+precedence over the campus switch. Every change requires a reason and writes an
+audit row. Read-only mode still permits authentication, account export, account
+deletion, appeals and support.
+
+**The switch is cached for five seconds.** Brakes are read on the write path,
+so a small per-instance cache keeps the database cost negligible while a flip
+becomes effective across instances within seconds. Every admin write invalidates
+the cache immediately.
+
+**The notice banner is plain text, set by a platform admin.** It renders for
+everyone, never contains user content, and is limited to 280 characters with
+INFO/WARNING/CRITICAL severity.
