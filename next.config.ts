@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import withSerwistInit from "@serwist/next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const withSerwist = withSerwistInit({
   swSrc: "src/app/sw.ts",
@@ -16,6 +17,11 @@ const withSerwist = withSerwistInit({
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Inlined at build so browser Sentry tags the release without exposing any
+  // other environment value.
+  env: {
+    NEXT_PUBLIC_APP_RELEASE: process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "",
+  },
   devIndicators: false,
   // Ably ships an ES5 browser bundle that Next's SWC pass mis-parses when it is
   // treated as an external node module; transpiling keeps it in the client graph.
@@ -54,4 +60,22 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withSerwist(nextConfig);
+const baseConfig = withSerwist(nextConfig);
+
+// Source maps are uploaded only when the production build supplies the Sentry
+// token, and deleted from the output after upload so they are never served.
+// Local, CI and staging builds skip the wrapper entirely.
+const sentryConfigured = Boolean(
+  process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT,
+);
+
+export default sentryConfigured
+  ? withSentryConfig(baseConfig, {
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      silent: true,
+      widenClientFileUpload: true,
+      sourcemaps: { deleteSourcemapsAfterUpload: true },
+    })
+  : baseConfig;

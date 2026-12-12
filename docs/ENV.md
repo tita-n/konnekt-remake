@@ -25,8 +25,11 @@ Copy `.env.example` to `.env` (or `.env.local`). Never commit real secrets. Only
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | — | Sliding-window rate limits. Without them development uses an in-memory limiter. |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | — | Rendered in the login/signup widget. |
 | `TURNSTILE_SECRET_KEY` | — | Server verification of Turnstile tokens. |
-| `NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN` | — | Error monitoring. |
-| `SENTRY_ENVIRONMENT` | — | Sentry environment label. |
+| `NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN` | — | Error monitoring. Sentry is inert when both are unset. |
+| `SENTRY_ENVIRONMENT` | — | Sentry environment label (`production` in production). |
+| `SENTRY_INGEST_HOST` | — | Exact DSN hostname for the CSP, e.g. `o123.ingest.sentry.io`. Required by `check:env -- production`; no scheme or wildcard. |
+| `SENTRY_AUTH_TOKEN` / `SENTRY_ORG` / `SENTRY_PROJECT` | — | Build-time source-map upload only. When absent, the build skips the Sentry wrapper and serves no source maps. |
+| `SECURITY_CONTACT_EMAIL` | — | Contact published in `/.well-known/security.txt`; validated by the production profile. |
 | `SEED_PLATFORM_ADMIN_EMAIL` | `admin@konnekt.ng` | Platform admin created by the seed. |
 | `ANNOUNCEMENT_CRON_SECRET` | — | Bearer/query secret for `/api/cron/announcements`. Leave unset to keep the cron endpoint closed; feed reads still publish due announcements lazily. |
 | `PERF_TRACE_SECRET` | — | Opt-in performance tracing. A request with `X-Perf-Trace` equal to this value gets a `Server-Timing` header and one structured JSON line; without it the trace is completely inert. Also protects `GET /api/diagnostics/region` (404 otherwise). Set it on staging only. |

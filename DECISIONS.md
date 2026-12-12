@@ -898,3 +898,29 @@ from workflow inputs, builds the academic tree from a CSV, and invites the first
 university and platform admins by single-use password link. It is idempotent,
 audited, refuses anything but an explicit production run, and never creates
 demo accounts or a shared password.
+
+## Pilot readiness — observability
+
+**Sentry is inert by default and scrubs before sending.** Without a DSN no SDK
+is initialised. Browser Sentry loads as a separate chunk only when a DSN is
+present, so the shared First Load budget stays within +10% of baseline; the
+server SDK initialises at the server-only Prisma boundary rather than in the
+instrumentation hook, which keeps the edge middleware dependency-free. Errors
+sample at 100%, traces at 5%, session replay is never installed, and
+`sendDefaultPii` stays off.
+
+**Scrubbing is a deny list plus an allow list.** Cookies, request bodies,
+query strings, user objects, headers outside a four-name allow list, free-text
+messages and exception values, breadcrumb data, stack-frame variables and every
+URL identifier are removed. URLs become route templates. The Sentry ingest host
+is a bare `SENTRY_INGEST_HOST` value in the CSP, never a wildcard.
+
+**The public health probe is deliberately unintelligent.** `/api/health/public`
+returns only `status` and a short build id; the detailed migration/adapter
+readiness stays on `/api/health` for operators. An external free uptime monitor
+watches the public endpoint, and the scheduler heartbeat is the newest
+successful scheduler workflow run, documented in `docs/OBSERVABILITY.md`.
+
+**Error logs carry a type and a bounded code, nothing else.** Service error
+paths use `redactedLogLine`; a test scans those paths and fails if a raw error
+object or `error.message` reaches `console.error`.

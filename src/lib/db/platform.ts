@@ -1,5 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import { recordDbQuery } from "@/lib/perf/trace";
+// Initialise server error monitoring at the server-only data boundary. It is
+// inert without a DSN and is unreachable from the edge middleware.
+import "@/lib/observability/sentry-server-init";
 
 /**
  * The unscoped Prisma client. Tenant-facing code must NOT import this module —
