@@ -201,3 +201,17 @@ export function lastOutboxMessage(email?: string): OutboxMessage | undefined {
   }
   return outbox[0];
 }
+
+export async function sendSupportConfirmation(to: string, caseId: string): Promise<void> {
+  const body = [
+    paragraph("We have your message and a person will read it. You do not need to send it again."),
+    paragraph(`Your reference is ${caseId}. Replies come from a real person to this address.`),
+    paragraph("If someone is in immediate danger, contact your campus security or local emergency services first."),
+  ].join("");
+  await deliver({
+    to,
+    subject: "We received your Konnekt support message",
+    html: layout("We have your message", body),
+    text: `We have your message and a person will read it.\n\nYour reference is ${caseId}. Replies come from a real person to this address.\n\nIf someone is in immediate danger, contact your campus security or local emergency services first.`,
+  });
+}
