@@ -8,6 +8,8 @@ const root = process.cwd();
 const deploy = readFileSync(path.join(root, ".github/workflows/deploy-production.yml"), "utf8");
 const bootstrap = readFileSync(path.join(root, ".github/workflows/bootstrap-production.yml"), "utf8");
 const stagingDeploy = readFileSync(path.join(root, ".github/workflows/deploy.yml"), "utf8");
+const restoreDrill = readFileSync(path.join(root, ".github/workflows/restore-drill.yml"), "utf8");
+const adminRecovery = readFileSync(path.join(root, ".github/workflows/admin-recovery.yml"), "utf8");
 const vercel = JSON.parse(readFileSync(path.join(root, "vercel.json"), "utf8"));
 const middleware = readFileSync(path.join(root, "src/middleware.ts"), "utf8");
 
@@ -82,6 +84,45 @@ describe("production bootstrap workflow", () => {
     expect(bootstrap.indexOf("npx prisma migrate deploy")).toBeLessThan(
       bootstrap.indexOf("scripts/production-bootstrap.ts"),
     );
+  });
+});
+
+describe("elevated workflow approval gate", () => {
+  it("opens an approval issue and waits for an allowlisted comment", () => {
+    for (const workflow of [deploy, restoreDrill, adminRecovery]) {
+      expect(workflow).toContain("scripts/deploy-approval.mjs request");
+      expect(workflow).toContain("scripts/deploy-approval.mjs wait");
+      expect(workflow).toContain("vars.DEPLOY_APPROVERS");
+      expect(workflow).toContain('APPROVAL_WINDOW_MINUTES: "30"');
+      expect(workflow).toContain("--deadline=");
+    }
+  });
+
+  it("uses only the built-in token and scopes issue writes to the gate", () => {
+    for (const workflow of [deploy, restoreDrill, adminRecovery]) {
+      expect(workflow).toContain("issues: write");
+      expect(workflow).not.toContain("pull_request_target");
+    }
+    expect(deploy).toContain("contents: read\n  actions: read");
+    expect(restoreDrill).toContain("permissions:\n  contents: read\n");
+    expect(adminRecovery).toContain("permissions:\n  contents: read\n");
+  });
+
+  it("runs every mutating job only after approval", () => {
+    for (const workflow of [deploy, restoreDrill, adminRecovery]) {
+      expect(workflow).toMatch(/needs: (approval|\[guard, approval\])/);
+    }
+    expect(deploy.indexOf("  approval:")).toBeLessThan(deploy.indexOf("  validate:"));
+    expect(restoreDrill.indexOf("  approval:")).toBeLessThan(restoreDrill.indexOf("  drill:"));
+    expect(adminRecovery.indexOf("  approval:")).toBeLessThan(adminRecovery.indexOf("  recover:"));
+  });
+
+  it("records actor, commit, approver and time in the deploy log", () => {
+    const script = readFileSync(path.join(root, "scripts/deploy-approval.mjs"), "utf8");
+    expect(script).toContain("deploy-log");
+    for (const field of ["requestedBy", "commit", "approvedBy", "approvedAt", "version"]) {
+      expect(script).toContain(field);
+    }
   });
 });
 

@@ -6,20 +6,21 @@ changes that project. Follow the order below and keep staging untouched.
 
 The app lives at **https://getkonnekt.com** (apex). `www` redirects to the apex
 and Vercel terminates TLS. The production deploy is manual only, through
-`.github/workflows/deploy-production.yml`, in the GitHub `production`
-environment with a **required reviewer**.
+`.github/workflows/deploy-production.yml`. It needs a human approval before any
+step runs: GitHub's environment **required reviewer** where the plan provides
+it, and the workflow's own **approval issue** on every plan. See §4.
 
 ## 1. Resources to create
 
 | Resource | What to create | Why separate |
 | --- | --- | --- |
 | Vercel | A new project connected to this repository. Do **not** enable automatic Git deployments. Production and Preview variables are set on this project only. | A deploy or rollback in one environment can never move the other. |
-| Neon | A new production project (or a dedicated root branch in a separate project) with its own database. Copy the **pooled** connection string and the **unpooled** connection string. Region: same continent as the functions (EU, `fra1`). | Separate storage, compute quota, branches and restore history. |
+| Neon | A **separate production project** with its own database. Copy the **pooled** connection string and the **unpooled** connection string. Region: same continent as the functions (EU, `fra1`). | Neon documents a project as "fully isolated, with separate data and credentials", with project-level settings such as the restore history window and IP Allow rules applying to every branch in it ([object model](https://neon.com/docs/concepts/the-object-model), [projects](https://neon.com/docs/manage/projects)). A separate project is recommended over a branch of the staging project: a staging mistake cannot consume production's restore history, share its credentials or be restored over it. |
 | Upstash Redis | A new Redis database in the same region as the Vercel functions (`eu-west-1` / Frankfurt). Copy the REST URL and token. | Staging can exhaust rate-limit quota without touching production. |
 | Cloudinary | A new API key set. Put every production upload under the folder prefix `konnekt-prod/` (staging stays `konnekt/`). | Quota and deletion blast radius. See the trade-off below. |
 | Cloudflare Turnstile | A new widget whose hostname is `getkonnekt.com` and `www.getkonnekt.com`. Copy the site key and secret key. | A leaked or bypassed staging widget cannot protect production. |
 | Ably | A new app and a server key with **publish** and **token** capabilities. | Monthly message and MAU quotas are per app. |
-| Web Push | New VAPID keys generated with `npm run vapid:keys` and stored only as secrets. | Rotating keys invalidates subscriptions; never share keys across environments. |
+| Web Push | **New VAPID keys for production**, generated with `npm run vapid:keys` and stored only as secrets. Staging keeps its own pair. | Each environment needs its own VAPID pair; staging and production must differ. Reusing one pair lets a staging subscription receive production push and makes key rotation a two-environment outage. Rotating keys invalidates existing subscriptions. |
 | Resend | A verified sending domain `getkonnekt.com` (see §3). A new API key restricted to sending. | Sender reputation and bounce handling stay separate. |
 | Sentry | A new project (platform: Next.js) in the same region as the data. Copy the DSN, note the exact ingest host. | Error volume and data retention are per project. |
 | Object storage | A private S3-compatible bucket for encrypted logical backups (Cloudflare R2 or Backblaze B2). | Independent of Neon. Created in the backups step; the deploy workflow refuses without a recent successful backup. |
@@ -63,8 +64,8 @@ Values are never printed by any script. Generate `AUTH_SECRET`,
 | `TURNSTILE_BYPASS` | `0` | — | `TURNSTILE_BYPASS` |
 | `REALTIME_MODE` | `ably` (or `polling` deliberately) | `PRODUCTION_REALTIME_MODE` | `REALTIME_MODE` |
 | `ABLY_API_KEY` | Ably app → API Keys (`name:secret`) | `PRODUCTION_ABLY_API_KEY` | `ABLY_API_KEY` |
-| `VAPID_PUBLIC_KEY` | `npm run vapid:keys` | `PRODUCTION_VAPID_PUBLIC_KEY` | `VAPID_PUBLIC_KEY` |
-| `VAPID_PRIVATE_KEY` | `npm run vapid:keys` | `PRODUCTION_VAPID_PRIVATE_KEY` | `VAPID_PRIVATE_KEY` |
+| `VAPID_PUBLIC_KEY` | `npm run vapid:keys` in the production environment only; never the staging pair | `PRODUCTION_VAPID_PUBLIC_KEY` | `VAPID_PUBLIC_KEY` |
+| `VAPID_PRIVATE_KEY` | the same `npm run vapid:keys` run as the public key | `PRODUCTION_VAPID_PRIVATE_KEY` | `VAPID_PRIVATE_KEY` |
 | `VAPID_SUBJECT` | `mailto:hello@getkonnekt.com` | `PRODUCTION_VAPID_SUBJECT` | `VAPID_SUBJECT` |
 | `NOTIFICATION_DISPATCH_SECRET` | `openssl rand -base64 48` | `PRODUCTION_NOTIFICATION_DISPATCH_SECRET` | `NOTIFICATION_DISPATCH_SECRET` |
 | `ANNOUNCEMENT_CRON_SECRET` | `openssl rand -base64 48` | `PRODUCTION_ANNOUNCEMENT_CRON_SECRET` | `ANNOUNCEMENT_CRON_SECRET` |
@@ -125,19 +126,67 @@ the `send` return-path subdomain so it cannot conflict with any future apex mail
 Change its `Contact:` and `Expires:` lines to the address you supply
 (`SECURITY_CONTACT_EMAIL` documents the same value for operators).
 
-## 4. GitHub environment
+## 4. GitHub environment and approval controls
 
 Create a GitHub Environment named `production`:
 
 1. **Settings → Environments → New environment → `production`.**
-2. **Required reviewers**: add your account (and a second person if available).
-   Every deploy, scaffold run and bootstrap pauses until one approves.
+2. **Required reviewers** (optional, paid plans): add your account and a second
+   person if available. When the plan does not offer it, the in-workflow gate
+   below is the approval; nothing else changes.
 3. **Deployment branches and tags**: allow `main` and tags matching `v*` only.
 4. Add every `PRODUCTION_*` secret in §2. Nothing is stored in the repository.
+5. **Settings → Secrets and variables → Actions → Variables → New repository
+   variable `DEPLOY_APPROVERS`**: a comma separated list of GitHub logins that
+   may approve production deploys and platform recovery runs, for example
+   `tita-n,second-reviewer`. This is not a secret; the gate fails closed when it
+   is missing or empty.
 
-The deploy workflow refuses a ref that is not a `v*` tag or a full commit SHA
-already on `main` with a green CI run, refuses without the typed confirmation,
-and refuses without a successful backup run younger than 26 hours.
+### The approval gate
+
+GitHub's required reviewers are a paid feature for private repositories, so the
+workflow carries its own gate that works on every plan:
+
+1. The run verifies the typed confirmation and resolves the release ref to a
+   commit that is already on `main` with a green CI run.
+2. It opens an issue titled `[deploy approval] production <version> <code>`
+   containing the environment, the version, the full commit, the requester and
+   a one-time code.
+3. It waits up to **30 minutes** for a comment on that issue that contains the
+   code, authored by an account in `DEPLOY_APPROVERS`.
+4. On approval it appends a deploy-log entry to the issue — requester, commit,
+   version, approver and approval time — and the deploy continues.
+5. Without an approve comment the run fails and nothing is migrated, deployed
+   or restored. Re-run the workflow for a new code; codes are single-run only.
+
+`DEPLOY_APPROVERS` is the only gate input. There is no bypass input and the
+token is the built-in `GITHUB_TOKEN` with `issues: write` on the gate job only;
+the deploy, migrate and smoke jobs keep `contents: read` and `actions: read`.
+No third-party action is used.
+
+The production readiness check (`npm run readiness`) reports which controls are
+active; it can also be printed on its own with:
+
+```bash
+DEPLOY_APPROVERS="tita-n" GITHUB_TOKEN="<token>" GITHUB_REPOSITORY="tita-n/konnekt-remake" \
+  node scripts/deploy-approval.mjs status
+```
+
+Reading the environment's protection rules needs repository administration; when
+the token cannot read them the report says `unknown` rather than guessing.
+
+The same gate runs in front of `restore-drill.yml` (against the `restore-drill`
+environment) and `admin-recovery.yml` (against `staging`). Those workflows keep
+their own required reviewers if the plan provides them; the issue gate is in
+addition, never instead of, the typed confirmation inside each workflow.
+
+The deploy log is the approval issue: filter issues by `deploy approval` and read
+the `<!-- deploy-log -->` comment. GitHub's own environment deployment history
+records the run, actor and commit as well.
+
+The deploy workflow still refuses a ref that is not a `v*` tag or a full commit
+SHA already on `main` with a green CI run, refuses without the typed
+confirmation, and refuses without a successful backup run younger than 26 hours.
 
 ## 5. First production bootstrap
 
@@ -190,10 +239,27 @@ and store its credentials as `PRODUCTION_SMOKE_TEST_EMAIL` /
 2. Create a tag: `git tag v0.1.0 && git push origin v0.1.0`.
 3. Actions → **Deploy production** → Run workflow with `release_ref=v0.1.0`
    and `confirm=deploy production`.
-4. Approve the `production` environment review.
+4. Approve the run: if the `production` environment has required reviewers,
+   approve the review; then open the approval issue the run creates, read the
+   one-time code and comment it from an account in `DEPLOY_APPROVERS`.
 5. The workflow validates env, checks the Vercel variable names, requires a
    recent backup, migrates with `DIRECT_URL`, deploys the production project,
    and runs `npm run smoke:production -- https://getkonnekt.com`.
 
 Nothing deploys to production automatically, and the staging workflow in
 `.github/workflows/deploy.yml` is unchanged.
+
+## 7. Scheduler
+
+An external cron job must call **both** endpoints; one call does not cover the
+other. Details and the reason are in `docs/SCHEDULER.md`.
+
+| Job | Method and URL | Header |
+| --- | --- | --- |
+| Notifications, reminders, audience push, notification purge | `POST https://getkonnekt.com/api/cron/notifications` | `Authorization: Bearer <NOTIFICATION_DISPATCH_SECRET>` |
+| Publishing scheduled announcements | `POST https://getkonnekt.com/api/cron/announcements` | `Authorization: Bearer <ANNOUNCEMENT_CRON_SECRET>` |
+
+Run both every 5 minutes (UTC) and send `Cache-Control: no-store`. Each endpoint
+is limited to 30 calls per 10 minutes per address. Announcements are also
+published lazily on read, so a missed announcement call delays the push, not the
+notice.
