@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ArrowLeft, Bell, Building2, ClipboardList, Gauge, LifeBuoy, ScrollText, ShieldAlert, Users } from "lucide-react";
+import { Activity, ArrowLeft, Bell, Building2, ClipboardList, Gauge, LifeBuoy, LineChart, ScrollText, ShieldAlert, Users } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,7 @@ const NAV = [
   { href: "/platform/waitlist", label: "Waitlist", icon: ClipboardList },
   { href: "/platform/notifications", label: "Notifications", icon: Bell },
   { href: "/platform/performance", label: "Performance", icon: Gauge },
+  { href: "/platform/pilot", label: "Pilot metrics", icon: LineChart },
   { href: "/platform/controls", label: "Brakes", icon: ShieldAlert },
   { href: "/platform/support", label: "Support", icon: LifeBuoy },
   { href: "/platform/audit", label: "Audit log", icon: ScrollText },

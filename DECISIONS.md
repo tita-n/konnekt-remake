@@ -1034,3 +1034,16 @@ would share those settings and could be restored over staging. VAPID keys are
 per environment because a subscription is bound to the key that created it;
 sharing a pair lets one environment push to the other's users and makes rotation
 a two-environment outage.
+
+## Pilot readiness — metrics
+
+**Capacity is shown where the decision is made.** The same band function drives
+the admin overview card, the platform table and the weekly markdown, so a campus
+admin and a platform admin cannot read different states from the same numbers.
+Bands start warning at 75% rather than at the cap, because the useful action is
+preparing the next cohort, not discovering the waitlist on launch day.
+
+**The weekly report is counts in an artifact, not a dashboard screenshot.** It
+runs read-only against production on a Monday morning, writes markdown and CSV,
+and keeps them for 90 days. Nothing is emailed to students, and no per-person
+row exists to leak.
