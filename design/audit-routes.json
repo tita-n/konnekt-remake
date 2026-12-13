@@ -501,7 +501,7 @@
           "path": "/inbox",
           "role": "student",
           "state": "inbox",
-          "evidence": 1280
+          "evidence": [390, 1024, 1280, 1440, 1920]
         },
         {
           "id": "inbox-empty",
@@ -541,7 +541,7 @@
           "path": "/inbox/{conversationId}",
           "role": "student",
           "state": "conversation",
-          "evidence": 1280
+          "evidence": [390, 1024, 1280, 1440, 1920]
         },
         {
           "id": "inbox-info",
@@ -684,14 +684,15 @@
           "id": "people",
           "path": "/people",
           "role": "student",
-          "state": "discover"
+          "state": "discover",
+            "evidence": [320, 390]
         },
         {
           "id": "people-search",
           "path": "/people",
           "role": "student",
           "state": "search results",
-          "evidence": true,
+          "evidence": [320],
           "actions": [
             {
               "type": "fill",
@@ -707,6 +708,7 @@
           "path": "/people",
           "role": "student",
           "state": "shared communities filter",
+          "evidence": [320],
           "actions": [
             {
               "type": "click",

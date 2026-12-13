@@ -179,7 +179,7 @@ export function DesktopTrendingRail({
   tags: Array<{ tag: string; postCount?: number; count?: number }>;
 }) {
   return (
-    <aside className="hidden lg:block" aria-label="Campus highlights">
+    <aside className="shell-aside-trending hidden lg:block" aria-label="Campus highlights">
       <div className="sticky top-[72px] space-y-4">
         <section className="rounded-card bg-accent-soft p-4">
           <div className="flex items-center gap-2 text-accent-ink">
