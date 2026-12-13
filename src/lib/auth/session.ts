@@ -42,6 +42,8 @@ export interface SessionUser {
   roles: Array<{ role: string; universityId: string | null; scopeNodeId?: string | null }>;
   /** Cheap viewer-scope token: memberships, blocks, mutes and roles. */
   scopeVersion: string;
+  /** The policy version this student accepted; null for an unrecorded legacy row. */
+  consentPolicyVersion: string | null;
   /** Loaded with the session so the viewer does not re-query its own node. */
   department?: { id: string; path: string | null; type: string } | null;
   university: {
@@ -218,7 +220,8 @@ export async function loadSessionByToken(token: string): Promise<{ session: Sess
           'labels', un.labels, 'featureFlags', un."featureFlags", 'idCardEnabled', un."idCardEnabled",
           'vouchingEnabled', un."vouchingEnabled", 'studentEmailDomains', un."studentEmailDomains",
           'matricPattern', un."matricPattern", 'policyVersion', un."policyVersion", 'timezone', un.timezone
-        )
+        ),
+        'consentPolicyVersion', u."consentPolicyVersion"
       ) AS user
     FROM "Session" s
     JOIN "User" u ON u.id = s."userId" AND s."universityId" = u."universityId"

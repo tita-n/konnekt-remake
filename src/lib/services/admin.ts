@@ -902,6 +902,7 @@ export async function updateUniversitySettings(input: {
       vouchingEnabled: input.settings.vouchingEnabled,
       matricPattern: input.settings.matricPattern,
       labels,
+      policyVersion: input.settings.policyVersion,
     },
   });
   await writeAudit({
@@ -915,6 +916,7 @@ export async function updateUniversitySettings(input: {
       idCardEnabled: input.settings.idCardEnabled,
       vouchingEnabled: input.settings.vouchingEnabled,
       domains: input.settings.studentEmailDomains.length,
+      policyVersion: input.settings.policyVersion,
     },
   });
   return { ok: true };

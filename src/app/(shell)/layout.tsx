@@ -8,6 +8,7 @@ import { unreadInboxTotal } from "@/lib/services/messaging";
 import { unreadNotificationCount } from "@/lib/notifications/center";
 import { tenantDb } from "@/lib/db/tenant";
 import { canAnnounce } from "@/lib/auth/capabilities";
+import { needsPolicyAcceptance } from "@/lib/domain/policy";
 import { TopBar } from "@/components/app/top-bar";
 import { PushOptIn } from "@/components/notifications/push-opt-in";
 import { BottomTabBar, DesktopLeftRail, DesktopTrendingRail } from "@/components/app/bottom-tab-bar";
@@ -23,6 +24,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   if (user.status === "DELETED_PENDING") redirect("/account/deleted");
   if (user.status !== "VERIFIED" && user.status !== "ALUMNI") redirect("/status");
   if (!user.departmentNodeId || !user.level || !user.onboardingCompletedAt) redirect("/onboarding");
+  if (needsPolicyAcceptance(user.consentPolicyVersion, user.university.policyVersion)) redirect("/policy/accept");
 
   const viewer = await loadSocialViewer(user).catch(() => null);
   const trending = viewer ? await getTrendingTags(viewer, "all").catch(() => []) : [];

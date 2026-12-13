@@ -2,8 +2,10 @@ name: Restore drill
 
 # Manual, reviewed restore of the newest encrypted dump into a scratch Neon
 # branch. It reports PASS or FAIL and records counts only. The age private key
-# is a secret in the dedicated `restore-drill` environment, which has its own
-# required reviewer; the primary key can otherwise stay offline with the owner.
+# is a secret in the dedicated `restore-drill` environment; the primary key can
+# otherwise stay offline with the owner. Approval is enforced twice-independently:
+# a required reviewer on that environment when the plan provides one, and the
+# in-workflow issue gate (DEPLOY_APPROVERS, 30-minute one-time code) on every plan.
 on:
   workflow_dispatch:
     inputs:
@@ -20,8 +22,49 @@ permissions:
   contents: read
 
 jobs:
+  approval:
+    name: Request and await human approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+    env:
+      APPROVAL_WINDOW_MINUTES: "30"
+      DEPLOY_APPROVERS: ${{ vars.DEPLOY_APPROVERS }}
+      RELEASE_REF: "${{ github.event.inputs.backup_key || 'newest daily backup' }}"
+    outputs:
+      approver: ${{ steps.wait.outputs.approver }}
+      approved_at: ${{ steps.wait.outputs.approved_at }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Open the approval issue with a one-time code
+        id: request
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/deploy-approval.mjs request --environment=restore-drill --ref="$RELEASE_REF" --commit="${{ github.sha }}"
+      - name: Wait for an approve comment from an allowed account
+        id: wait
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >-
+          node scripts/deploy-approval.mjs wait
+          --environment=restore-drill
+          --ref="$RELEASE_REF"
+          --commit="${{ github.sha }}"
+          --issue="${{ steps.request.outputs.issue }}"
+          --code="${{ steps.request.outputs.code }}"
+          --deadline="${{ steps.request.outputs.deadline }}"
+          --requested-at="${{ steps.request.outputs.requested_at }}"
+
   drill:
     name: Restore and verify
+    needs: approval
     runs-on: ubuntu-24.04
     environment: restore-drill
     env:

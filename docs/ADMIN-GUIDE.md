@@ -34,3 +34,24 @@ write the notice and the platform will show it.
 Support requests appear under Support. Reply from your normal mailbox, keep
 notes internal, and never ask for a password, code or ID photo. The student
 safety centre explains reporting, blocking and evidence to students.
+
+## Policies and re-acceptance
+
+The terms, privacy policy and community rules live in `content/legal/` and are
+served at `/legal/terms`, `/legal/privacy` and `/legal/community-rules`. They are
+versioned with the code, so the text a student accepted is always recoverable.
+
+When the legal text changes and has been reviewed:
+
+1. Update the markdown file and its `version:` line.
+2. In **Admin → University settings**, set **Policy version** to the same
+   `YYYY-MM-DD` value and save.
+3. Every student at your campus is taken once to `/policy/accept` before they
+   can continue. The accepted version and the time are stored; the change is
+   audited as `user.policy_accepted` with the old and new version only.
+
+Do not bump the version for a typo fix if you do not want to interrupt students.
+A version bump is a real prompt, not a cache refresh.
+
+A lawyer must sign the drafts off before launch; the checklist is
+`docs/LEGAL-REVIEW.md`, and the retention schedule is `docs/RETENTION.md`.
