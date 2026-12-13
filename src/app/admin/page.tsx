@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { ArrowUpRight, ClipboardCheck, GraduationCap, Network, ShieldCheck, UserRoundCheck } from "lucide-react";
 import { requireUniversityRole } from "@/lib/auth/guards";
 import { getAdminOverview, listVerificationQueue } from "@/lib/services/admin";
+import { getSignupCapacity } from "@/lib/services/brakes";
+import { capacitySummary } from "@/lib/services/pilot-metrics";
 import { isPlatformAdmin } from "@/lib/auth/guards";
 import { Card } from "@/components/ui/display";
 import { buttonStyles } from "@/components/ui/button-styles";
@@ -18,10 +20,12 @@ export default async function AdminOverviewPage() {
     (role) => role.universityId === user.universityId && role.role === "REVIEWER",
   );
   if (!isAdmin && !isReviewer) redirect("/admin/reports");
-  const [stats, queue] = await Promise.all([
+  const [stats, queue, capacity] = await Promise.all([
     getAdminOverview(user.universityId),
     listVerificationQueue(user.universityId, { status: "PENDING", method: "ALL", page: 1 }),
+    getSignupCapacity(user.universityId),
   ]);
+  const seat = capacitySummary(capacity.verifiedOrPending, capacity.cap);
 
   const cards = [
     { label: "Verified students", value: stats.verified, icon: UserRoundCheck, hint: `${stats.newThisWeek} in the last 7 days` },
@@ -60,6 +64,26 @@ export default async function AdminOverviewPage() {
           </Card>
         ))}
       </div>
+
+      <Card className="p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-h3 text-fg">Capacity watch</h2>
+            <p className="mt-1 max-w-xl text-small text-fg-muted">
+              {capacity.verifiedOrPending} of {capacity.cap} places used. {seat.note}
+            </p>
+          </div>
+          <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[0.6875rem] font-bold uppercase tracking-wide text-fg-muted">
+            {seat.label}
+          </span>
+        </div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${capacity.verifiedOrPending} of ${capacity.cap} places used`}>
+          <div
+            className="h-full rounded-full bg-accent"
+            style={{ width: `${Math.min(100, Math.round((capacity.verifiedOrPending / capacity.cap) * 100))}%` }}
+          />
+        </div>
+      </Card>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card>

@@ -976,3 +976,16 @@ the cache immediately.
 **The notice banner is plain text, set by a platform admin.** It renders for
 everyone, never contains user content, and is limited to 280 characters with
 INFO/WARNING/CRITICAL severity.
+
+## Pilot readiness — metrics
+
+**Capacity is shown where the decision is made.** The same band function drives
+the admin overview card, the platform table and the weekly markdown, so a campus
+admin and a platform admin cannot read different states from the same numbers.
+Bands start warning at 75% rather than at the cap, because the useful action is
+preparing the next cohort, not discovering the waitlist on launch day.
+
+**The weekly report is counts in an artifact, not a dashboard screenshot.** It
+runs read-only against production on a Monday morning, writes markdown and CSV,
+and keeps them for 90 days. Nothing is emailed to students, and no per-person
+row exists to leak.
