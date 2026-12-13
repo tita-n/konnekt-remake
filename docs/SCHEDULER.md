@@ -34,6 +34,48 @@ time. Reads also publish due notices lazily, so this is optional.
 The daily GitHub workflow calls notifications, announcements and account purge
 once each, so a missed external run is recovered within a day.
 
+## Production scheduler setup
+
+Production uses the same two endpoints and the same split. **One call does not
+cover both**: `/api/cron/notifications` dispatches queued notifications, event
+reminders, quiet-hour summaries, audience pushes and notification-data purge; it
+never publishes a scheduled announcement. Announcements are published only by
+`/api/cron/announcements` (or lazily when someone reads the announcements page).
+Configure both jobs.
+
+Create both jobs in the external scheduler (for example cron-job.org), every 5
+minutes, timezone UTC:
+
+| Job | Method and URL | Headers |
+| --- | --- | --- |
+| Notifications | `POST https://getkonnekt.com/api/cron/notifications` | `Authorization: Bearer <NOTIFICATION_DISPATCH_SECRET>` and `Cache-Control: no-store` |
+| Announcements | `POST https://getkonnekt.com/api/cron/announcements` | `Authorization: Bearer <ANNOUNCEMENT_CRON_SECRET>` and `Cache-Control: no-store` |
+
+The two secrets are different by design. Both live only in the Vercel production
+environment (`NOTIFICATION_DISPATCH_SECRET`, `ANNOUNCEMENT_CRON_SECRET`) and in
+the GitHub `production` environment as `PRODUCTION_NOTIFICATION_DISPATCH_SECRET`
+and `PRODUCTION_ANNOUNCEMENT_CRON_SECRET`. A `GET` is accepted as well, but use
+`POST`: some schedulers retry `GET` requests on timeout, and a retried `POST`
+with the same secret is idempotent here.
+
+Verify each job once by hand before walking away:
+
+```bash
+curl -sS -X POST https://getkonnekt.com/api/cron/notifications \
+  -H "Authorization: Bearer $NOTIFICATION_DISPATCH_SECRET" \
+  -H "Cache-Control: no-store"
+curl -sS -X POST https://getkonnekt.com/api/cron/announcements \
+  -H "Authorization: Bearer $ANNOUNCEMENT_CRON_SECRET" \
+  -H "Cache-Control: no-store"
+```
+
+A successful notifications call returns counters such as
+`{"processed":0,"delivered":0,"failed":0,...}`; announcements returns
+`{"published":0}`. `401` means the secret does not match the Vercel value,
+`429` means more than 30 calls from one address in 10 minutes, and `404` means
+the request went to the wrong host. Do not schedule either job more often than
+once a minute.
+
 ## Monthly budget
 
 | Job | Runs / 30 days | Typical wall time | Billed minutes |

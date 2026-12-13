@@ -1,7 +1,11 @@
 name: Deploy production
 
-# Manual only. The `production` GitHub Environment carries a REQUIRED REVIEWER,
-# so every run pauses for a human approval before any step executes.
+# Manual only. Two independent approval controls are supported and both may be
+# active at once: a `production` Environment with required reviewers (paid plans
+# only) and the in-workflow gate below, which works on every plan. The gate
+# opens an issue with the commit, the version and a one-time code and waits up
+# to 30 minutes for an approve comment from an account in the repository
+# variable DEPLOY_APPROVERS. It fails closed when the allowlist is empty.
 #
 # A production deploy targets a version tag (v*) or an explicit commit SHA that
 # is already on main with a green CI run. It validates the environment, proves
@@ -59,9 +63,51 @@ jobs:
           RELEASE_REF: ${{ github.event.inputs.release_ref }}
         run: node scripts/verify-release-ref.mjs
 
+  approval:
+    name: Request and await human approval
+    needs: guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+    env:
+      APPROVAL_WINDOW_MINUTES: "30"
+      DEPLOY_APPROVERS: ${{ vars.DEPLOY_APPROVERS }}
+      RELEASE_REF: ${{ github.event.inputs.release_ref }}
+      RELEASE_SHA: ${{ needs.guard.outputs.sha }}
+    outputs:
+      approver: ${{ steps.wait.outputs.approver }}
+      approved_at: ${{ steps.wait.outputs.approved_at }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Open the approval issue with a one-time code
+        id: request
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/deploy-approval.mjs request --environment=production --ref="$RELEASE_REF" --commit="$RELEASE_SHA"
+      - name: Wait for an approve comment from an allowed account
+        id: wait
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >-
+          node scripts/deploy-approval.mjs wait
+          --environment=production
+          --ref="$RELEASE_REF"
+          --commit="$RELEASE_SHA"
+          --issue="${{ steps.request.outputs.issue }}"
+          --code="${{ steps.request.outputs.code }}"
+          --deadline="${{ steps.request.outputs.deadline }}"
+          --requested-at="${{ steps.request.outputs.requested_at }}"
+
   validate:
     name: Validate production environment and recovery point
-    needs: guard
+    needs: [guard, approval]
     runs-on: ubuntu-24.04
     environment: production
     env:
@@ -115,7 +161,7 @@ jobs:
 
   migrate:
     name: Apply production migrations
-    needs: [guard, validate]
+    needs: [guard, approval, validate]
     runs-on: ubuntu-24.04
     environment: production
     steps:
