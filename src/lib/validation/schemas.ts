@@ -84,6 +84,10 @@ export const universitySettingsSchema = z.object({
   idCardEnabled: z.boolean().default(true),
   vouchingEnabled: z.boolean().default(false),
   matricPattern: z.string().trim().min(1).max(200),
+  policyVersion: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date such as 2026-12-10."),
 });
 
 export const decisionReasonSchema = z.enum([

@@ -259,6 +259,22 @@ export function UniversitySettingsForm({ settings }: { settings: UniversitySetti
               <input type="checkbox" name="vouchingEnabled" defaultChecked={settings.vouchingEnabled} className="size-4 accent-[var(--accent)]" />
             </label>
             <div>
+              <label htmlFor="uni-policy" className="mb-1 block text-small font-semibold text-fg">Policy version</label>
+              <input
+                id="uni-policy"
+                name="policyVersion"
+                defaultValue={settings.policyVersion}
+                required
+                pattern="\d{4}-\d{2}-\d{2}"
+                placeholder="2026-12-10"
+                className="h-11 w-full rounded-input border border-border bg-surface px-3 font-mono text-small"
+              />
+              <p className="mt-1 text-[0.75rem] text-fg-muted">
+                Bump this only when the legal text has changed. Every student on this campus is asked to accept the new
+                version once, and the accepted version is recorded.
+              </p>
+            </div>
+            <div>
               <label htmlFor="uni-pattern" className="mb-1 block text-small font-semibold text-fg">Matric number pattern</label>
               <input
                 id="uni-pattern"

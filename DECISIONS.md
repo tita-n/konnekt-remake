@@ -1047,3 +1047,24 @@ preparing the next cohort, not discovering the waitlist on launch day.
 runs read-only against production on a Monday morning, writes markdown and CSV,
 and keeps them for 90 days. Nothing is emailed to students, and no per-person
 row exists to leak.
+
+## Pilot readiness — policy re-acceptance and retention
+
+**Acceptance is per campus and per version.** `University.policyVersion` is the
+current text; `User.consentPolicyVersion` is what the student accepted. The app
+shell redirects once to `/policy/accept` when they differ, and the server action
+records the version read from the database, not from the form. A campus can
+amend its own terms without forcing a change on another campus, and a stale page
+cannot record acceptance of an older text. The change is audited with the old
+and new version only.
+
+**The admin settings form no longer resets the policy version.** It previously
+hard-coded `2026-01-01` on every save, which would have silently re-prompted
+every student or skipped a real change. The field is now explicit and validated
+as `YYYY-MM-DD`.
+
+**Retention is written down with its gaps.** `docs/RETENTION.md` separates rows
+enforced by code from rows that are still targets (expired sessions, consumed
+email codes and signup drafts are not swept on a schedule). Naming the gap is
+deliberate: a retention table that claims more than the code does is worse than
+no table.

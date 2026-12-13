@@ -247,7 +247,7 @@ export async function universitySettingsAction(prev: FormState, formData: FormDa
       ...parsed.data,
       logoUrl: parsed.data.logoUrl ?? null,
       labels,
-      policyVersion: "2026-01-01",
+      policyVersion: parsed.data.policyVersion,
       slug: "",
     },
   });
