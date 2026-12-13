@@ -952,6 +952,7 @@ primary key can stay offline.
 **Recovery objectives are stated honestly.** Up to 24 hours of loss for the
 logical backup path, 6 hours only while the Neon window holds, 15–45 minutes for
 a recent branch restore and 1–3 hours for a full logical restore.
+
 ## Pilot readiness — brakes
 
 **Capacity is a first-class university setting.** `University.signupCap`
@@ -976,6 +977,30 @@ the cache immediately.
 **The notice banner is plain text, set by a platform admin.** It renders for
 everyone, never contains user content, and is limited to 280 characters with
 INFO/WARNING/CRITICAL severity.
+
+## Pilot readiness — support and safety
+
+**Support is a person, not a bot or an issue tracker.** A public help page
+offers short answers and a form that creates a `SupportCase`, emails a
+confirmation and appears immediately to the campus admin and every platform
+admin. Replies use the normal support mailbox; internal notes stay internal.
+The form refuses to ask for passwords, codes or ID photos and is rate limited
+per address.
+
+**Safety content is public and specific.** The safety centre names campus
+security and emergency services first, explains that reports are private, and
+tells students to keep evidence. Support is explicitly not an emergency service.
+
+**Staff get one page, not a wiki.** In-app guides for moderators, reviewers and
+admins live under Support/Staff guide, with the same text in `docs/`. The admin
+overview carries a launch checklist driven by counts, not by a tick box someone
+can forget.
+
+**Support cases are platform-scoped, with an explicit campus filter.** They are
+not a tenant model: a logged-out person has no tenant, and platform admins must
+see every case. A university admin can only read and update a case whose
+`universityId` matches their own; that check is in the server action, not only
+in the UI.
 
 ## Pilot readiness — deployment approval without paid reviewers
 
