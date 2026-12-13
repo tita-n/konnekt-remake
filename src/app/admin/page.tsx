@@ -2,11 +2,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, ClipboardCheck, GraduationCap, Network, ShieldCheck, UserRoundCheck } from "lucide-react";
 import { requireUniversityRole } from "@/lib/auth/guards";
-import { getAdminOverview, listVerificationQueue } from "@/lib/services/admin";
+import { getAdminOverview, getOnboardingSnapshot, listVerificationQueue } from "@/lib/services/admin";
 import { getSignupCapacity } from "@/lib/services/brakes";
 import { capacitySummary } from "@/lib/services/pilot-metrics";
 import { isPlatformAdmin } from "@/lib/auth/guards";
 import { Card } from "@/components/ui/display";
+import { OnboardingChecklist } from "@/components/admin/onboarding-checklist";
 import { buttonStyles } from "@/components/ui/button-styles";
 
 export const metadata = { title: "Overview" };
@@ -20,9 +21,10 @@ export default async function AdminOverviewPage() {
     (role) => role.universityId === user.universityId && role.role === "REVIEWER",
   );
   if (!isAdmin && !isReviewer) redirect("/admin/reports");
-  const [stats, queue, capacity] = await Promise.all([
+  const [stats, queue, campus, capacity] = await Promise.all([
     getAdminOverview(user.universityId),
     listVerificationQueue(user.universityId, { status: "PENDING", method: "ALL", page: 1 }),
+    getOnboardingSnapshot(user.universityId),
     getSignupCapacity(user.universityId),
   ]);
   const seat = capacitySummary(capacity.verifiedOrPending, capacity.cap);
@@ -49,6 +51,17 @@ export default async function AdminOverviewPage() {
           Open queue
         </Link>
       </header>
+
+      {isAdmin ? (
+        <OnboardingChecklist
+          universityId={user.universityId}
+          staffCount={stats.reviewers}
+          policyVersion={campus.policyVersion}
+          accentColor={campus.accentColor}
+          announcements={campus.announcements}
+          posts={campus.posts}
+        />
+      ) : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
