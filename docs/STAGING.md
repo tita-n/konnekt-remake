@@ -6,7 +6,7 @@ This is the one-time setup from empty accounts to a smoke-tested staging deploym
 
 | Service | Plan | What to create | Values you get |
 | --- | --- | --- | --- |
-| **Neon** | Free/starter | One project. Create **three branches/databases**: `production`, `staging`, and `e2e`. Keep production isolated. | Pooled `DATABASE_URL`, unpooled `DIRECT_URL` for each branch |
+| **Neon** | Free/starter | Staging: one project with `staging` and `e2e` branches. Production: a **separate project** (recommended). Neon documents a project as fully isolated with its own data, credentials and project-level settings such as the restore history window and IP Allow rules ([object model](https://neon.com/docs/concepts/the-object-model), [projects](https://neon.com/docs/manage/projects)); a branch of the staging project would share those settings and could be restored over staging. | Pooled `DATABASE_URL`, unpooled `DIRECT_URL` for each branch |
 | **Vercel** | Hobby/pro | One project linked to `tita-n/konnekt-remake`. Add the staging domain. | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` |
 | **Resend** | Free/pro | Add and verify the sending domain (e.g. `konnekt.ng`). Create one API key. | `RESEND_API_KEY`, `EMAIL_FROM` |
 | **Cloudinary** | Free/pro | One cloud. Note the cloud name, API key and secret. | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
@@ -44,6 +44,12 @@ Every deployed server (staging and production) requires all of these. `NEXT_PUBL
 | `SENTRY_DSN` | Sentry project settings | optional but recommended |
 | `SENTRY_ENVIRONMENT` | Choose a label | `staging` |
 | `SEED_PLATFORM_ADMIN_EMAIL` | First platform admin for the guarded bootstrap workflow | a real inbox you control |
+
+Each environment needs its **own VAPID pair** for web push: generate separate
+keys for staging and production with `npm run vapid:keys` and never copy the
+staging pair into production (or the reverse). A shared pair lets one
+environment's subscriptions receive the other's push and turns a key rotation
+into an outage in both. See `docs/PRODUCTION.md` §1.
 
 Never run `db:seed` against staging: it creates demo accounts and a known password. `SEED_PLATFORM_ADMIN_EMAIL` is used only by the guarded Staging bootstrap workflow, which creates one admin with no usable password and emails a reset link.
 
@@ -238,13 +244,17 @@ Recovery is a separate, manually approved workflow. It is intentionally not a
 web route: no signed-in user can grant the platform role, and a locked-out
 administrator cannot approve themselves.
 
-**One-time GitHub setup (required):**
+**One-time GitHub setup:**
 
-1. Repository **Settings → Environments → `staging` → Required reviewers**.
+1. Repository **Settings → Environments → `staging` → Required reviewers** if
+   the plan offers it. This is optional; the workflow gate below works without it.
 2. Add at least one trusted reviewer and enable **Prevent self-review** if the
    repository plan supports it.
 3. Keep the environment's deployment branches restricted to `main`.
-4. Confirm the `staging` environment has `DIRECT_URL` (the unpooled staging
+4. Set the repository variable **`DEPLOY_APPROVERS`** to the comma separated
+   GitHub logins allowed to approve elevated runs (this also gates production
+   deploys and the restore drill). The workflow fails closed when it is empty.
+5. Confirm the `staging` environment has `DIRECT_URL` (the unpooled staging
    Neon URL). Do not add production credentials to this environment.
 
 **Recovery:**
@@ -252,7 +262,9 @@ administrator cannot approve themselves.
 1. Run **Admin recovery** (`workflow_dispatch`). Choose `environment=staging`,
    enter the existing administrator's exact email, a reason, and the literal
    confirmation `REINSTATE PLATFORM ADMIN`.
-2. A required reviewer approves the run.
+2. Approve the run: approve the environment review if one is configured, then
+   open the approval issue the run creates and comment its one-time code from an
+   account in `DEPLOY_APPROVERS`. The run waits up to 30 minutes.
 3. The job refuses any non-staging environment or production marker, restores
    the `PLATFORM_ADMIN` role only if missing, restores a `SUSPENDED` account to
    `VERIFIED` and clears its suspension end date, revokes any live sessions
@@ -264,6 +276,9 @@ administrator cannot approve themselves.
    path.
 
 The workflow logs only whether recovery changed anything and whether the role
-was already present. The account must sign in again through `/login`; a
+was already present. Every approval appends a deploy-log entry to the issue with
+the requester, commit, approver and time; nothing in staging uses the production
+approval gate, and the normal staging deploy still runs automatically after a
+green CI run on `main`. The account must sign in again through `/login`; a
 forgotten password uses the normal reset flow.
 

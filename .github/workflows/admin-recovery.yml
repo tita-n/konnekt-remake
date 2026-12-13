@@ -1,7 +1,9 @@
 name: Admin recovery
 
 # Manual, staging-only recovery for a locked-out platform administrator.
-# The `staging` Environment MUST have a required reviewer in GitHub settings.
+# The `staging` Environment should have a required reviewer where the plan
+# allows it; the in-workflow issue gate (DEPLOY_APPROVERS, 30-minute one-time
+# code) enforces human approval on every plan and fails closed without it.
 # The job never receives production secrets, never creates an account, never
 # resets a password and never prints the database URL or any secret value.
 on:
@@ -32,8 +34,49 @@ permissions:
   contents: read
 
 jobs:
+  approval:
+    name: Request and await human approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+    env:
+      APPROVAL_WINDOW_MINUTES: "30"
+      DEPLOY_APPROVERS: ${{ vars.DEPLOY_APPROVERS }}
+      RELEASE_REF: "${{ github.event.inputs.environment }}"
+    outputs:
+      approver: ${{ steps.wait.outputs.approver }}
+      approved_at: ${{ steps.wait.outputs.approved_at }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Open the approval issue with a one-time code
+        id: request
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/deploy-approval.mjs request --environment=staging --ref="$RELEASE_REF" --commit="${{ github.sha }}"
+      - name: Wait for an approve comment from an allowed account
+        id: wait
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >-
+          node scripts/deploy-approval.mjs wait
+          --environment=staging
+          --ref="$RELEASE_REF"
+          --commit="${{ github.sha }}"
+          --issue="${{ steps.request.outputs.issue }}"
+          --code="${{ steps.request.outputs.code }}"
+          --deadline="${{ steps.request.outputs.deadline }}"
+          --requested-at="${{ steps.request.outputs.requested_at }}"
+
   recover:
     name: Reinstate one existing platform admin
+    needs: approval
     if: github.event.inputs.environment == 'staging'
     runs-on: ubuntu-latest
     environment: staging

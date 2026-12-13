@@ -1002,6 +1002,52 @@ see every case. A university admin can only read and update a case whose
 `universityId` matches their own; that check is in the server action, not only
 in the UI.
 
+## Pilot readiness — deployment approval without paid reviewers
+
+**Approval cannot depend on a plan feature.** GitHub environment required
+reviewers are not available on every repository plan, and an approval control
+that silently disappears is worse than one that is absent. The deploy and the
+two recovery workflows therefore carry an in-workflow gate: a repository
+variable `DEPLOY_APPROVERS` lists the GitHub logins that may approve, the
+workflow opens an issue with the environment, version, full commit and a
+one-time code, and it waits up to 30 minutes for a comment containing the code
+from one of those accounts. It fails closed when the allowlist is missing. A
+required reviewer on the environment still works and is kept where the plan
+provides it; the two controls are independent.
+
+**The approval record is the log.** The approve step appends a
+`<!-- deploy-log -->` comment with requester, commit, version, approver and
+timestamp to the same issue. That is append-only from the workflow's point of
+view, needs no write access to the repository, and sits next to GitHub's own
+deployment history. A separate log file on `main` would need a bot commit on
+every deploy and would trigger CI for a record.
+
+**Only the built-in token, only issues.** The gate job has `issues: write`; every
+job that touches production keeps `contents: read` and `actions: read`. No
+third-party action is involved, so there is no supply-chain surface added to the
+most sensitive workflow.
+
+**Production gets its own Neon project and its own VAPID pair.** Neon documents a
+project as fully isolated, with project-level history and network settings that
+apply to all of its branches; a production branch inside the staging project
+would share those settings and could be restored over staging. VAPID keys are
+per environment because a subscription is bound to the key that created it;
+sharing a pair lets one environment push to the other's users and makes rotation
+a two-environment outage.
+
+## Pilot readiness — metrics
+
+**Capacity is shown where the decision is made.** The same band function drives
+the admin overview card, the platform table and the weekly markdown, so a campus
+admin and a platform admin cannot read different states from the same numbers.
+Bands start warning at 75% rather than at the cap, because the useful action is
+preparing the next cohort, not discovering the waitlist on launch day.
+
+**The weekly report is counts in an artifact, not a dashboard screenshot.** It
+runs read-only against production on a Monday morning, writes markdown and CSV,
+and keeps them for 90 days. Nothing is emailed to students, and no per-person
+row exists to leak.
+
 ## Pilot readiness — policy re-acceptance and retention
 
 **Acceptance is per campus and per version.** `University.policyVersion` is the
