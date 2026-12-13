@@ -53,6 +53,7 @@
     "perf:latency": "node scripts/perf-latency-journeys.mjs",
     "check:no-mock-db": "node scripts/check-no-mock-db.mjs",
     "test:security": "node scripts/security-invariants.mjs",
+    "readiness": "tsx scripts/readiness.ts",
     "check:branding": "node scripts/check-university-branding.mjs",
     "db:seed:load": "tsx scripts/load-seed.ts",
     "perf:wire": "node --env-file=.env scripts/perf-wire-ledger.mjs",

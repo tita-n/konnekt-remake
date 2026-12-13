@@ -1001,3 +1001,18 @@ not a tenant model: a logged-out person has no tenant, and platform admins must
 see every case. A university admin can only read and update a case whose
 `universityId` matches their own; that check is in the server action, not only
 in the UI.
+
+## Pilot readiness — one readiness command
+
+**Readiness is a report, not a gate.** `npm run readiness` prints PASS, FAIL and
+MANUAL rows: PASS is proven by a file, workflow, report or configured value;
+MANUAL is an account, sign-off or resource no local script can prove. It exits
+non-zero only on FAIL, so a missing secret in a developer shell does not look
+like a broken build, while a missing control in the repository does. It reports
+the deployment controls from the same helper the workflows use, so the report
+cannot claim a gate that is not wired.
+
+**The security review is consolidated in one page.** `docs/SECURITY-REVIEW.md`
+points at the per-phase detail and names residual risks with their state. A
+review that only lists controls reads as complete; the residual table is the
+part a reviewer should argue with.
