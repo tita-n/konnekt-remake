@@ -34,8 +34,11 @@ rows.push(...(staticReadinessChecks(process.cwd()) as Row[]));
 
 /* ------------------------------- Environment ------------------------------- */
 
-const envNames = Object.keys(process.env);
-const looksLikeProduction = ["DATABASE_URL", "AUTH_SECRET", "APP_URL", "SENTRY_DSN"].some((name) => envNames.includes(name));
+// A developer .env also has a DATABASE_URL and AUTH_SECRET. Only an https
+// APP_URL (or an explicit production Sentry label) means someone intended to
+// check production here; anything else is a shell we cannot judge.
+const looksLikeProduction =
+  (process.env.APP_URL ?? "").startsWith("https://") || process.env.SENTRY_ENVIRONMENT === "production";
 const problems = productionProfileProblems(process.env, {
   requireProductionHost: true,
   expectedHost: process.env.PRODUCTION_EXPECTED_HOST || "getkonnekt.com",
