@@ -55,14 +55,24 @@ export async function studentEmailAction(prev: FormState, formData: FormData): P
     const staged = await stageStudentEmail(draft, parsed.data.email);
     if (!staged.ok) return { error: staged.error, field: staged.field };
 
+    let issued;
     try {
-      await issueEmailCode({
+      issued = await issueEmailCode({
         email: parsed.data.email,
         purpose: "STUDENT_EMAIL",
         universityId: university.id,
       });
     } catch {
       return { error: "We couldn't send that email right now. Try again in a moment." };
+    }
+    if (!issued.ok) {
+      return issued.reason === "budget"
+        ? { error: "Verification emails are paused until tomorrow. Try again after midnight UTC." }
+        : {
+            error: `Wait ${issued.retryAfterSeconds} seconds before requesting another code.`,
+            retryAfter: issued.retryAfterSeconds,
+            step: "email",
+          };
     }
 
     return { ok: true, step: "code", email: parsed.data.email, sentAt: Date.now() };

@@ -328,6 +328,15 @@ export async function completeSignup(draftId: string, emailVerified: boolean): P
       error: "Your campus is at capacity for now. You're on the waitlist and we'll email you when a place opens.",
     };
   }
+  // Invitations go out in waves: the day's wave can fill while the campus cap
+  // still has room, and the person joins the same waitlist for tomorrow.
+  if (capacity.dailyReached) {
+    if (draft.pendingEmail) await joinCapacityWaitlist(draft.pendingEmail, "daily_signup_cap");
+    return {
+      ok: false,
+      error: "Today's invitation wave is full. You're on the waitlist and we'll email you when tomorrow's opens.",
+    };
+  }
 
   const verifiedByStudentEmail =
     draft.method === "STUDENT_EMAIL" && Boolean(draft.studentEmailVerifiedAt) && draft.studentEmail === draft.pendingEmail;

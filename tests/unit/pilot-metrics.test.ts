@@ -16,6 +16,8 @@ const row: PilotMetricRow = {
   university: "University of Lagos",
   shortName: "UNILAG",
   cap: 500,
+  dailyCap: 40,
+  signupsToday: 12,
   verified: 300,
   pending: 75,
   newSignups: 120,

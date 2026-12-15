@@ -64,6 +64,7 @@ export interface PlatformUniversity {
   matricPattern: string;
   policyVersion: string;
   signupCap: number;
+  dailySignupCap: number;
   createdAt: Date;
   userCount: number;
   pendingCount: number;
@@ -85,6 +86,7 @@ function toPlatformUniversity(row: {
   matricPattern: string;
   policyVersion: string;
   signupCap: number;
+  dailySignupCap: number;
   createdAt: Date;
   _count: { users: number; verificationRequests: number };
 }): PlatformUniversity {
@@ -104,6 +106,7 @@ function toPlatformUniversity(row: {
     matricPattern: row.matricPattern,
     policyVersion: row.policyVersion,
     signupCap: row.signupCap,
+    dailySignupCap: row.dailySignupCap,
     createdAt: row.createdAt,
     userCount: row._count.users,
     pendingCount: row._count.verificationRequests,
@@ -142,6 +145,7 @@ export async function listPlatformUniversities(filters: { q?: string; status?: U
       matricPattern: true,
       policyVersion: true,
       signupCap: true,
+      dailySignupCap: true,
       createdAt: true,
       _count: { select: { users: true, verificationRequests: true } },
     },
@@ -168,6 +172,7 @@ export async function getPlatformUniversity(id: string) {
       matricPattern: true,
       policyVersion: true,
       signupCap: true,
+      dailySignupCap: true,
       createdAt: true,
       _count: { select: { users: true, verificationRequests: true } },
       users: {

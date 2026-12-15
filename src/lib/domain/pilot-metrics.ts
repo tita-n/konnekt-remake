@@ -45,6 +45,8 @@ export interface PilotMetricRow {
   university: string;
   shortName: string;
   cap: number;
+  dailyCap: number;
+  signupsToday: number;
   verified: number;
   pending: number;
   newSignups: number;

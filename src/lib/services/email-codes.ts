@@ -3,20 +3,39 @@ import type { EmailCodePurpose } from "@prisma/client";
 import { platformDb } from "@/lib/db/platform";
 import { generateEmailCode, hashCode, safeEqual } from "@/lib/crypto";
 import { sendVerificationCode } from "@/lib/email";
+import { resendCooldownRemaining } from "@/lib/domain/email-budget";
 
 const EXPIRY_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 
 export type VerifyCodeResult = "OK" | "INVALID" | "EXPIRED" | "TOO_MANY" | "NOT_FOUND";
 
+export type IssueEmailCodeResult =
+  | { ok: true }
+  | { ok: false; reason: "cooldown"; retryAfterSeconds: number }
+  | { ok: false; reason: "budget" };
+
 export async function issueEmailCode(input: {
   email: string;
   purpose: EmailCodePurpose;
   userId?: string | null;
   universityId?: string | null;
-}): Promise<void> {
+  now?: Date;
+}): Promise<IssueEmailCodeResult> {
   const email = input.email.toLowerCase();
-  const now = new Date();
+  const now = input.now ?? new Date();
+
+  // One code per address and purpose per minute, and never two valid codes:
+  // the newest unconsumed row is the only one that can verify.
+  const previous = await platformDb.emailCode.findFirst({
+    where: { email, purpose: input.purpose, consumedAt: null },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  const cooldown = resendCooldownRemaining(previous?.createdAt, now);
+  if (cooldown > 0) {
+    return { ok: false, reason: "cooldown", retryAfterSeconds: cooldown };
+  }
 
   // Only the newest code can work; older unused codes are burned.
   await platformDb.emailCode.updateMany({
@@ -25,7 +44,7 @@ export async function issueEmailCode(input: {
   });
 
   const code = generateEmailCode();
-  await platformDb.emailCode.create({
+  const created = await platformDb.emailCode.create({
     data: {
       email,
       purpose: input.purpose,
@@ -36,7 +55,14 @@ export async function issueEmailCode(input: {
     },
   });
 
-  await sendVerificationCode(email, code, input.purpose);
+  const delivered = await sendVerificationCode(email, code, input.purpose);
+  if (!delivered) {
+    // Do not leave a code that nobody received; a retry after the budget
+    // resets must start from a clean row.
+    await platformDb.emailCode.delete({ where: { id: created.id } }).catch(() => undefined);
+    return { ok: false, reason: "budget" };
+  }
+  return { ok: true };
 }
 
 export async function verifyEmailCode(input: {

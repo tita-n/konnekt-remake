@@ -112,14 +112,24 @@ export async function createAccountAction(_prev: FormState, formData: FormData):
     return { error: "Too many codes requested. Wait a few minutes and try again." };
   }
 
+  let issued;
   try {
-    await issueEmailCode({
+    issued = await issueEmailCode({
       email,
       purpose: "SIGNUP_EMAIL",
       universityId: university.id,
     });
   } catch {
     return { error: "We couldn't send the confirmation email. Try again in a moment." };
+  }
+  if (!issued.ok) {
+    return issued.reason === "budget"
+      ? {
+          error:
+            "Verification emails are paused until tomorrow. Your details are saved — come back after midnight UTC and we'll send your code.",
+          retryAfter: 3600,
+        }
+      : { error: `Wait ${issued.retryAfterSeconds} seconds before requesting another code.`, retryAfter: issued.retryAfterSeconds };
   }
 
   redirect(`/signup/${university.slug}/account/verify`);
@@ -133,14 +143,20 @@ export async function resendSignupCodeAction(_prev: FormState, formData: FormDat
   const limit = await rateLimit("emailCodeSend", sha256(`${draft.universityId}:${draft.pendingEmail}`));
   if (!limit.success) return { error: "Wait a minute before requesting another code." };
 
+  let issued;
   try {
-    await issueEmailCode({
+    issued = await issueEmailCode({
       email: draft.pendingEmail,
       purpose: "SIGNUP_EMAIL",
       universityId: draft.universityId,
     });
   } catch {
     return { error: "We couldn't resend that code. Try again." };
+  }
+  if (!issued.ok) {
+    return issued.reason === "budget"
+      ? { error: "Verification emails are paused until tomorrow. Try again after midnight UTC." }
+      : { error: `Wait ${issued.retryAfterSeconds} seconds before requesting another code.`, retryAfter: issued.retryAfterSeconds };
   }
   return { ok: true, message: "New code sent. It expires in 10 minutes.", sentAt: Date.now() };
 }

@@ -104,11 +104,13 @@ export default async function PlatformUniversityPage({ params }: { params: Promi
           <Card className="p-4">
             <h2 className="text-h3 text-fg">Signup cap and kill switches</h2>
             <p className="mb-3 mt-1 text-small text-fg-muted">
-              The cap counts verified and pending students. When it is reached, new sign-ups join the waitlist.
+              The total cap counts verified and pending students. The daily cap lets invitations go out in waves.
+              When either is reached, new sign-ups join the waitlist.
             </p>
             <UniversityBrakesForm
               universityId={university.id}
               signupCap={university.signupCap}
+              dailySignupCap={university.dailySignupCap}
               features={university.featureFlags}
             />
           </Card>

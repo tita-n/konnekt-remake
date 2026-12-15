@@ -3,6 +3,8 @@ import "server-only";
 // eslint-disable-next-line no-restricted-imports
 import { platformDb } from "@/lib/db/platform";
 import { collectPilotMetrics } from "@/lib/pilot/metrics";
+import { getEmailBudgetUsage } from "@/lib/email/budget";
+import type { EmailBudgetUsage } from "@/lib/domain/email-budget";
 import {
   CAPACITY_BAND_LABEL,
   CAPACITY_BAND_NOTE,
@@ -15,6 +17,7 @@ export type { PilotMetricRow };
 
 export interface PilotMetricsReport {
   rows: PilotMetricRow[];
+  email: EmailBudgetUsage;
   totals: {
     verified: number;
     pending: number;
@@ -29,9 +32,10 @@ export interface PilotMetricsReport {
 }
 
 export async function getPilotMetricsReport(): Promise<PilotMetricsReport> {
-  const rows = await collectPilotMetrics(platformDb);
+  const [rows, email] = await Promise.all([collectPilotMetrics(platformDb), getEmailBudgetUsage()]);
   return {
     rows,
+    email,
     totals: {
       verified: rows.reduce((sum, row) => sum + row.verified, 0),
       pending: rows.reduce((sum, row) => sum + row.pending, 0),

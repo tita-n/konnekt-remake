@@ -400,6 +400,8 @@ model University {
   policyVersion       String           @default("2026-01-01")
   /// Verified + pending students stop new sign-ups at this number.
   signupCap           Int              @default(500)
+  /// New accounts allowed per UTC day, so invitations go out in waves.
+  dailySignupCap      Int              @default(40)
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
@@ -667,6 +669,18 @@ model EmailCode {
   @@index([email, purpose, createdAt])
   @@index([universityId])
   @@index([userId, purpose])
+}
+
+/// Account-wide email send counters for the provider's daily/monthly plan.
+/// One row per scope and UTC window; increments are atomic (see email/budget).
+model EmailSendCounter {
+  id        String   @id
+  scope     String
+  windowKey String
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([scope, windowKey])
 }
 
 model PasswordResetToken {

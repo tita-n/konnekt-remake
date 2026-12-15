@@ -271,6 +271,7 @@ export async function setControlsAction(prev: FormState, formData: FormData): Pr
 const universityBrakesSchema = z.object({
   universityId: z.string().min(1),
   signupCap: z.coerce.number().int().min(1).max(100_000),
+  dailySignupCap: z.coerce.number().int().min(1).max(100_000),
   reason: z.string().trim().min(3, "Add a reason for the audit log.").max(300),
 });
 
@@ -279,6 +280,7 @@ export async function setUniversityBrakesAction(prev: FormState, formData: FormD
   const parsed = universityBrakesSchema.safeParse({
     universityId: formData.get("universityId"),
     signupCap: formData.get("signupCap"),
+    dailySignupCap: formData.get("dailySignupCap"),
     reason: formData.get("reason"),
   });
   if (!parsed.success) {
@@ -296,5 +298,5 @@ export async function setUniversityBrakesAction(prev: FormState, formData: FormD
   revalidatePath(`/platform/universities/${parsed.data.universityId}`);
   revalidatePath("/platform/universities");
   revalidatePath("/admin");
-  return { ok: true, message: "Signup cap and switches saved." };
+  return { ok: true, message: "Signup caps and switches saved." };
 }

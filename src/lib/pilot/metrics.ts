@@ -16,15 +16,19 @@ export async function collectPilotMetrics(
   const since = new Date(now.getTime() - (options.weeks ?? 1) * 7 * 24 * 60 * 60 * 1000);
 
   const universities = await db.university.findMany({
-    select: { id: true, name: true, shortName: true, signupCap: true },
+    select: { id: true, name: true, shortName: true, signupCap: true, dailySignupCap: true },
     orderBy: { name: "asc" },
   });
+
+  const startOfDay = new Date(now);
+  startOfDay.setUTCHours(0, 0, 0, 0);
 
   const rows: PilotMetricRow[] = [];
   for (const university of universities) {
     const universityId = university.id;
-    const [verified, pending, newSignups, verifiedThisWeek, activeThisWeek, posts, comments, pendingReports] =
+    const [signupsToday, verified, pending, newSignups, verifiedThisWeek, activeThisWeek, posts, comments, pendingReports] =
       await Promise.all([
+        db.user.count({ where: { universityId, createdAt: { gte: startOfDay } } }),
         db.user.count({ where: { universityId, status: "VERIFIED" } }),
         db.user.count({ where: { universityId, status: "PENDING" } }),
         db.user.count({ where: { universityId, createdAt: { gte: since } } }),
@@ -38,6 +42,8 @@ export async function collectPilotMetrics(
       university: university.name,
       shortName: university.shortName,
       cap: university.signupCap,
+      dailyCap: university.dailySignupCap,
+      signupsToday,
       verified,
       pending,
       newSignups,

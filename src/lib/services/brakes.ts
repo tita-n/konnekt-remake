@@ -13,6 +13,7 @@ import {
   type FeatureKey,
   type WriteKind,
 } from "@/lib/domain/brakes";
+import { dailySignupCapReached } from "@/lib/domain/email-budget";
 
 /**
  * Server-side brake enforcement. Platform/admin changes invalidate a short
@@ -86,21 +87,39 @@ export interface SignupCapacity {
   verifiedOrPending: number;
   cap: number;
   reached: boolean;
+  /** Accounts created since 00:00 UTC, and today's smaller wave cap. */
+  dailySignups: number;
+  dailyCap: number;
+  dailyReached: boolean;
 }
 
 export async function getSignupCapacity(universityId: string): Promise<SignupCapacity> {
-  const [university, verifiedOrPending] = await Promise.all([
-    platformDb.university.findUnique({ where: { id: universityId }, select: { signupCap: true } }),
+  const startOfDay = new Date();
+  startOfDay.setUTCHours(0, 0, 0, 0);
+  const [university, verifiedOrPending, dailySignups] = await Promise.all([
+    platformDb.university.findUnique({
+      where: { id: universityId },
+      select: { signupCap: true, dailySignupCap: true },
+    }),
     platformDb.user.count({
       where: { universityId, status: { in: ["VERIFIED", "PENDING"] } },
     }),
+    platformDb.user.count({ where: { universityId, createdAt: { gte: startOfDay } } }),
   ]);
   const cap = university?.signupCap ?? 500;
-  return { verifiedOrPending, cap, reached: signupCapReached(verifiedOrPending, cap) };
+  const dailyCap = university?.dailySignupCap ?? 40;
+  return {
+    verifiedOrPending,
+    cap,
+    reached: signupCapReached(verifiedOrPending, cap),
+    dailySignups,
+    dailyCap,
+    dailyReached: dailySignupCapReached(dailySignups, dailyCap),
+  };
 }
 
 /** Adds the address to the existing student waitlist. Idempotent per email. */
-export async function joinCapacityWaitlist(email: string): Promise<void> {
+export async function joinCapacityWaitlist(email: string, reason = "signup_cap"): Promise<void> {
   const existing = await platformDb.waitlistEntry.findFirst({
     where: { kind: "STUDENT", email },
     select: { id: true },
@@ -112,7 +131,7 @@ export async function joinCapacityWaitlist(email: string): Promise<void> {
     universityId: null,
     action: "waitlist.joined",
     targetType: "WaitlistEntry",
-    metadata: { kind: "STUDENT", reason: "signup_cap" },
+    metadata: { kind: "STUDENT", reason },
   }).catch(() => undefined);
 }
 
@@ -169,11 +188,14 @@ export async function setUniversityControls(input: {
   universityId: string;
   features: Partial<Record<FeatureKey, boolean>>;
   signupCap: unknown;
+  dailySignupCap: unknown;
   reason: string;
 }): Promise<void> {
   if (input.reason.trim().length < 3) throw new Error("Add a reason for the audit log.");
   const cap = normaliseCap(input.signupCap);
   if (cap === null) throw new Error("The signup cap must be a whole number between 1 and 100,000.");
+  const dailyCap = normaliseCap(input.dailySignupCap);
+  if (dailyCap === null) throw new Error("The daily signup cap must be a whole number between 1 and 100,000.");
   const current = await platformDb.university.findUnique({
     where: { id: input.universityId },
     select: { featureFlags: true },
@@ -185,7 +207,7 @@ export async function setUniversityControls(input: {
   );
   await platformDb.university.update({
     where: { id: input.universityId },
-    data: { signupCap: cap, featureFlags: { ...existing, ...features } },
+    data: { signupCap: cap, dailySignupCap: dailyCap, featureFlags: { ...existing, ...features } },
   });
   invalidateBrakeCache();
   await writeAudit({
@@ -197,6 +219,7 @@ export async function setUniversityControls(input: {
     metadata: {
       reason: input.reason.trim().slice(0, 300),
       signupCap: cap,
+      dailySignupCap: dailyCap,
       disabled: FEATURE_KEYS.filter((key) => features[key] === false),
     },
   });

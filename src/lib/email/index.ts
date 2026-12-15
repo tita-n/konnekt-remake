@@ -1,6 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 import { env, hasResend, isProduction } from "@/lib/env";
+import { claimEmailSlot, type EmailPriority } from "./budget";
 
 /**
  * Transactional email. Resend in every deployed environment. Without an API
@@ -52,8 +53,25 @@ interface Mail {
   code?: string;
 }
 
-async function deliver(mail: Mail): Promise<void> {
+async function deliver(mail: Mail, priority: EmailPriority = "non_critical"): Promise<boolean> {
   const to = env.EMAIL_REDIRECT_TO ?? mail.to;
+
+  // A production deployment without the provider is a configuration error, not
+  // a reason to touch the budget table (and it must fail before claiming).
+  if (isProduction && !hasResend) throw new Error("RESEND_API_KEY is not configured");
+
+  // The budget is account-wide. Security mail always sends; verification mail
+  // pauses so signup can say so instead of silently losing a code; everything
+  // else is dropped (the outbox keeps it for tests and local debugging).
+  const claimed = await claimEmailSlot(priority);
+  if (!claimed) {
+    console.warn(`[email] skipped ${mail.subject} for ${maskEmail(mail.to)}: budget exhausted`);
+    if (!hasResend && !isProduction) {
+      outbox.unshift({ to: mail.to, subject: mail.subject, text: mail.text, createdAt: new Date(), code: mail.code });
+      if (outbox.length > 50) outbox.length = 50;
+    }
+    return false;
+  }
 
   // Capture first so tests and local flows can read the code even when Resend
   // is configured with a redirect address.
@@ -63,7 +81,7 @@ async function deliver(mail: Mail): Promise<void> {
   if (!hasResend) {
     if (isProduction) throw new Error("RESEND_API_KEY is not configured");
     console.info(`[email:dev] ${mail.subject} → ${maskEmail(mail.to)}`);
-    return;
+    return true;
   }
 
   resend ??= new Resend(env.RESEND_API_KEY);
@@ -79,6 +97,7 @@ async function deliver(mail: Mail): Promise<void> {
     console.error(`[email] delivery failed for ${maskEmail(mail.to)}: ${error.name}`);
     throw new Error("Email delivery failed");
   }
+  return true;
 }
 
 function layout(heading: string, bodyHtml: string): string {
@@ -99,7 +118,7 @@ export async function sendVerificationCode(
   to: string,
   code: string,
   purpose: "SIGNUP_EMAIL" | "PASSWORD_RESET" | "STUDENT_EMAIL",
-): Promise<void> {
+): Promise<boolean> {
   const titles = {
     SIGNUP_EMAIL: "Confirm your email",
     STUDENT_EMAIL: "Confirm your student email",
@@ -123,7 +142,10 @@ export async function sendVerificationCode(
      <div style="font-size:34px;font-weight:700;letter-spacing:10px;padding:16px;background:#f2f7f4;border:1px solid #dde7e1;border-radius:12px;text-align:center;margin:0 0 16px;">${escapeHtml(code)}</div>
      ${paragraph("Never share this code. Konnekt will never ask you for it.")}`,
   );
-  await deliver({ to, subject, html, text: `${intro}\n\n${code}\n\nNever share this code.`, code });
+  return deliver(
+    { to, subject, html, text: `${intro}\n\n${code}\n\nNever share this code.`, code },
+    purpose === "PASSWORD_RESET" ? "security" : "critical",
+  );
 }
 
 export async function sendVerificationDecision(
@@ -164,7 +186,8 @@ export async function sendVouchRequest(
 }
 
 export async function sendPasswordResetLink(to: string, url: string): Promise<void> {
-  await deliver({
+  await deliver(
+    {
     to,
     subject: "Reset your Konnekt password",
     html: layout(
@@ -173,8 +196,10 @@ export async function sendPasswordResetLink(to: string, url: string): Promise<vo
        <p style="margin:0 0 20px;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#0c1411;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:14px 22px;border-radius:12px;">Reset password</a></p>
        ${paragraph("If you did not ask for this, you can ignore this email — your password will not change.")}`,
     ),
-    text: `Reset your Konnekt password (single use, expires in 30 minutes): ${url}`,
-  });
+      text: `Reset your Konnekt password (single use, expires in 30 minutes): ${url}`,
+    },
+    "security",
+  );
 }
 
 export async function sendUniversityInvite(

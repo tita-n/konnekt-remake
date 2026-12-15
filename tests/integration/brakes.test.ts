@@ -98,23 +98,30 @@ describe("brake enforcement and audit", () => {
       universityId,
       features: { messaging: false },
       signupCap: 7,
+      dailySignupCap: 3,
       reason: "pilot cap",
     });
     invalidateBrakeCache();
     const university = await db.university.findUniqueOrThrow({ where: { id: universityId } });
     expect(university.signupCap).toBe(7);
+    expect(university.dailySignupCap).toBe(3);
     expect(resolveWriteBlock("message", await getBrakeFlags(universityId))?.feature).toBe("messaging");
 
     const audit = await db.auditLog.findFirst({ where: { action: "university.brakes", universityId } });
-    expect(audit?.metadata).toMatchObject({ signupCap: 7, reason: "pilot cap", disabled: ["messaging"] });
+    expect(audit?.metadata).toMatchObject({
+      signupCap: 7,
+      dailySignupCap: 3,
+      reason: "pilot cap",
+      disabled: ["messaging"],
+    });
 
     const capacity = await getSignupCapacity(universityId);
-    expect(capacity).toEqual({ verifiedOrPending: 1, cap: 7, reached: false });
+    expect(capacity).toMatchObject({ verifiedOrPending: 1, cap: 7, reached: false, dailyCap: 3, dailyReached: false });
   });
 
   it("refuses a change without a reason", async () => {
     await expect(
-      setUniversityControls({ actorId, universityId, features: {}, signupCap: 10, reason: "" }),
+      setUniversityControls({ actorId, universityId, features: {}, signupCap: 10, dailySignupCap: 3, reason: "" }),
     ).rejects.toThrow(/reason/i);
   });
 });

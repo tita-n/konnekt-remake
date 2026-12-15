@@ -22,6 +22,8 @@ Copy `.env.example` to `.env` (or `.env.local`). Never commit real secrets. Only
 | `RESEND_API_KEY` | — | Enables real email. Without it, development uses the in-process outbox. |
 | `EMAIL_FROM` | `Konnekt <no-reply@localhost>` | Verified Resend sender. |
 | `EMAIL_REDIRECT_TO` | — | Send all mail to one address in staging (comma separated). |
+| `EMAIL_DAILY_BUDGET` | `90` | Account-wide messages per UTC day (provider free plan: ~100). See `docs/EMAIL.md`. |
+| `EMAIL_MONTHLY_BUDGET` | `2700` | Account-wide messages per UTC month (provider free plan: ~3,000). |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | — | Private ID assets and public avatars/logos. Without them development uses local storage. |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | — | Sliding-window rate limits. Without them development uses an in-memory limiter. |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | — | Rendered in the login/signup widget. |

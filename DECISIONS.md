@@ -1102,3 +1102,28 @@ express a host it does not know.
 app code, scripts, workflows, docs, legal content and discovery files and fails
 on a production domain literal. Test fixtures and this decision log are excluded
 because they describe history, not configuration.
+
+## Pre-pilot polish — email budget and signup waves
+
+**The email budget is counted, not estimated.** The free plan is per account,
+so `EmailSendCounter` keeps one atomic row per UTC day and month and every
+sender claims a slot before handing a message to Resend. The conditional
+`ON CONFLICT ... WHERE count < limit` makes the last slot safe under concurrent
+signups. Counters are in Postgres, not process memory: several instances share
+one budget.
+
+**Security mail is never blocked; verification mail pauses visibly.** Password
+resets must work even after a busy day. Signup verification is refused before a
+code is written, and the screen says so, because a code that was never sent is
+worse than an honest pause. Non-critical mail (decisions, vouches, invites,
+support confirmations) is dropped with a log line rather than queued; a queue
+would only fail later and less predictably.
+
+**One code per minute, and never two valid codes.** The resend cooldown is
+enforced in `issueEmailCode` from the database, not only in the UI, and issuing
+burns the previous unconsumed row.
+
+**Invitations go out in waves.** `University.dailySignupCap` (default 40) is a
+second cap inside the lifetime `signupCap`. When a wave fills, signup joins the
+existing student waitlist with reason `daily_signup_cap`; the total cap still
+applies first and both are enforced server-side.
