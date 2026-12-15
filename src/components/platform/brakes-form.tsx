@@ -123,11 +123,13 @@ export function PlatformControlsForm({
 export function UniversityBrakesForm({
   universityId,
   signupCap,
+  dailySignupCap,
   features,
   disabled,
 }: {
   universityId: string;
   signupCap: number;
+  dailySignupCap: number;
   features: Record<string, boolean>;
   disabled?: boolean;
 }) {
@@ -135,19 +137,37 @@ export function UniversityBrakesForm({
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="universityId" value={universityId} />
-      <div>
-        <label htmlFor="signupCap" className="mb-1 block text-small font-semibold text-fg">
-          Signup cap (verified + pending students)
-        </label>
-        <input
-          id="signupCap"
-          name="signupCap"
-          type="number"
-          min={1}
-          max={100000}
-          defaultValue={signupCap}
-          className="h-11 w-full rounded-input border border-border bg-surface px-3 text-small sm:max-w-40"
-        />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="signupCap" className="mb-1 block text-small font-semibold text-fg">
+            Total signup cap
+          </label>
+          <input
+            id="signupCap"
+            name="signupCap"
+            type="number"
+            min={1}
+            max={100000}
+            defaultValue={signupCap}
+            className="h-11 w-full rounded-input border border-border bg-surface px-3 text-small"
+          />
+          <p className="mt-1 text-[0.6875rem] text-fg-subtle">Verified and pending students.</p>
+        </div>
+        <div>
+          <label htmlFor="dailySignupCap" className="mb-1 block text-small font-semibold text-fg">
+            Daily signup cap
+          </label>
+          <input
+            id="dailySignupCap"
+            name="dailySignupCap"
+            type="number"
+            min={1}
+            max={100000}
+            defaultValue={dailySignupCap}
+            className="h-11 w-full rounded-input border border-border bg-surface px-3 text-small"
+          />
+          <p className="mt-1 text-[0.6875rem] text-fg-subtle">New accounts per UTC day, for invite waves.</p>
+        </div>
       </div>
       <fieldset>
         <legend className="mb-2 text-small font-bold text-fg">Campus kill switches</legend>

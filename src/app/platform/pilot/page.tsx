@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Activity, Flag, LineChart, MessagesSquare, UserPlus, Users } from "lucide-react";
+import { Activity, Flag, LineChart, Mail, MessagesSquare, UserPlus, Users } from "lucide-react";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { capacitySummary, getPilotMetricsReport } from "@/lib/services/pilot-metrics";
-import { capacityUsed } from "@/lib/domain/pilot-metrics";
+import { capacityUsed, percent } from "@/lib/domain/pilot-metrics";
+import { EMAIL_BUDGET_NOTE, emailBudgetBand } from "@/lib/domain/email-budget";
 import { Card } from "@/components/ui/display";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +34,11 @@ function Stat({ label, value, hint, icon: Icon }: { label: string; value: number
 export default async function PilotMetricsPage() {
   await requirePlatformAdmin();
   const report = await getPilotMetricsReport();
-  const { totals, rows } = report;
+  const { totals, rows, email } = report;
+  const emailWindows = [
+    { key: "day" as const, label: `Today (${email.dayKey} UTC)`, ...email.daily },
+    { key: "month" as const, label: `This month (${email.monthKey} UTC)`, ...email.monthly },
+  ];
 
   return (
     <div className="space-y-5">
@@ -58,6 +63,52 @@ export default async function PilotMetricsPage() {
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5">
           <div>
+            <h2 className="text-h3 text-fg">Email budget</h2>
+            <p className="text-small text-fg-muted">
+              Shared by every campus. Signup verification pauses when a window is spent; security mail still sends.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:grid-cols-2">
+          {emailWindows.map((window) => {
+            const band = emailBudgetBand(window.used, window.limit);
+            const usedPercent = percent(window.used, window.limit) ?? 100;
+            return (
+              <div key={window.key}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-small font-semibold text-fg">{window.label}</p>
+                  <p className="text-small font-bold tabular-nums text-fg">
+                    {window.used.toLocaleString()}/{window.limit.toLocaleString()}
+                  </p>
+                </div>
+                <div
+                  className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={window.limit}
+                  aria-valuenow={Math.min(window.used, window.limit)}
+                  aria-label={`${window.label} email budget used`}
+                >
+                  <div
+                    className={cn(
+                      "h-full rounded-full",
+                      band === "full" ? "bg-danger" : band === "comfortable" ? "bg-accent" : "bg-warning",
+                    )}
+                    style={{ width: `${Math.min(100, usedPercent)}%` }}
+                  />
+                </div>
+                <p className="mt-1.5 flex items-center gap-1.5 text-[0.75rem] text-fg-subtle">
+                  <Mail aria-hidden="true" className="size-3.5" /> {EMAIL_BUDGET_NOTE[band]}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5">
+          <div>
             <h2 className="text-h3 text-fg">Campus capacity</h2>
             <p className="text-small text-fg-muted">
               {totals.campusesAtWatch === 0
@@ -75,6 +126,7 @@ export default async function PilotMetricsPage() {
                 <th className="px-3 py-2 text-right font-semibold">Verified</th>
                 <th className="px-3 py-2 text-right font-semibold">Pending</th>
                 <th className="px-3 py-2 text-right font-semibold">Cap</th>
+                <th className="px-3 py-2 text-right font-semibold">Today</th>
                 <th className="px-3 py-2 font-semibold">Capacity</th>
                 <th className="px-3 py-2 text-right font-semibold">Signups 7d</th>
                 <th className="px-3 py-2 text-right font-semibold">Approved 7d</th>
@@ -96,6 +148,17 @@ export default async function PilotMetricsPage() {
                     <td className="px-3 py-2.5 text-right tabular-nums text-fg">{row.verified}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-fg">{row.pending}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-fg-muted">{row.cap}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      <span
+                        className={cn(
+                          "inline-flex rounded-full px-2 py-0.5 text-[0.6875rem] font-bold",
+                          row.signupsToday >= row.dailyCap ? BAND_CLASS.full : BAND_CLASS.comfortable,
+                        )}
+                        title={`Daily wave cap ${row.dailyCap}`}
+                      >
+                        {row.signupsToday}/{row.dailyCap}
+                      </span>
+                    </td>
                     <td className="px-3 py-2.5">
                       <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[0.6875rem] font-bold", BAND_CLASS[capacity.band])}>
                         {capacity.label} · {used}/{row.cap}
@@ -112,7 +175,7 @@ export default async function PilotMetricsPage() {
               })}
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-small text-fg-muted">
+                  <td colSpan={11} className="px-4 py-10 text-center text-small text-fg-muted">
                     No campuses yet. Bootstrap one first.
                   </td>
                 </tr>

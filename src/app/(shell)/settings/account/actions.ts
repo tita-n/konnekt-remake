@@ -111,10 +111,16 @@ export async function requestEmailChangeAction(_prev: FormState, formData: FormD
   }
   if (taken) return { error: "That email is already used by another account.", field: "email" };
 
+  let issued;
   try {
-    await issueEmailCode({ email: parsedEmail.data, purpose: "SIGNUP_EMAIL", userId: user.id, universityId: user.universityId });
+    issued = await issueEmailCode({ email: parsedEmail.data, purpose: "SIGNUP_EMAIL", userId: user.id, universityId: user.universityId });
   } catch {
     return { error: "We couldn't send that email. Try again." };
+  }
+  if (!issued.ok) {
+    return issued.reason === "budget"
+      ? { error: "Email changes are paused until tomorrow because the daily email budget is spent." }
+      : { error: `Wait ${issued.retryAfterSeconds} seconds before requesting another code.`, retryAfter: issued.retryAfterSeconds };
   }
   return { ok: true, step: "code", email: parsedEmail.data, message: "Code sent. Enter it below to confirm." };
 }

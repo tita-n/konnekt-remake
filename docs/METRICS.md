@@ -16,6 +16,8 @@ email, matric number, post body or message text leaves Postgres.
 | Active (7d) | `lastActiveAt` in the last 7 days | Whether the campus came back after the launch week. |
 | Posts / comments (7d) | Rows created in the last 7 days, excluding removed content | Supply. A campus with signups but no posts is a read-only audience. |
 | Open reports | `Report.status = PENDING` | Moderation backlog. |
+| Signups today | Users created since 00:00 UTC, against `University.dailySignupCap` | Whether today's invitation wave is still open. |
+| Email budget | `EmailSendCounter` for the UTC day and month, against `EMAIL_DAILY_BUDGET` / `EMAIL_MONTHLY_BUDGET` | The free plan is shared; exhausting it pauses signup verification. See `docs/EMAIL.md`. |
 
 ## Capacity bands
 

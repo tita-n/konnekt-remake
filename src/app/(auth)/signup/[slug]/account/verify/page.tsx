@@ -8,6 +8,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { SignupCodeForm } from "@/components/auth/signup-code-form";
 import { Stepper } from "@/components/ui/navigation";
 import { maskEmail } from "@/lib/utils";
+import { isEmailBudgetExhausted } from "@/lib/email/budget";
 
 export const metadata: Metadata = { title: "Confirm your email" };
 
@@ -20,6 +21,9 @@ export default async function VerifyAccountPage({ params }: { params: Promise<{ 
   if (!draft || draft.universityId !== university.id || !draft.pendingEmail) {
     redirect(`/signup/${slug}/account`);
   }
+  // The provider's daily budget is spent. Say so plainly instead of asking for
+  // a code that cannot be sent; the draft stays valid for 24 hours.
+  const paused = await isEmailBudgetExhausted();
 
   return (
     <div style={accentCssVars(university.accentColor) as React.CSSProperties}>
@@ -31,15 +35,39 @@ export default async function VerifyAccountPage({ params }: { params: Promise<{ 
         university={university}
         card
         description={
-          <>
-            We sent a 6-digit code to <span className="font-semibold text-fg">{maskEmail(draft.pendingEmail)}</span>. Enter it
-            to finish creating your account.
-          </>
+          paused ? (
+            <>
+              Verification emails are paused for the rest of today. Your details are saved for{" "}
+              <span className="font-semibold text-fg">{maskEmail(draft.pendingEmail)}</span> — come back after midnight
+              UTC and we&apos;ll send your code.
+            </>
+          ) : (
+            <>
+              We sent a 6-digit code to <span className="font-semibold text-fg">{maskEmail(draft.pendingEmail)}</span>.
+              Enter it to finish creating your account.
+            </>
+          )
         }
         backHref={`/signup/${slug}/account`}
         backLabel="Change details"
       >
-        <SignupCodeForm />
+        {paused ? (
+          <div className="rounded-card border border-border bg-surface-2 p-4 text-small text-fg-muted">
+            <p className="font-semibold text-fg">Verification emails are paused until tomorrow.</p>
+            <p className="mt-1">
+              We send a limited number of emails a day so the service stays reliable. Nothing is lost: your signup
+              session lasts 24 hours.
+            </p>
+            <Link
+              href={`/signup/${slug}/account`}
+              className="mt-3 inline-flex min-h-11 items-center font-semibold text-accent-ink underline-offset-2 hover:underline"
+            >
+              Back to your details
+            </Link>
+          </div>
+        ) : (
+          <SignupCodeForm />
+        )}
         <p className="mt-6 text-center text-small text-fg-muted">
           Wrong email?{" "}
           <Link href={`/signup/${slug}/account`} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">

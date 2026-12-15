@@ -38,6 +38,10 @@ export const envSchema = z
     RESEND_API_KEY: optionalString,
     EMAIL_FROM: z.string().default("Konnekt <no-reply@localhost>").refine((value) => value.includes("@"), "must contain an email address"),
     EMAIL_REDIRECT_TO: optionalString,
+    /// The provider's free plan allows ~100/day and ~3,000/month. Stay below
+    /// both so a busy signup day cannot silently break security mail.
+    EMAIL_DAILY_BUDGET: z.coerce.number().int().min(0).max(100_000).default(90),
+    EMAIL_MONTHLY_BUDGET: z.coerce.number().int().min(0).max(1_000_000).default(2700),
     CLOUDINARY_CLOUD_NAME: optionalString,
     CLOUDINARY_API_KEY: optionalString,
     CLOUDINARY_API_SECRET: optionalString,
