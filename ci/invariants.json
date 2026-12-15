@@ -556,6 +556,29 @@
         "maps every stored target type to an in-app route",
         "never invents an external or protocol-relative link"
       ]
+    },
+    {
+      "name": "Deployment domain is configuration, not source",
+      "file": "tests/unit/domain-literals.test.ts",
+      "tests": [
+        "never hardcodes a production domain in code, config or docs"
+      ]
+    },
+    {
+      "name": "Email budget pauses verification and never drops security mail",
+      "file": "tests/integration/email-budget.test.ts",
+      "tests": [
+        "pauses verification when the day is spent and leaves no dead code",
+        "never refuses security mail, but counts it"
+      ]
+    },
+    {
+      "name": "Daily retention sweep is idempotent and audited",
+      "file": "tests/integration/retention.test.ts",
+      "tests": [
+        "removes exactly the expired rows and keeps live or open ones",
+        "is idempotent and writes one audit row only when it changed something"
+      ]
     }
   ]
 }

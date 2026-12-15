@@ -17,6 +17,15 @@ vi.mock("@/lib/db/tenant", () => ({ tenantDb: vi.fn() }));
 vi.mock("@/lib/services/account-purge", () => ({
   purgeDueAccounts: vi.fn(async () => ({ purged: 0 })),
 }));
+vi.mock("@/lib/services/retention", () => ({
+  sweepRetention: vi.fn(async () => ({
+    expiredSessions: 0,
+    consumedEmailCodes: 0,
+    expiredSignupDrafts: 0,
+    supportCases: 0,
+    total: 0,
+  })),
+}));
 
 import { GET, POST } from "@/app/api/cron/account-purge/route";
 
@@ -58,6 +67,15 @@ describe("account purge cron route", () => {
     vi.stubEnv("ACCOUNT_PURGE_SECRET", "the-real-secret");
     const response = await POST(request({ authorization: "Bearer the-real-secret" }));
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ purged: 0 });
+    await expect(response.json()).resolves.toEqual({
+      purged: 0,
+      retention: {
+        expiredSessions: 0,
+        consumedEmailCodes: 0,
+        expiredSignupDrafts: 0,
+        supportCases: 0,
+        total: 0,
+      },
+    });
   });
 });
