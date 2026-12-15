@@ -1146,3 +1146,31 @@ overlapping runs delete nothing twice. One `retention.swept` row with counts is
 written only when something was removed, which keeps the audit log from
 filling with no-op rows. `docs/RETENTION.md` now has no "not automated" rows
 for these categories.
+## Pre-pilot polish — admin second factor
+
+**Admin surfaces fail closed on an unconfirmed second factor.** The check lives
+in the two guards every admin page and action already calls, so new admin
+routes inherit it: no MFA, redirect to enrolment. A session remembers when it
+last passed a code (12 hours), and sensitive actions require it again within
+10 minutes.
+
+**TOTP is RFC 6238 by hand, not a new dependency.** The implementation is
+tested against the RFC vectors, uses six digits / SHA-1 / 30 seconds, and
+accepts one step of drift. The seed is AES-256-GCM sealed with a key derived
+from AUTH_SECRET; rotating that secret means re-enrolment, which is documented.
+
+**Recovery codes are hashes and single-use.** Ten are minted at confirmation
+and shown once. Verification consumes one with a conditional update, so a
+replay or race fails. Failed attempts are rate limited and audited.
+
+**Sensitive actions get separate step-up.** Suspension, role changes, kill
+switches and ID photo access call `requireStepUp`; the image route answers 403
+with the verification path because a redirect inside an `<img>` is not a
+useful UX or a control. The rest of the console does not require step-up on
+every read, which would train admins to approve prompts.
+
+**Break-glass only through the existing approval gate.** The staging
+`admin-recovery.yml` workflow gains a `reset_mfa` input. When set it deletes
+the TOTP row and recovery codes, revokes sessions and writes
+`mfa.reset.break_glass` beside the existing recovery audit row. It never
+creates accounts or resets passwords.

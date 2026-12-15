@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireUniversityRole } from "@/lib/auth/guards";
+import { requireStepUp, requireUniversityRole } from "@/lib/auth/guards";
 import { decideVerification } from "@/lib/services/verification";
 import {
   applyAcademicCsv,
@@ -70,6 +70,8 @@ const studentStatusSchema = z.object({
 
 export async function studentStatusAction(prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUniversityRole([...ADMIN_ROLES]);
+  // Changing access or suspension needs a fresh second factor.
+  await requireStepUp("/admin/students");
   const parsed = studentStatusSchema.safeParse({
     userId: formData.get("userId"),
     target: formData.get("target"),
@@ -266,6 +268,8 @@ const inviteSchema = z.object({
 
 export async function inviteTeamAction(prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUniversityRole([...ADMIN_ROLES]);
+  // Changing access or suspension needs a fresh second factor.
+  await requireStepUp("/admin/team");
   const parsed = inviteSchema.safeParse({
     email: formData.get("email"),
     role: formData.get("role"),
@@ -287,6 +291,8 @@ export async function inviteTeamAction(prev: FormState, formData: FormData): Pro
 
 export async function revokeRoleAction(prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUniversityRole([...ADMIN_ROLES]);
+  // Changing access or suspension needs a fresh second factor.
+  await requireStepUp("/admin/team");
   const result = await revokeRole({
     actorId: user.id,
     universityId: user.universityId,
@@ -333,6 +339,8 @@ const officerSchema = z.object({
 
 export async function assignOfficerAction(prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUniversityRole([...ADMIN_ROLES]);
+  // Changing access or suspension needs a fresh second factor.
+  await requireStepUp("/admin/officers");
   const parsed = officerSchema.safeParse({
     userId: formData.get("userId"),
     nodeId: formData.get("nodeId"),
@@ -356,6 +364,8 @@ export async function assignOfficerAction(prev: FormState, formData: FormData): 
 
 export async function removeOfficerAction(prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUniversityRole([...ADMIN_ROLES]);
+  // Changing access or suspension needs a fresh second factor.
+  await requireStepUp("/admin/officers");
   const reason = String(formData.get("reason") ?? "").trim();
   if (reason.length < 3 || reason.length > 300) {
     return { error: "Give a reason between 3 and 300 characters.", field: "reason" };
