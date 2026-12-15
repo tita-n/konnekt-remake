@@ -90,7 +90,7 @@ jobs:
       APP_URL: http://localhost:3101
       AUTH_SECRET: ci-only-secret-0123456789abcdefghijklmnopqrstuvwxyz
       TURNSTILE_BYPASS: "1"
-      SEED_PLATFORM_ADMIN_EMAIL: admin@konnekt.ng
+      SEED_PLATFORM_ADMIN_EMAIL: admin@konnekt.test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -171,7 +171,7 @@ jobs:
           APP_URL: http://localhost:3100
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/konnekt
           AUTH_SECRET: ci-only-secret-0123456789abcdefghijklmnopqrstuvwxyz
-          EMAIL_FROM: Konnekt <hello@konnekt.ng>
+          EMAIL_FROM: Konnekt <no-reply@localhost>
           TURNSTILE_BYPASS: "0"
           UPSTASH_REDIS_REST_URL: https://example.invalid
           UPSTASH_REDIS_REST_TOKEN: ci

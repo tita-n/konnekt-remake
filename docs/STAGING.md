@@ -8,7 +8,7 @@ This is the one-time setup from empty accounts to a smoke-tested staging deploym
 | --- | --- | --- | --- |
 | **Neon** | Free/starter | Staging: one project with `staging` and `e2e` branches. Production: a **separate project** (recommended). Neon documents a project as fully isolated with its own data, credentials and project-level settings such as the restore history window and IP Allow rules ([object model](https://neon.com/docs/concepts/the-object-model), [projects](https://neon.com/docs/manage/projects)); a branch of the staging project would share those settings and could be restored over staging. | Pooled `DATABASE_URL`, unpooled `DIRECT_URL` for each branch |
 | **Vercel** | Hobby/pro | One project linked to `tita-n/konnekt-remake`. Add the staging domain. | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` |
-| **Resend** | Free/pro | Add and verify the sending domain (e.g. `konnekt.ng`). Create one API key. | `RESEND_API_KEY`, `EMAIL_FROM` |
+| **Resend** | Free/pro | Add and verify the sending domain (e.g. `<your-domain>`). Create one API key. | `RESEND_API_KEY`, `EMAIL_FROM` |
 | **Cloudinary** | Free/pro | One cloud. Note the cloud name, API key and secret. | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
 | **Upstash Redis** | Free | One Redis database in the same region as Vercel. | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` |
 | **Cloudflare Turnstile** | Free | One widget for the staging hostname; add `localhost` for local dev. | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` |
@@ -23,14 +23,14 @@ Every deployed server (staging and production) requires all of these. `NEXT_PUBL
 | Variable | Where to find it | Staging example |
 | --- | --- | --- |
 | `NODE_ENV` | Set by Vercel | `production` |
-| `APP_URL` | Your staging URL, no trailing slash | `https://staging.konnekt.ng` |
+| `APP_URL` | Your staging URL, no trailing slash | `https://staging.<your-domain>` |
 | `DATABASE_URL` | Neon → **same staging branch** → pooled connection string | `postgresql://.../konnekt?sslmode=require` |
 | `DIRECT_URL` | Neon → branch → unpooled connection string | `postgresql://.../konnekt?sslmode=require` |
 | `AUTH_SECRET` | `openssl rand -base64 48` | 32+ random characters |
 | `SESSION_TTL_DAYS` | Choose 1–90 | `30` |
 | `RATE_LIMIT_MULTIPLIER` | Optional content-limit multiplier, 1–10. Leave unset in production. | `3` on a beta staging only |
 | `RESEND_API_KEY` | Resend → API Keys | `re_...` |
-| `EMAIL_FROM` | Verified sender | `Konnekt <hello@konnekt.ng>` |
+| `EMAIL_FROM` | Verified sender | `Konnekt <no-reply@localhost>` |
 | `EMAIL_REDIRECT_TO` | Optional staging safety net, comma separated | your inbox |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary dashboard | `konnekt-staging` |
 | `CLOUDINARY_API_KEY` | Cloudinary dashboard | numeric key |

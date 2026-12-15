@@ -8,6 +8,7 @@ import { accentCssVars } from "@/lib/domain/color";
 import { signOutAction } from "@/app/actions/auth";
 import { SuspensionAppeal } from "@/components/app/suspension-appeal";
 import { AuthBrand } from "@/components/auth/auth-brand";
+import { supportEmailAddress } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Account suspended" };
 
@@ -16,6 +17,7 @@ export default async function SuspendedPage() {
   if (!session) redirect("/login");
   const { user } = session;
   if (user.status !== "SUSPENDED") redirect(landingPath(user));
+  const supportEmail = supportEmailAddress();
 
   const lastSuspension = await tenantDb(user.universityId).auditLog.findFirst({
     where: { targetType: "User", targetId: user.id, action: "student.suspended" },
@@ -77,7 +79,7 @@ export default async function SuspendedPage() {
             Export my data
           </a>
           <a
-            href={`mailto:support@konnekt.ng?subject=Suspension%20review&body=Username%3A%20%40${encodeURIComponent(user.username)}`}
+            href={`mailto:${supportEmail}?subject=Suspension%20review&body=Username%3A%20%40${encodeURIComponent(user.username)}`}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-button bg-accent text-[0.9375rem] font-semibold text-accent-fg"
           >
             <Mail aria-hidden="true" className="size-4" />

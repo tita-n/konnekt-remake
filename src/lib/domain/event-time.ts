@@ -58,6 +58,19 @@ function foldIcsLine(line: string): string {
   return chunks.join("\r\n");
 }
 
+/**
+ * Calendar UIDs must be globally unique, not tied to a repository domain. The
+ * deployment's own host qualifies them; a reserved TLD is the fallback.
+ */
+function calendarHost(baseUrl: string | undefined): string {
+  if (!baseUrl) return "konnekt.invalid";
+  try {
+    return new URL(baseUrl).hostname.toLowerCase();
+  } catch {
+    return "konnekt.invalid";
+  }
+}
+
 function icsDate(date: Date): string {
   return `${date.toISOString().replace(/[-:]/g, "").split(".")[0]}Z`;
 }
@@ -94,7 +107,7 @@ export function buildIcs(input: {
   for (const event of input.events) {
     if (event.status === "REMOVED") continue;
     lines.push("BEGIN:VEVENT");
-    lines.push(`UID:${event.id}@konnekt.ng`);
+    lines.push(`UID:${event.id}@${calendarHost(input.baseUrl)}`);
     lines.push(`DTSTAMP:${icsDate(now)}`);
     lines.push(`DTSTART:${icsDate(new Date(event.startsAt))}`);
     lines.push(`DTEND:${icsDate(new Date(event.endsAt))}`);

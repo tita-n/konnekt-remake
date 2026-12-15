@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
-  // On the production domain the manifest must identify that origin, so an
-  // installed app is bound to getkonnekt.com rather than the build host.
+  // On a deployed origin the manifest must identify that origin, so an
+  // installed app is bound to APP_URL rather than the build host.
   const origin = process.env.APP_URL?.replace(/\/+$/, "");
   const productionOrigin = origin && /^https:\/\//i.test(origin) ? origin : null;
   return {

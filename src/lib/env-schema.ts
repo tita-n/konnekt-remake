@@ -36,7 +36,7 @@ export const envSchema = z
       .default("0")
       .transform((v) => v === "1"),
     RESEND_API_KEY: optionalString,
-    EMAIL_FROM: z.string().default("Konnekt <hello@konnekt.ng>").refine((value) => value.includes("@"), "must contain an email address"),
+    EMAIL_FROM: z.string().default("Konnekt <no-reply@localhost>").refine((value) => value.includes("@"), "must contain an email address"),
     EMAIL_REDIRECT_TO: optionalString,
     CLOUDINARY_CLOUD_NAME: optionalString,
     CLOUDINARY_API_KEY: optionalString,
@@ -73,7 +73,7 @@ export const envSchema = z
     /// Web Push (VAPID). The public key is handed to the client, never built in.
     VAPID_PUBLIC_KEY: optionalString,
     VAPID_PRIVATE_KEY: optionalString,
-    VAPID_SUBJECT: z.string().default("mailto:hello@konnekt.ng"),
+    VAPID_SUBJECT: z.string().default("mailto:no-reply@localhost"),
     /// Bearer secret for the notification dispatcher and reminder scheduler.
     NOTIFICATION_DISPATCH_SECRET: optionalString,
   })

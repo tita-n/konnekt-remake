@@ -209,7 +209,7 @@ async function main() {
   }
 
   const platform = await account({
-    email: "admin@konnekt.ng",
+    email: "admin@konnekt.test",
     username: "konnekt_admin",
     fullName: "Platform Administrator",
     status: "VERIFIED",

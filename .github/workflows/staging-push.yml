@@ -9,7 +9,7 @@ on:
       email:
         description: "Platform admin email that registered the device"
         required: true
-        default: "admin@konnekt.ng"
+        default: "admin@konnekt.test"
 
 concurrency:
   group: staging-push

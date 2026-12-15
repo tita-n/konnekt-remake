@@ -12,4 +12,12 @@ import webpush from "web-push";
 const keys = webpush.generateVAPIDKeys();
 console.log("VAPID_PUBLIC_KEY=" + keys.publicKey);
 console.log("VAPID_PRIVATE_KEY=" + keys.privateKey);
-console.log("VAPID_SUBJECT=mailto:hello@konnekt.ng");
+// The contact follows the deployment's own domain; never bake one in.
+const host = (() => {
+  try {
+    return new URL(process.env.APP_URL || "").hostname.toLowerCase();
+  } catch {
+    return "localhost";
+  }
+})();
+console.log(`VAPID_SUBJECT=mailto:no-reply@${host}`);

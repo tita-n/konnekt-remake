@@ -11,7 +11,11 @@ import type { EnvironmentProblem } from "./adapters";
 type Env = Record<string, string | undefined>;
 
 export interface ProductionProfileOptions {
-  /** Expected public host, without a scheme. Defaults to getkonnekt.com. */
+  /**
+   * Expected public host, without a scheme. Defaults to PRODUCTION_DOMAIN,
+   * then to the host in APP_URL: the production domain is configured once,
+   * never repeated in code.
+   */
   expectedHost?: string;
   /** Require APP_URL to be the production host (true for a production deploy). */
   requireProductionHost?: boolean;
@@ -25,7 +29,12 @@ export function productionProfileProblems(
   env: Env = process.env,
   options: ProductionProfileOptions = {},
 ): EnvironmentProblem[] {
-  const expectedHost = (options.expectedHost ?? "getkonnekt.com").toLowerCase();
+  const expectedHost = (
+    options.expectedHost ??
+    env.PRODUCTION_DOMAIN?.trim() ??
+    hostOf(env.APP_URL) ??
+    ""
+  ).toLowerCase();
   const problems: EnvironmentProblem[] = [];
   const add = (name: string, reason: string) => problems.push({ name, reason });
   const value = (name: string) => env[name]?.trim() ?? "";
@@ -90,7 +99,7 @@ export function productionProfileProblems(
   check("SECURITY_CONTACT_EMAIL", EMAIL.test(value("SECURITY_CONTACT_EMAIL")), "must be an email address");
   check("REALTIME_MODE", ["ably", "polling"].includes(value("REALTIME_MODE")), "must be ably or polling");
 
-  if (options.requireProductionHost && present("APP_URL")) {
+  if (options.requireProductionHost && present("APP_URL") && expectedHost) {
     try {
       const host = new URL(value("APP_URL")).hostname.toLowerCase();
       if (host !== expectedHost && host !== `www.${expectedHost}`) {
@@ -114,7 +123,14 @@ export function productionProfileProblems(
   return problems;
 }
 
-export const PRODUCTION_HOST = "getkonnekt.com";
+function hostOf(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
 
 export function isValidHexColor(value: string): boolean {
   return HEX_COLOR.test(value);
