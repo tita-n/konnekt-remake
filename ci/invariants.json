@@ -579,6 +579,24 @@
         "removes exactly the expired rows and keeps live or open ones",
         "is idempotent and writes one audit row only when it changed something"
       ]
+    },
+    {
+      "name": "Admin MFA follows RFC 6238 and the seed is sealed",
+      "file": "tests/unit/mfa.test.ts",
+      "tests": [
+        "matches the RFC 6238 SHA-1 test vectors",
+        "round-trips the TOTP seed and refuses tampering or a wrong key",
+        "requires MFA for all four admin roles only on their own scope"
+      ]
+    },
+    {
+      "name": "Admin MFA is enforced and recovery codes are single-use",
+      "file": "tests/integration/mfa.test.ts",
+      "tests": [
+        "confirms with a valid code, stores only hashes and audits the enrolment",
+        "accepts TOTP and consumes a recovery code exactly once",
+        "does not accept another administrator's recovery code or a stale TOTP"
+      ]
     }
   ]
 }
