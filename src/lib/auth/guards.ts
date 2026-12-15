@@ -2,6 +2,8 @@ import "server-only";
 import { notFound, redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 import { getSession, type SessionUser } from "./session";
+import { getMfaState } from "@/lib/services/mfa";
+import { mfaIsFresh, mfaRequiredForRoles, MFA_SESSION_HOURS, MFA_STEP_UP_MINUTES } from "@/lib/domain/mfa";
 
 export type { SessionUser };
 
@@ -35,6 +37,43 @@ export async function requireStudent(nextPath?: string): Promise<SessionUser> {
   return user;
 }
 
+/**
+ * Every admin surface needs a confirmed second factor, and the session must
+ * have passed it recently. Enrolment comes first: there is no "skip for now".
+ */
+async function enforceAdminMfa(user: SessionUser, nextPath: string): Promise<void> {
+  if (!mfaRequiredForRoles(user.roles, user.universityId)) return;
+  const state = await getMfaState(user.id);
+  if (!state.confirmed) {
+    redirect(`/mfa/enrol?next=${encodeURIComponent(nextPath)}`);
+  }
+  if (!mfaIsFresh(user.mfaVerifiedAt, new Date(), MFA_SESSION_HOURS * 60)) {
+    redirect(`/mfa?next=${encodeURIComponent(nextPath)}`);
+  }
+}
+
+/** Non-redirecting check for route handlers that answer JSON. */
+export async function adminMfaSatisfied(user: SessionUser, minutes = MFA_SESSION_HOURS * 60): Promise<boolean> {
+  if (!mfaRequiredForRoles(user.roles, user.universityId)) return true;
+  const state = await getMfaState(user.id);
+  return state.confirmed && mfaIsFresh(user.mfaVerifiedAt, new Date(), minutes);
+}
+
+/**
+ * Sensitive admin actions (suspension, role changes, kill switches, ID photo
+ * access) require a fresh code, not merely a session that passed hours ago.
+ */
+export async function requireStepUp(nextPath: string): Promise<SessionUser> {
+  const current = await getSession();
+  if (!current) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
+  const { user } = current;
+  if (!mfaRequiredForRoles(user.roles, user.universityId)) return user;
+  if (!mfaIsFresh(user.mfaVerifiedAt, new Date(), MFA_STEP_UP_MINUTES)) {
+    redirect(`/mfa?stepUp=1&next=${encodeURIComponent(nextPath)}`);
+  }
+  return user;
+}
+
 /** University console: admin or reviewer, scoped to their own university. */
 export async function requireUniversityRole(allowed: readonly Role[]): Promise<SessionUser> {
   const user = await requireSessionUser("/admin");
@@ -45,12 +84,14 @@ export async function requireUniversityRole(allowed: readonly Role[]): Promise<S
   );
   if (!granted) notFound();
   if (user.university.status === "OFF") notFound();
+  await enforceAdminMfa(user, "/admin");
   return user;
 }
 
 export async function requirePlatformAdmin(): Promise<SessionUser> {
   const user = await requireSessionUser("/platform");
   if (!isPlatformAdmin(user)) notFound();
+  await enforceAdminMfa(user, "/platform");
   return user;
 }
 

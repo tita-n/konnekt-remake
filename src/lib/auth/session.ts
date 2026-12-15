@@ -44,6 +44,8 @@ export interface SessionUser {
   scopeVersion: string;
   /** The policy version this student accepted; null for an unrecorded legacy row. */
   consentPolicyVersion: string | null;
+  /** When this session last passed a second factor; null until it has. */
+  mfaVerifiedAt: Date | null;
   /** Loaded with the session so the viewer does not re-query its own node. */
   department?: { id: string; path: string | null; type: string } | null;
   university: {
@@ -76,6 +78,7 @@ export interface SessionRecord {
   tokenHash: string;
   expiresAt: Date;
   revokedAt: Date | null;
+  mfaVerifiedAt: Date | null;
 }
 
 function cookieOptions(maxAgeSeconds: number) {
@@ -174,9 +177,10 @@ export async function loadSessionByToken(token: string): Promise<{ session: Sess
     expiresAt: Date;
     revokedAt: Date | null;
     lastSeenAt: Date | null;
+    mfaVerifiedAt: Date | null;
     user: Record<string, unknown>;
   }>>`
-    SELECT s.id, s."userId", s."tokenHash", s."expiresAt", s."revokedAt", s."lastSeenAt",
+    SELECT s.id, s."userId", s."tokenHash", s."expiresAt", s."revokedAt", s."lastSeenAt", s."mfaVerifiedAt",
       json_build_object(
         'id', u.id,
         'universityId', u."universityId",
@@ -221,7 +225,8 @@ export async function loadSessionByToken(token: string): Promise<{ session: Sess
           'vouchingEnabled', un."vouchingEnabled", 'studentEmailDomains', un."studentEmailDomains",
           'matricPattern', un."matricPattern", 'policyVersion', un."policyVersion", 'timezone', un.timezone
         ),
-        'consentPolicyVersion', u."consentPolicyVersion"
+        'consentPolicyVersion', u."consentPolicyVersion",
+        'mfaVerifiedAt', s."mfaVerifiedAt"
       ) AS user
     FROM "Session" s
     JOIN "User" u ON u.id = s."userId" AND s."universityId" = u."universityId"
@@ -232,7 +237,7 @@ export async function loadSessionByToken(token: string): Promise<{ session: Sess
   const record = rows[0];
   if (!record?.user) return null;
   const rawUser = record.user as Record<string, unknown>;
-  for (const key of ["createdAt", "onboardingCompletedAt", "deletedRequestedAt", "purgeAfter"] as const) {
+  for (const key of ["createdAt", "onboardingCompletedAt", "deletedRequestedAt", "purgeAfter", "mfaVerifiedAt"] as const) {
     if (typeof rawUser[key] === "string") rawUser[key] = new Date(rawUser[key] as string);
   }
   const user = rawUser as unknown as SessionUser;
@@ -242,6 +247,7 @@ export async function loadSessionByToken(token: string): Promise<{ session: Sess
     tokenHash: record.tokenHash,
     expiresAt: record.expiresAt,
     revokedAt: record.revokedAt,
+    mfaVerifiedAt: record.mfaVerifiedAt,
   };
 
   // Touch lastSeen at most once an hour per session to avoid write amplification.

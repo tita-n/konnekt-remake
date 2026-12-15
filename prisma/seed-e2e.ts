@@ -12,6 +12,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { assertSeedAllowed, DEMO_PASSWORD } from "./seed-guard";
 import { assertSafeE2EDatabase } from "../scripts/e2e-guard";
+import { deriveBoxKey, sealSecretWithKey } from "../src/lib/security/secret-box-core";
 import { seedMessaging } from "./seed-messaging";
 
 try {
@@ -208,6 +209,18 @@ async function main() {
     return user;
   }
 
+  // Deterministic MFA credentials for the e2e admin fixtures. The helper signs
+  // in with the real TOTP flow; production never uses this secret.
+  const e2eMfaSecret = process.env.E2E_MFA_SECRET ?? "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+  const mfaKey = deriveBoxKey(process.env.AUTH_SECRET ?? "e2e-auth-secret-not-for-production-use-000");
+  const enrolE2eMfa = async (user: { id: string }) => {
+    await db.adminMfa.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, secret: sealSecretWithKey(e2eMfaSecret, mfaKey), confirmedAt: new Date() },
+      update: { secret: sealSecretWithKey(e2eMfaSecret, mfaKey), confirmedAt: new Date() },
+    });
+  };
+
   const platform = await account({
     email: "admin@konnekt.test",
     username: "konnekt_admin",
@@ -245,6 +258,8 @@ async function main() {
     level: 400,
     role: "REVIEWER",
   });
+  await Promise.all([enrolE2eMfa(platform), enrolE2eMfa(admin), enrolE2eMfa(desk), enrolE2eMfa(reviewer)]);
+
   const student = await account({
     email: "student@nova.edu.ng",
     username: "chinedu_okafor",

@@ -10,7 +10,7 @@ const baseEnv: NodeJS.ProcessEnv = {
   ADMIN_RECOVERY_CONFIRM: "REINSTATE PLATFORM ADMIN",
 };
 
-function fakeDb(input: { status?: string; existingRole?: boolean } = {}) {
+function fakeDb(input: { status?: string; existingRole?: boolean; hasMfa?: boolean } = {}) {
   const writes: string[] = [];
   const tx = {
     user: {
@@ -31,6 +31,18 @@ function fakeDb(input: { status?: string; existingRole?: boolean } = {}) {
         return { count: 1 };
       }),
     },
+    adminMfa: {
+      deleteMany: vi.fn(async () => {
+        writes.push("mfa.delete");
+        return { count: input.hasMfa ? 1 : 0 };
+      }),
+    },
+    mfaRecoveryCode: {
+      deleteMany: vi.fn(async () => {
+        writes.push("mfa.codes.delete");
+        return { count: 1 };
+      }),
+    },
     auditLog: {
       create: vi.fn(async () => {
         writes.push("audit.create");
@@ -48,6 +60,9 @@ function fakeDb(input: { status?: string; existingRole?: boolean } = {}) {
     },
     roleAssignment: {
       findFirst: vi.fn(async () => (input.existingRole === false ? null : { id: "role_1" })),
+    },
+    adminMfa: {
+      findUnique: vi.fn(async () => (input.hasMfa ? { userId: "user_1" } : null)),
     },
     $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<void>) => callback(tx)),
   };
@@ -74,6 +89,23 @@ describe("guarded admin recovery", () => {
     const result = await recoverPlatformAdmin(db as never, { email: "admin@example.com", reason: "locked out" });
     expect(result).toMatchObject({ changed: true, status: "VERIFIED", hadRole: false });
     expect(writes).toEqual(["user.update", "role.create", "session.revoke", "audit.create"]);
+  });
+
+  it("resets MFA only when asked, revoking sessions and auditing the reset", async () => {
+    const { db, writes } = fakeDb({ hasMfa: true });
+    const result = await recoverPlatformAdmin(db as never, {
+      email: "admin@example.com",
+      reason: "lost device",
+      resetMfa: true,
+    });
+    expect(result).toMatchObject({ changed: true, resetMfa: true });
+    expect(writes).toEqual([
+      "mfa.delete",
+      "mfa.codes.delete",
+      "session.revoke",
+      "audit.create",
+      "audit.create",
+    ]);
   });
 
   it("never creates an account for an unknown email", async () => {

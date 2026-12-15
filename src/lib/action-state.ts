@@ -8,6 +8,8 @@ export interface FormState {
   email?: string;
   sentAt?: number;
   retryAfter?: number;
+  /** Shown exactly once after MFA enrolment; only hashes are stored. */
+  recoveryCodes?: string[];
 }
 
 export const emptyFormState: FormState = {};

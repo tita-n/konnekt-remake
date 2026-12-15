@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { UniversityStatus } from "@prisma/client";
-import { requirePlatformAdmin } from "@/lib/auth/guards";
+import { requirePlatformAdmin, requireStepUp } from "@/lib/auth/guards";
 import {
   createUniversity,
   inviteUniversityAdmin,
@@ -83,6 +83,8 @@ export async function createUniversityAction(prev: FormState, formData: FormData
 
 export async function setStatusAction(prev: FormState, formData: FormData): Promise<FormState> {
   const admin = await requirePlatformAdmin();
+  // Kill switches, suspension and role changes need a fresh second factor.
+  await requireStepUp("/platform/universities");
   const universityId = String(formData.get("universityId") ?? "");
   const status = String(formData.get("status") ?? "") as UniversityStatus;
   if (!["WAITLIST", "ACTIVE", "OFF"].includes(status)) return { error: "Unknown status." };
@@ -99,6 +101,8 @@ export async function setStatusAction(prev: FormState, formData: FormData): Prom
 
 export async function updateFeaturesAction(prev: FormState, formData: FormData): Promise<FormState> {
   const admin = await requirePlatformAdmin();
+  // Kill switches, suspension and role changes need a fresh second factor.
+  await requireStepUp("/platform/universities");
   const universityId = String(formData.get("universityId") ?? "");
   const known = ["feed", "communities", "events", "messaging", "campusVoice", "marketplace"] as const;
   const featureFlags = Object.fromEntries(known.map((flag) => [flag, formData.get(flag) === "on"]));
@@ -158,6 +162,8 @@ const userStatusSchema = z.object({
 
 export async function platformUserStatusAction(prev: FormState, formData: FormData): Promise<FormState> {
   const admin = await requirePlatformAdmin();
+  // Kill switches, suspension and role changes need a fresh second factor.
+  await requireStepUp("/platform/users");
   const parsed = userStatusSchema.safeParse({
     userId: formData.get("userId"),
     target: formData.get("target"),
@@ -183,6 +189,8 @@ const roleGrantSchema = z.object({
 
 export async function platformGrantRoleAction(prev: FormState, formData: FormData): Promise<FormState> {
   const admin = await requirePlatformAdmin();
+  // Kill switches, suspension and role changes need a fresh second factor.
+  await requireStepUp("/platform/users");
   const parsed = roleGrantSchema.safeParse({
     userId: formData.get("userId"),
     role: formData.get("role"),
@@ -211,6 +219,8 @@ const roleRevokeSchema = z.object({
 
 export async function platformRevokeRoleAction(prev: FormState, formData: FormData): Promise<FormState> {
   const admin = await requirePlatformAdmin();
+  // Kill switches, suspension and role changes need a fresh second factor.
+  await requireStepUp("/platform/users");
   const parsed = roleRevokeSchema.safeParse({
     userId: formData.get("userId"),
     assignmentId: formData.get("assignmentId"),
@@ -237,6 +247,8 @@ const controlsSchema = z.object({
 
 export async function setControlsAction(prev: FormState, formData: FormData): Promise<FormState> {
   const admin = await requirePlatformAdmin();
+  // Kill switches, suspension and role changes need a fresh second factor.
+  await requireStepUp("/platform/controls");
   const parsed = controlsSchema.safeParse({
     readOnly: formData.get("readOnly") === "on",
     bannerMessage: String(formData.get("bannerMessage") ?? ""),
@@ -277,6 +289,8 @@ const universityBrakesSchema = z.object({
 
 export async function setUniversityBrakesAction(prev: FormState, formData: FormData): Promise<FormState> {
   const admin = await requirePlatformAdmin();
+  // Kill switches, suspension and role changes need a fresh second factor.
+  await requireStepUp("/platform/universities");
   const parsed = universityBrakesSchema.safeParse({
     universityId: formData.get("universityId"),
     signupCap: formData.get("signupCap"),

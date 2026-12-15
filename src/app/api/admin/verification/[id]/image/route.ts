@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
 import { tenantDb } from "@/lib/db/tenant";
 import { readLocalPrivateImage, signedPrivateUrl } from "@/lib/media/private-store";
-import { hasRole } from "@/lib/auth/guards";
+import { adminMfaSatisfied, hasRole } from "@/lib/auth/guards";
+import { MFA_STEP_UP_MINUTES } from "@/lib/domain/mfa";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,14 @@ export async function GET(
   const { user } = current;
   const canReview = hasRole(user, "REVIEWER") || hasRole(user, "UNIVERSITY_ADMIN");
   if (!canReview) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  // ID photos are the most sensitive admin read: a session that passed MFA
+  // hours ago is not enough, it needs a code from the last few minutes.
+  if (!(await adminMfaSatisfied(user, MFA_STEP_UP_MINUTES))) {
+    return NextResponse.json(
+      { error: "Re-verify your sign-in to view ID photos.", verifyAt: "/mfa?stepUp=1" },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   const { id } = await params;
   const request = await tenantDb(user.universityId).verificationRequest.findFirst({
