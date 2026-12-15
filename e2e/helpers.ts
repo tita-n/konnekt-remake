@@ -28,6 +28,11 @@ export async function login(page: Page, identifier: string, password = DEMO_PASS
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 20_000 });
   await expect(page.locator("body")).not.toContainText("That email/username and password don't match");
   if (MFA_ACCOUNTS.has(identifier)) {
+    // The login response redirects to the role's landing page, which the admin
+    // guard then bounces to /mfa. Wait for that navigation to settle, then go
+    // to /mfa explicitly: a verified session redirects onward harmlessly.
+    await page.waitForLoadState("networkidle");
+    await page.goto("/mfa", { waitUntil: "networkidle" });
     await completeMfa(page);
   }
 }
