@@ -34,6 +34,6 @@ Use the report action on any content or profile. Reviewers and university admins
 
 ## 7. Appeals
 
-If you believe an action was wrong, contact **support@konnekt.ng** with your username. A different reviewer will look at it.
+If you believe an action was wrong, contact **support@<your-domain>** with your username. A different reviewer will look at it.
 
 **Breaking these rules can end your access to your campus space.**

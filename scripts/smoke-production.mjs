@@ -10,15 +10,15 @@ import { readFileSync } from "node:fs";
  * Optional: SMOKE_TEST_EMAIL / SMOKE_TEST_PASSWORD for the cookie check,
  *           SMOKE_PUBLIC_POST_PATH, SMOKE_PRIVATE_MARKER,
  *           SMOKE_EMAIL_DOMAIN + SMOKE_DKIM_SELECTOR for DNS readiness,
- *           SMOKE_EXPECTED_HOST (default getkonnekt.com).
+ *           SMOKE_EXPECTED_HOST (default: the host in SMOKE_BASE_URL).
  */
 const baseUrl = (process.argv[2] || process.env.SMOKE_BASE_URL || "").replace(/\/$/, "");
 if (!baseUrl) {
-  console.error("Usage: npm run smoke:production -- https://getkonnekt.com");
+  console.error("Usage: npm run smoke:production -- https://<your-domain>");
   process.exit(1);
 }
-const expectedHost = (process.env.SMOKE_EXPECTED_HOST || "getkonnekt.com").toLowerCase();
 const url = new URL(baseUrl);
+const expectedHost = (process.env.SMOKE_EXPECTED_HOST || url.hostname).toLowerCase();
 if (url.protocol !== "https:") {
   console.error("Production smoke refuses a non-HTTPS origin.");
   process.exit(1);

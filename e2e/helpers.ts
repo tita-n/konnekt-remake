@@ -27,7 +27,7 @@ export async function loginAs(page: Page, role: Role): Promise<void> {
     student: "student@nova.edu.ng",
     admin: "admin@nova.edu.ng",
     reviewer: "reviewer@nova.edu.ng",
-    platform: "admin@konnekt.ng",
+    platform: "admin@konnekt.test",
   } as const;
   const cached = sessionCache.get(role);
   if (cached) {

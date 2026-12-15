@@ -15,6 +15,7 @@ import { AuthBrand } from "@/components/auth/auth-brand";
 import { ClayIllustration } from "@/components/ui/clay-illustrations";
 import { RubberStamp } from "@/components/ui/rubber-stamp";
 import { StatusAutoRefresh } from "@/components/student/status-auto-refresh";
+import { supportEmailAddress } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Your verification status" };
 
@@ -54,7 +55,7 @@ export default async function StatusPage() {
 
   const attemptsLeft = Math.max(0, MAX_RESUBMISSIONS_PER_24H - attempts);
   const style = accentCssVars(user.university.accentColor) as React.CSSProperties;
-  const supportEmail = "support@konnekt.ng";
+  const supportEmail = supportEmailAddress();
 
   return (
     <div style={style} className="min-h-dvh bg-bg">

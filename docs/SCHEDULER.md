@@ -48,8 +48,8 @@ minutes, timezone UTC:
 
 | Job | Method and URL | Headers |
 | --- | --- | --- |
-| Notifications | `POST https://getkonnekt.com/api/cron/notifications` | `Authorization: Bearer <NOTIFICATION_DISPATCH_SECRET>` and `Cache-Control: no-store` |
-| Announcements | `POST https://getkonnekt.com/api/cron/announcements` | `Authorization: Bearer <ANNOUNCEMENT_CRON_SECRET>` and `Cache-Control: no-store` |
+| Notifications | `POST https://<your-domain>/api/cron/notifications` | `Authorization: Bearer <NOTIFICATION_DISPATCH_SECRET>` and `Cache-Control: no-store` |
+| Announcements | `POST https://<your-domain>/api/cron/announcements` | `Authorization: Bearer <ANNOUNCEMENT_CRON_SECRET>` and `Cache-Control: no-store` |
 
 The two secrets are different by design. Both live only in the Vercel production
 environment (`NOTIFICATION_DISPATCH_SECRET`, `ANNOUNCEMENT_CRON_SECRET`) and in
@@ -61,10 +61,10 @@ with the same secret is idempotent here.
 Verify each job once by hand before walking away:
 
 ```bash
-curl -sS -X POST https://getkonnekt.com/api/cron/notifications \
+curl -sS -X POST https://<your-domain>/api/cron/notifications \
   -H "Authorization: Bearer $NOTIFICATION_DISPATCH_SECRET" \
   -H "Cache-Control: no-store"
-curl -sS -X POST https://getkonnekt.com/api/cron/announcements \
+curl -sS -X POST https://<your-domain>/api/cron/announcements \
   -H "Authorization: Bearer $ANNOUNCEMENT_CRON_SECRET" \
   -H "Cache-Control: no-store"
 ```

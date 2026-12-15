@@ -545,7 +545,7 @@ const COMMUNITY_REQUESTS: JoinRequestView[] = [
 ];
 
 const COMMUNITY_INVITES: CommunityInviteView[] = [
-  { id: "inv-1", kind: "LINK", url: "https://konnekt.ng/c/software-engineering-hub?invite=demo", expiresAt: "2026-11-29T10:00:00.000Z", maxUses: 10, uses: 2, status: "ACTIVE", invitedUser: null, createdBy: { username: "chinedu_okafor", fullName: "Chinedu Okafor" }, createdAt: HOUR_AGO },
+  { id: "inv-1", kind: "LINK", url: "https://example.org/c/software-engineering-hub?invite=demo", expiresAt: "2026-11-29T10:00:00.000Z", maxUses: 10, uses: 2, status: "ACTIVE", invitedUser: null, createdBy: { username: "chinedu_okafor", fullName: "Chinedu Okafor" }, createdAt: HOUR_AGO },
 ];
 
 const COMMUNITY_REPORTS: CommunityReportView[] = [

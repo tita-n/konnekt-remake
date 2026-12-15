@@ -54,7 +54,7 @@ All demo accounts use the password `KonnektDemo123!`:
 
 | Account | Role |
 | --- | --- |
-| `admin@konnekt.ng` | Platform admin |
+| `admin@konnekt.test` | Platform admin |
 | `admin@nova.edu.ng` | University admin (Nova University, `nova_admin`) |
 | `reviewer@nova.edu.ng` | Reviewer, verification queue only (`nova_reviewer`) |
 | `courserep@nova.edu.ng` | Official, can vouch (`swe_rep`) |

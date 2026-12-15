@@ -1083,3 +1083,22 @@ cannot claim a gate that is not wired.
 points at the per-phase detail and names residual risks with their state. A
 review that only lists controls reads as complete; the residual table is the
 part a reviewer should argue with.
+
+## Pre-pilot polish — the domain is configuration
+
+**`APP_URL` is the only place a domain is written.** A fork, a staging host and
+a custom domain must all deploy without editing code. Support addresses,
+security.txt, the PWA manifest, the calendar UID suffix, VAPID's default
+contact and the production readiness/smoke host all derive from `APP_URL`.
+`PRODUCTION_DOMAIN` exists only for the one case derivation cannot cover: the
+canonical host differing from `APP_URL`.
+
+**`www` redirects belong at the edge.** `vercel.json` used to pin the host in a
+redirect, which is exactly the hardcoding this work removes. The redirect is now
+a registration/DNS step described in `docs/PRODUCTION.md`; the repository cannot
+express a host it does not know.
+
+**A scan test keeps it that way.** `tests/unit/domain-literals.test.ts` walks
+app code, scripts, workflows, docs, legal content and discovery files and fails
+on a production domain literal. Test fixtures and this decision log are excluded
+because they describe history, not configuration.

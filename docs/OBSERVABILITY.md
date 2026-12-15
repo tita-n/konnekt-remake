@@ -66,7 +66,7 @@ reveal versions, migration names, table names or provider details.
 Use any free HTTP monitor (for example UptimeRobot free, Better Stack free, or
 a GitHub Actions schedule) with:
 
-- URL `https://getkonnekt.com/api/health/public`
+- URL `https://<your-domain>/api/health/public`
 - Method `GET`, expected HTTP `200`, expected body contains `"status":"ok"`
 - Interval 5 minutes, timeout 10 seconds
 - Alert to your email, and a second alert contact if available

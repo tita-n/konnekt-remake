@@ -21,7 +21,7 @@ if (target === "production") {
   problems.push(
     ...productionProfileProblems(raw, {
       requireProductionHost: true,
-      expectedHost: process.env.PRODUCTION_EXPECTED_HOST || "getkonnekt.com",
+      expectedHost: process.env.PRODUCTION_DOMAIN,
     }),
   );
 }

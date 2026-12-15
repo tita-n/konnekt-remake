@@ -41,7 +41,7 @@ const looksLikeProduction =
   (process.env.APP_URL ?? "").startsWith("https://") || process.env.SENTRY_ENVIRONMENT === "production";
 const problems = productionProfileProblems(process.env, {
   requireProductionHost: true,
-  expectedHost: process.env.PRODUCTION_EXPECTED_HOST || "getkonnekt.com",
+  expectedHost: process.env.PRODUCTION_DOMAIN,
 });
 
 if (problems.length === 0) {

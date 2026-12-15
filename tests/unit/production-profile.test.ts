@@ -34,7 +34,7 @@ function problems(overrides: Record<string, string | undefined> = {}) {
   for (const [key, value] of Object.entries(overrides)) {
     if (value === undefined) delete env[key];
   }
-  return productionProfileProblems(env, { requireProductionHost: true });
+  return productionProfileProblems(env, { requireProductionHost: true, expectedHost: "getkonnekt.com" });
 }
 
 describe("production environment profile", () => {

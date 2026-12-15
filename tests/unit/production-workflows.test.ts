@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import manifest from "@/app/manifest";
@@ -127,12 +127,10 @@ describe("elevated workflow approval gate", () => {
 });
 
 describe("production hosts, headers and discovery", () => {
-  it("redirects www to the apex permanently", () => {
-    const redirect = (vercel.redirects as Array<{ has?: Array<{ value?: string }>; destination?: string; permanent?: boolean }>).find(
-      (entry) => entry.has?.[0]?.value === "www.getkonnekt.com",
-    );
-    expect(redirect?.destination).toBe("https://getkonnekt.com/$1");
-    expect(redirect?.permanent).toBe(true);
+  it("does not pin a host-pinned www redirect in the repository", () => {
+    // The canonical host is deployment configuration (APP_URL), not code. A
+    // www redirect belongs at the DNS/CDN edge where the host is known.
+    expect(vercel.redirects ?? []).toEqual([]);
   });
 
   it("lists exact Ably and Sentry hosts and never a wildcard", () => {
@@ -149,13 +147,19 @@ describe("production hosts, headers and discovery", () => {
     expect(middleware).not.toMatch(/connect-src[^"`]*\*/);
   });
 
-  it("publishes a security.txt with a contact and an expiry", () => {
-    const file = path.join(root, "public/.well-known/security.txt");
-    expect(existsSync(file)).toBe(true);
-    const contents = readFileSync(file, "utf8");
-    expect(contents).toMatch(/^Contact: mailto:/m);
-    expect(contents).toMatch(/^Expires:/m);
-    expect(contents).toContain("https://getkonnekt.com/.well-known/security.txt");
+  it("publishes a security.txt with a contact and an expiry", async () => {
+    const previous = process.env.APP_URL;
+    process.env.APP_URL = "https://campus.example";
+    try {
+      const { GET } = await import("@/app/api/security-txt/route");
+      const contents = await GET().text();
+      expect(contents).toMatch(/^Contact: mailto:/m);
+      expect(contents).toMatch(/^Expires:/m);
+      expect(contents).toContain("https://campus.example/.well-known/security.txt");
+    } finally {
+      if (previous === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = previous;
+    }
   });
 
   it("keeps app routes out of search results and allows only the landing page", () => {

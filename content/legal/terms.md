@@ -56,4 +56,4 @@ These terms are governed by the laws of the Federal Republic of Nigeria. Dispute
 
 ## 10. Contact
 
-Questions about these terms: **legal@konnekt.ng**.
+Questions about these terms: **legal@<your-domain>**.

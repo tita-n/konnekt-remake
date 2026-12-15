@@ -4,8 +4,14 @@ Production is a **separate set of resources** from staging. Today the single
 Vercel project's Production environment is staging; nothing in this document
 changes that project. Follow the order below and keep staging untouched.
 
-The app lives at **https://getkonnekt.com** (apex). `www` redirects to the apex
-and Vercel terminates TLS. The production deploy is manual only, through
+The app lives at **https://<your-domain>** (apex). That domain is configured
+once, as `APP_URL`; no file in the repository names it. Point `www` at the apex
+with a redirect at the registrar or CDN edge (Vercel cannot derive the host
+from `APP_URL`), and Vercel terminates TLS. Readiness, the smoke test,
+security.txt and the PWA manifest all derive the host from `APP_URL`; set
+`PRODUCTION_DOMAIN` only if the canonical host must differ from it.
+
+The production deploy is manual only, through
 `.github/workflows/deploy-production.yml`. It needs a human approval before any
 step runs: GitHub's environment **required reviewer** where the plan provides
 it, and the workflow's own **approval issue** on every plan. See §4.
@@ -18,10 +24,10 @@ it, and the workflow's own **approval issue** on every plan. See §4.
 | Neon | A **separate production project** with its own database. Copy the **pooled** connection string and the **unpooled** connection string. Region: same continent as the functions (EU, `fra1`). | Neon documents a project as "fully isolated, with separate data and credentials", with project-level settings such as the restore history window and IP Allow rules applying to every branch in it ([object model](https://neon.com/docs/concepts/the-object-model), [projects](https://neon.com/docs/manage/projects)). A separate project is recommended over a branch of the staging project: a staging mistake cannot consume production's restore history, share its credentials or be restored over it. |
 | Upstash Redis | A new Redis database in the same region as the Vercel functions (`eu-west-1` / Frankfurt). Copy the REST URL and token. | Staging can exhaust rate-limit quota without touching production. |
 | Cloudinary | A new API key set. Put every production upload under the folder prefix `konnekt-prod/` (staging stays `konnekt/`). | Quota and deletion blast radius. See the trade-off below. |
-| Cloudflare Turnstile | A new widget whose hostname is `getkonnekt.com` and `www.getkonnekt.com`. Copy the site key and secret key. | A leaked or bypassed staging widget cannot protect production. |
+| Cloudflare Turnstile | A new widget whose hostname is `<your-domain>` and `www.<your-domain>`. Copy the site key and secret key. | A leaked or bypassed staging widget cannot protect production. |
 | Ably | A new app and a server key with **publish** and **token** capabilities. | Monthly message and MAU quotas are per app. |
 | Web Push | **New VAPID keys for production**, generated with `npm run vapid:keys` and stored only as secrets. Staging keeps its own pair. | Each environment needs its own VAPID pair; staging and production must differ. Reusing one pair lets a staging subscription receive production push and makes key rotation a two-environment outage. Rotating keys invalidates existing subscriptions. |
-| Resend | A verified sending domain `getkonnekt.com` (see §3). A new API key restricted to sending. | Sender reputation and bounce handling stay separate. |
+| Resend | A verified sending domain `<your-domain>` (see §3). A new API key restricted to sending. | Sender reputation and bounce handling stay separate. |
 | Sentry | A new project (platform: Next.js) in the same region as the data. Copy the DSN, note the exact ingest host. | Error volume and data retention are per project. |
 | Object storage | A private S3-compatible bucket for encrypted logical backups (Cloudflare R2 or Backblaze B2). | Independent of Neon. Created in the backups step; the deploy workflow refuses without a recent successful backup. |
 | Uptime monitor | A free external monitor on `/api/health/public` (see `docs/STAGING.md` / backups step). | Independent of Vercel and Neon. |
@@ -45,14 +51,14 @@ Values are never printed by any script. Generate `AUTH_SECRET`,
 
 | Variable | Where it comes from | GitHub secret | Vercel variable |
 | --- | --- | --- | --- |
-| `APP_URL` | `https://getkonnekt.com` (no trailing slash) | `PRODUCTION_APP_URL` | `APP_URL` |
+| `APP_URL` | `https://<your-domain>` (no trailing slash) | `PRODUCTION_APP_URL` | `APP_URL` |
 | `DATABASE_URL` | Neon production project → **pooled** connection string | `PRODUCTION_DATABASE_URL` | `DATABASE_URL` |
 | `DIRECT_URL` | Neon production project → **unpooled** connection string | `PRODUCTION_DIRECT_URL` | not needed at runtime |
 | `AUTH_SECRET` | `openssl rand -base64 48` | `PRODUCTION_AUTH_SECRET` | `AUTH_SECRET` |
 | `SESSION_TTL_DAYS` | `30` | optional | `SESSION_TTL_DAYS` |
 | `RATE_LIMIT_MULTIPLIER` | `1` | optional | `RATE_LIMIT_MULTIPLIER` |
 | `RESEND_API_KEY` | Resend → API Keys (sending only) | `PRODUCTION_RESEND_API_KEY` | `RESEND_API_KEY` |
-| `EMAIL_FROM` | `Konnekt <hello@getkonnekt.com>` | `PRODUCTION_EMAIL_FROM` | `EMAIL_FROM` |
+| `EMAIL_FROM` | `Konnekt <hello@<your-domain>>` | `PRODUCTION_EMAIL_FROM` | `EMAIL_FROM` |
 | `EMAIL_REDIRECT_TO` | **must be unset in production** | — | — |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary → Dashboard | `PRODUCTION_CLOUDINARY_CLOUD_NAME` | `CLOUDINARY_CLOUD_NAME` |
 | `CLOUDINARY_API_KEY` | Cloudinary → API Keys | `PRODUCTION_CLOUDINARY_API_KEY` | `CLOUDINARY_API_KEY` |
@@ -66,7 +72,7 @@ Values are never printed by any script. Generate `AUTH_SECRET`,
 | `ABLY_API_KEY` | Ably app → API Keys (`name:secret`) | `PRODUCTION_ABLY_API_KEY` | `ABLY_API_KEY` |
 | `VAPID_PUBLIC_KEY` | `npm run vapid:keys` in the production environment only; never the staging pair | `PRODUCTION_VAPID_PUBLIC_KEY` | `VAPID_PUBLIC_KEY` |
 | `VAPID_PRIVATE_KEY` | the same `npm run vapid:keys` run as the public key | `PRODUCTION_VAPID_PRIVATE_KEY` | `VAPID_PRIVATE_KEY` |
-| `VAPID_SUBJECT` | `mailto:hello@getkonnekt.com` | `PRODUCTION_VAPID_SUBJECT` | `VAPID_SUBJECT` |
+| `VAPID_SUBJECT` | `mailto:hello@<your-domain>` | `PRODUCTION_VAPID_SUBJECT` | `VAPID_SUBJECT` |
 | `NOTIFICATION_DISPATCH_SECRET` | `openssl rand -base64 48` | `PRODUCTION_NOTIFICATION_DISPATCH_SECRET` | `NOTIFICATION_DISPATCH_SECRET` |
 | `ANNOUNCEMENT_CRON_SECRET` | `openssl rand -base64 48` | `PRODUCTION_ANNOUNCEMENT_CRON_SECRET` | `ANNOUNCEMENT_CRON_SECRET` |
 | `SENTRY_DSN` | Sentry → project → Client Keys (server) | `PRODUCTION_SENTRY_DSN` | `SENTRY_DSN` |
@@ -81,7 +87,7 @@ Values are never printed by any script. Generate `AUTH_SECRET`,
 | `VERCEL_PROJECT_ID` | Vercel project → Settings → General | `PRODUCTION_VERCEL_PROJECT_ID` | — |
 | `SMOKE_TEST_EMAIL` / `SMOKE_TEST_PASSWORD` | A production test student you create through bootstrap | `PRODUCTION_SMOKE_TEST_*` | — |
 | `SMOKE_PUBLIC_POST_PATH` / `SMOKE_PRIVATE_MARKER` | An opted-in public post path and a marker string that must not leak | `PRODUCTION_SMOKE_*` | — |
-| `SMOKE_EMAIL_DOMAIN` / `SMOKE_DKIM_SELECTOR` | `getkonnekt.com` / `resend` | `PRODUCTION_EMAIL_DOMAIN`, `PRODUCTION_DKIM_SELECTOR` | — |
+| `SMOKE_EMAIL_DOMAIN` / `SMOKE_DKIM_SELECTOR` | `<your-domain>` / `resend` | `PRODUCTION_EMAIL_DOMAIN`, `PRODUCTION_DKIM_SELECTOR` | — |
 | `BACKUP_*` | Backup bucket credentials; see `docs/BACKUPS.md` | `PRODUCTION_BACKUP_*` | — |
 
 `npm run check:env -- production` validates every name and shape above without
@@ -91,7 +97,7 @@ staging variable such as `EMAIL_REDIRECT_TO`, `TURNSTILE_BYPASS=1` or
 
 ## 3. DNS records
 
-Add these at the registrar/DNS host for `getkonnekt.com`. Leave Cloudflare's
+Add these at the registrar/DNS host for `<your-domain>`. Leave Cloudflare's
 proxy off for the Resend records.
 
 ### Vercel
@@ -114,7 +120,7 @@ Resend shows the exact values for your domain; the names and types are fixed:
 | `TXT` | `resend._domainkey` | `p=<key copied from Resend>` — do not truncate |
 | `MX` | `send` | `feedback-smtp.<region>.amazonses.com`, priority `10` (the region you chose when adding the domain) |
 | `TXT` | `send` | `v=spf1 include:amazonses.com ~all` |
-| `TXT` | `_dmarc` | `v=DMARC1; p=quarantine; rua=mailto:dmarc@getkonnekt.com; adkim=s; aspf=s; pct=100` |
+| `TXT` | `_dmarc` | `v=DMARC1; p=quarantine; rua=mailto:dmarc@<your-domain>; adkim=s; aspf=s; pct=100` |
 
 Start DMARC at `p=none` for the first week if you prefer to observe, then move
 to `p=quarantine`. Do not put the Resend SPF record on the apex; it belongs on
@@ -244,7 +250,7 @@ and store its credentials as `PRODUCTION_SMOKE_TEST_EMAIL` /
    one-time code and comment it from an account in `DEPLOY_APPROVERS`.
 5. The workflow validates env, checks the Vercel variable names, requires a
    recent backup, migrates with `DIRECT_URL`, deploys the production project,
-   and runs `npm run smoke:production -- https://getkonnekt.com`.
+   and runs `npm run smoke:production -- https://<your-domain>`.
 
 Nothing deploys to production automatically, and the staging workflow in
 `.github/workflows/deploy.yml` is unchanged.
@@ -256,8 +262,8 @@ other. Details and the reason are in `docs/SCHEDULER.md`.
 
 | Job | Method and URL | Header |
 | --- | --- | --- |
-| Notifications, reminders, audience push, notification purge | `POST https://getkonnekt.com/api/cron/notifications` | `Authorization: Bearer <NOTIFICATION_DISPATCH_SECRET>` |
-| Publishing scheduled announcements | `POST https://getkonnekt.com/api/cron/announcements` | `Authorization: Bearer <ANNOUNCEMENT_CRON_SECRET>` |
+| Notifications, reminders, audience push, notification purge | `POST https://<your-domain>/api/cron/notifications` | `Authorization: Bearer <NOTIFICATION_DISPATCH_SECRET>` |
+| Publishing scheduled announcements | `POST https://<your-domain>/api/cron/announcements` | `Authorization: Bearer <ANNOUNCEMENT_CRON_SECRET>` |
 
 Run both every 5 minutes (UTC) and send `Cache-Control: no-store`. Each endpoint
 is limited to 30 calls per 10 minutes per address. Announcements are also

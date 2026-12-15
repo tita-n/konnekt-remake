@@ -139,7 +139,7 @@ function slugify(value: string): string {
 
 async function main() {
   const hashValue = await passwordHash();
-  const platformAdminEmail = process.env.SEED_PLATFORM_ADMIN_EMAIL ?? "admin@konnekt.ng";
+  const platformAdminEmail = process.env.SEED_PLATFORM_ADMIN_EMAIL ?? "admin@konnekt.test";
   // Demo accounts represent established students. A fixed age keeps rules
   // such as the 24-hour community-creation delay deterministic on fresh DBs.
   const demoAccountCreatedAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);

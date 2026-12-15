@@ -9,7 +9,7 @@
     "student-suspended": "suspended@nova.edu.ng",
     "student-empty": "quiet@nova.edu.ng",
     "admin": "admin@nova.edu.ng",
-    "platform": "admin@konnekt.ng",
+    "platform": "admin@konnekt.test",
     "deleted": "deleted@nova.edu.ng"
   },
   "resolvers": {

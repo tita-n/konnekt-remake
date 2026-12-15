@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Download, ExternalLink, FileText, ShieldCheck, Users } from "lucide-react";
 import { requireStudent } from "@/lib/auth/guards";
 import { SettingsNav } from "@/components/settings/settings-nav";
+import { supportEmailAddress } from "@/lib/site";
 
 export const metadata: Metadata = { title: "About Konnekt" };
 
@@ -10,6 +11,7 @@ const version = "0.1.0 · Phase 0";
 
 export default async function AboutPage() {
   const user = await requireStudent("/settings/about");
+  const supportEmail = supportEmailAddress();
   return (
     <div>
       <SettingsNav />
@@ -55,8 +57,8 @@ export default async function AboutPage() {
           <h2 className="text-h3 text-fg">Support</h2>
           <p className="mt-1 text-small text-fg-muted">
             Email{" "}
-            <a href="mailto:support@konnekt.ng" className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
-              support@konnekt.ng
+            <a href={`mailto:${supportEmail}`} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
+              {supportEmail}
             </a>{" "}
             or speak to an admin at {user.university.name}.
           </p>

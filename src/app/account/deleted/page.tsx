@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/actions/auth";
 import { cancelDeletionAction } from "@/app/account/actions";
+import { supportEmailAddress } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Account pending deletion" };
 
@@ -15,6 +16,7 @@ export default async function DeletedPendingPage() {
   if (!session) redirect("/login");
   const { user } = session;
   if (user.status !== "DELETED_PENDING") redirect(landingPath(user));
+  const supportEmail = supportEmailAddress();
 
   return (
     <main id="main" className="flex min-h-dvh flex-col items-center justify-center px-5 py-12">
@@ -54,8 +56,8 @@ export default async function DeletedPendingPage() {
         </div>
         <p className="mt-4 text-center text-small text-fg-muted">
           Need help? Email{" "}
-          <a href="mailto:support@konnekt.ng" className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
-            support@konnekt.ng
+          <a href={`mailto:${supportEmail}`} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
+            {supportEmail}
           </a>{" "}
           with your username, @{user.username}.
         </p>

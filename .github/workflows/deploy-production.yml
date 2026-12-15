@@ -135,7 +135,6 @@ jobs:
       VAPID_PRIVATE_KEY: ${{ secrets.PRODUCTION_VAPID_PRIVATE_KEY }}
       VAPID_SUBJECT: ${{ secrets.PRODUCTION_VAPID_SUBJECT }}
       SECURITY_CONTACT_EMAIL: ${{ secrets.PRODUCTION_SECURITY_CONTACT_EMAIL }}
-      PRODUCTION_EXPECTED_HOST: getkonnekt.com
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_REPOSITORY: ${{ github.repository }}
       VERCEL_TOKEN: ${{ secrets.PRODUCTION_VERCEL_TOKEN }}
@@ -222,7 +221,6 @@ jobs:
     environment: production
     env:
       SMOKE_BASE_URL: ${{ secrets.PRODUCTION_APP_URL }}
-      SMOKE_EXPECTED_HOST: getkonnekt.com
       SMOKE_TEST_EMAIL: ${{ secrets.PRODUCTION_SMOKE_TEST_EMAIL }}
       SMOKE_TEST_PASSWORD: ${{ secrets.PRODUCTION_SMOKE_TEST_PASSWORD }}
       SMOKE_PUBLIC_POST_PATH: ${{ secrets.PRODUCTION_SMOKE_PUBLIC_POST_PATH }}

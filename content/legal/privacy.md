@@ -86,4 +86,4 @@ We version this policy. A new version is presented before it takes effect for ma
 
 ## 9. Contact
 
-Data protection officer: **privacy@konnekt.ng**.
+Data protection officer: **privacy@<your-domain>**.
