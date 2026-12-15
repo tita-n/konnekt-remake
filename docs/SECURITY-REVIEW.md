@@ -126,3 +126,14 @@ npm run readiness
 ```
 
 Each command exits non-zero on failure and prints names, never secret values.
+
+## Admin MFA (pre-pilot polish)
+
+All four admin roles (platform admin, university admin, reviewer, moderator)
+must confirm a TOTP second factor before any admin page or action runs; the
+guard is in `requirePlatformAdmin` / `requireUniversityRole`, so a new admin
+route inherits it. Step-up re-verification (10 minutes) gates suspension, role
+changes, kill switches and ID photo access; the ID photo route returns 403
+rather than redirecting. Recovery codes are hashed and single-use; the TOTP
+seed is sealed with AUTH_SECRET. The break-glass reset is only reachable
+through the existing approval-gated `admin-recovery.yml`. See `docs/MFA.md`.

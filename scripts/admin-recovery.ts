@@ -38,11 +38,13 @@ export interface RecoveryResult {
   status: string;
   hadRole: boolean;
   universityId: string;
+  /** True when the second factor existed and was removed by this run. */
+  resetMfa: boolean;
 }
 
 export async function recoverPlatformAdmin(
   db: PrismaClient,
-  input: { email: string; reason: string },
+  input: { email: string; reason: string; resetMfa?: boolean },
 ): Promise<RecoveryResult> {
   const email = input.email.trim().toLowerCase();
   const reason = input.reason.trim().slice(0, 300);
@@ -61,9 +63,12 @@ export async function recoverPlatformAdmin(
     where: { userId: user.id, role: "PLATFORM_ADMIN", universityId: null },
     select: { id: true },
   });
+  const mfa = input.resetMfa
+    ? await db.adminMfa.findUnique({ where: { userId: user.id }, select: { userId: true } })
+    : null;
 
   const status = user.status === "SUSPENDED" ? "VERIFIED" : user.status;
-  const changed = !existing || status !== user.status;
+  const changed = !existing || status !== user.status || Boolean(input.resetMfa);
 
   await db.$transaction(async (tx) => {
     if (status !== user.status) {
@@ -75,6 +80,17 @@ export async function recoverPlatformAdmin(
       });
       // Recovery must not silently restore sessions for an account that was
       // suspended: the person signs in again through the normal password flow.
+      await tx.session.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+    if (input.resetMfa) {
+      // Break-glass MFA reset. Sessions are revoked so the person has to sign
+      // in again with the password and enrol a fresh authenticator; the
+      // approval for this run is the existing issue gate on the workflow.
+      await tx.adminMfa.deleteMany({ where: { userId: user.id } });
+      await tx.mfaRecoveryCode.deleteMany({ where: { userId: user.id } });
       await tx.session.updateMany({
         where: { userId: user.id, revokedAt: null },
         data: { revokedAt: new Date() },
@@ -92,26 +108,50 @@ export async function recoverPlatformAdmin(
             reason,
             restoredStatus: status !== user.status ? status : null,
             restoredRole: existing ? null : "PLATFORM_ADMIN",
+            resetMfa: input.resetMfa ? "requested" : null,
           },
+        },
+      });
+    }
+    if (mfa) {
+      await tx.auditLog.create({
+        data: {
+          actorId: null,
+          universityId: null,
+          action: "mfa.reset.break_glass",
+          targetType: "User",
+          targetId: user.id,
+          metadata: { reason },
         },
       });
     }
   });
 
-  return { changed, status, hadRole: Boolean(existing), universityId: user.universityId };
+  return {
+    changed,
+    status,
+    hadRole: Boolean(existing),
+    universityId: user.universityId,
+    resetMfa: Boolean(mfa),
+  };
 }
 
 async function main(): Promise<void> {
   assertRecoveryEnvironment(process.env);
   const db = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL! } } });
   try {
+    const resetMfa = (process.env.ADMIN_RECOVERY_RESET_MFA ?? "").trim() === "true" ||
+      (process.env.ADMIN_RECOVERY_RESET_MFA ?? "").trim() === "1";
     const result = await recoverPlatformAdmin(db, {
       email: process.env.ADMIN_RECOVERY_EMAIL!,
       reason: process.env.ADMIN_RECOVERY_REASON!,
+      resetMfa,
     });
     console.log(
       `Admin recovery ${result.changed ? "completed" : "was already in place"}: status ${result.status}, ` +
-        `platform role ${result.hadRole ? "already present" : "restored"}. No password or token was touched.`,
+        `platform role ${result.hadRole ? "already present" : "restored"}, ` +
+        `MFA ${resetMfa ? (result.resetMfa ? "reset" : "already absent") : "untouched"}. ` +
+        "No password or token was touched.",
     );
   } finally {
     await db.$disconnect();

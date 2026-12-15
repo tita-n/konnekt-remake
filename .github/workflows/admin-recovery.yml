@@ -25,6 +25,10 @@ on:
         description: Type REINSTATE PLATFORM ADMIN
         type: string
         required: true
+      reset_mfa:
+        description: Also reset two-factor authentication (use after a lost device)
+        type: boolean
+        default: false
 
 concurrency:
   group: admin-recovery
@@ -86,6 +90,7 @@ jobs:
       ADMIN_RECOVERY_EMAIL: ${{ github.event.inputs.email }}
       ADMIN_RECOVERY_REASON: ${{ github.event.inputs.reason }}
       ADMIN_RECOVERY_CONFIRM: ${{ github.event.inputs.confirmation }}
+      ADMIN_RECOVERY_RESET_MFA: ${{ github.event.inputs.reset_mfa }}
     steps:
       - name: Refuse anything except staging
         run: |
