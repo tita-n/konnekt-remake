@@ -151,11 +151,34 @@ describe("production hosts, headers and discovery", () => {
     const previous = process.env.APP_URL;
     process.env.APP_URL = "https://campus.example";
     try {
-      const { GET } = await import("@/app/api/security-txt/route");
+      const { GET, securityTxtExpiry } = await import("@/app/api/security-txt/route");
       const contents = await GET().text();
       expect(contents).toMatch(/^Contact: mailto:/m);
       expect(contents).toMatch(/^Expires:/m);
       expect(contents).toContain("https://campus.example/.well-known/security.txt");
+      expect(securityTxtExpiry(new Date("2026-12-16T00:00:00.000Z"))).toBe("2027-12-16T00:00:00.000Z");
+    } finally {
+      if (previous === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = previous;
+    }
+  });
+
+  it("sets the security.txt expiry one year from the build so it never goes stale", async () => {
+    const previous = process.env.APP_URL;
+    process.env.APP_URL = "https://campus.example";
+    try {
+      const { GET } = await import("@/app/api/security-txt/route");
+      const before = Date.now();
+      const contents = await GET().text();
+      const after = Date.now();
+      const expires = /^Expires:\s*(.+)$/m.exec(contents)?.[1];
+      expect(expires).toBeTruthy();
+      const at = Date.parse(expires!);
+      expect(Number.isFinite(at)).toBe(true);
+      const oneYearMs = 365 * 24 * 60 * 60 * 1000;
+      const slack = 24 * 60 * 60 * 1000;
+      expect(at).toBeGreaterThanOrEqual(before + oneYearMs - slack);
+      expect(at).toBeLessThanOrEqual(after + oneYearMs + slack);
     } finally {
       if (previous === undefined) delete process.env.APP_URL;
       else process.env.APP_URL = previous;

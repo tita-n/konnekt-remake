@@ -1174,3 +1174,11 @@ every read, which would train admins to approve prompts.
 the TOTP row and recovery codes, revokes sessions and writes
 `mfa.reset.break_glass` beside the existing recovery audit row. It never
 creates accounts or resets passwords.
+
+## Pre-pilot polish — rolling security.txt expiry
+
+**`Expires` is one year from build time, not a hand-edited date.** The
+security.txt route is generated at build, so deriving the expiry there means
+every deploy renews it automatically and there is no calendar reminder to miss.
+The unit test pins the date arithmetic and checks the served header is about a
+year ahead.
