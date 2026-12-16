@@ -183,9 +183,38 @@ Reading the environment's protection rules needs repository administration; when
 the token cannot read them the report says `unknown` rather than guessing.
 
 The same gate runs in front of `restore-drill.yml` (against the `restore-drill`
-environment) and `admin-recovery.yml` (against `staging`). Those workflows keep
-their own required reviewers if the plan provides them; the issue gate is in
-addition, never instead of, the typed confirmation inside each workflow.
+environment) and `admin-recovery.yml` (against either the `staging` or the
+`production` GitHub environment, whichever the run selects). Those workflows
+keep their own required reviewers if the plan provides them; the issue gate is
+in addition, never instead of, the typed confirmation inside each workflow.
+
+### Admin recovery and MFA reset (production and staging)
+
+`Actions → Admin recovery → Run workflow` is the only supported way to
+reinstate a locked-out platform administrator or reset their second factor in
+production. It uses the same approval gate as deploys and the same typed
+confirmation (`REINSTATE PLATFORM ADMIN`):
+
+1. Choose `environment: production` (or `staging`), the admin's exact email, a
+   reason (stored in the audit log) and the confirmation. Leave `reset_mfa`
+   off unless the admin has also lost their device and recovery codes.
+2. **Run with `dry_run: true` first.** It performs the same environment and
+   account checks, writes nothing, creates no audit row, and prints only a
+   summary of what would change.
+3. Approve the recovery issue: an allowlisted `DEPLOY_APPROVERS` account
+   comments the one-time code within 30 minutes. Nothing runs before that.
+4. Re-run with `dry_run: false` (and `reset_mfa: true` if needed). The job uses
+   the selected GitHub environment's `DIRECT_URL` secret, never prints the
+   email, reason, database URL or any secret, and writes
+   `platform.admin_recovered` — plus `mfa.reset.break_glass` when MFA was
+   reset and a factor actually existed — to the audit log in one transaction.
+   Sessions are revoked so the admin signs in again with their password.
+
+The recovery job only receives the selected environment's secrets, only runs
+for `staging` or `production`, never creates an account and never resets a
+password. **Rotating `AUTH_SECRET` invalidates every MFA enrolment** because
+the TOTP seeds are sealed under a key derived from it; follow the re-enrolment
+procedure in `docs/MFA.md` when rotating it.
 
 The deploy log is the approval issue: filter issues by `deploy approval` and read
 the `<!-- deploy-log -->` comment. GitHub's own environment deployment history

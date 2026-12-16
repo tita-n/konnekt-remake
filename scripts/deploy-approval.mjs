@@ -112,6 +112,8 @@ async function request() {
   requireContext();
   const approvers = allowlist();
   const environment = args.environment || "production";
+  const action = args.action || (environment === "production" ? "deploy" : "recovery");
+  const label = action === "recovery" ? "recovery" : "deploy";
   const ref = args.ref || "unknown";
   const commit = args.commit || "unknown";
   const windowMinutes = Number(process.env.APPROVAL_WINDOW_MINUTES || DEFAULT_APPROVAL_WINDOW_MINUTES);
@@ -126,11 +128,12 @@ async function request() {
 
   const requestedBy = (process.env.GITHUB_ACTOR || "unknown").toLowerCase();
   const body = [
-    `## Approval requested: deploy to ${environment}`,
+    `## Approval requested: ${label} to ${environment}`,
     "",
     "| field | value |",
     "| --- | --- |",
     `| environment | \`${environment}\` |`,
+    `| action | \`${action}\` |`,
     `| version | \`${ref}\` |`,
     `| commit | \`${commit}\` |`,
     `| requested by | @${requestedBy} |`,
@@ -149,7 +152,7 @@ async function request() {
   const issue = await api(`/repos/${repository}/issues`, {
     method: "POST",
     body: JSON.stringify({
-      title: `[deploy approval] ${environment} ${ref} ${code}`,
+      title: `[${label} approval] ${environment} ${ref} ${code}`,
       body,
     }),
   });
@@ -168,6 +171,8 @@ async function wait() {
   const code = args.code;
   const deadline = Number(args.deadline);
   const environment = args.environment || "production";
+  const action = args.action || (environment === "production" ? "deploy" : "recovery");
+  const label = action === "recovery" ? "recovery" : "deploy";
   const ref = args.ref || "unknown";
   const commit = args.commit || "unknown";
   if (!issue || !code || !Number.isFinite(deadline)) {
@@ -184,7 +189,7 @@ async function wait() {
       console.log(`Approved by @${approval.approver}.`);
       const entry = {
         environment,
-        action: environment === "production" ? "deploy" : "recovery",
+        action,
         version: ref,
         commit,
         requestedBy: (process.env.GITHUB_ACTOR || "unknown").toLowerCase(),
@@ -197,7 +202,7 @@ async function wait() {
         body: JSON.stringify({
           body: [
             LOG_MARKER,
-            "### Deploy log entry",
+            `### ${label === "recovery" ? "Recovery" : "Deploy"} log entry`,
             "",
             "```json",
             JSON.stringify(entry),

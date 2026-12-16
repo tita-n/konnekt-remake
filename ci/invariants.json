@@ -597,6 +597,14 @@
         "accepts TOTP and consumes a recovery code exactly once",
         "does not accept another administrator's recovery code or a stale TOTP"
       ]
+    },
+    {
+      "name": "Production admin recovery is approval-gated and supports a dry run",
+      "file": "tests/unit/admin-recovery.test.ts",
+      "tests": [
+        "supports a production dry run that reports the plan and writes nothing",
+        "keeps normal production recovery audited in one transaction"
+      ]
     }
   ]
 }

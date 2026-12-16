@@ -1174,3 +1174,21 @@ every read, which would train admins to approve prompts.
 the TOTP row and recovery codes, revokes sessions and writes
 `mfa.reset.break_glass` beside the existing recovery audit row. It never
 creates accounts or resets passwords.
+
+## Pre-pilot polish — admin recovery in production
+
+**Production recovery uses the same guarded workflow.** `admin-recovery.yml`
+accepts `staging` or `production`; the recover job runs inside the selected
+GitHub environment (so it only sees that environment's `DIRECT_URL`) and sits
+behind the existing approval issue gate in addition to the typed confirmation.
+The approval script takes `--action=recovery` so production recovery issues
+are titled and logged as recovery, not deploy.
+
+**Dry run before any write.** A `dry_run` input performs the same environment
+and account checks and prints a summary without writing rows or audit entries.
+The summary contains no email, reason, database URL or token.
+
+**Rotating `AUTH_SECRET` remains a full re-enrolment event.** Production
+recovery clears the stale TOTP rows after approval; all admins then enrol at
+`/mfa/enrol`. The procedure is documented in `docs/MFA.md` and referenced from
+`docs/PRODUCTION.md`.
