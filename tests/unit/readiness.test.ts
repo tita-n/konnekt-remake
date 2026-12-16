@@ -50,7 +50,7 @@ describe("readiness checks", () => {
       "content/legal/terms.md",
       "content/legal/privacy.md",
       "content/legal/community-rules.md",
-      "public/.well-known/security.txt",
+      "src/app/api/security-txt/route.ts",
     ]) files[code] = "";
     files[".github/workflows/deploy-production.yml"] = "vars.DEPLOY_APPROVERS\nnpm run check:recovery\n";
     files[".github/workflows/restore-drill.yml"] = "vars.DEPLOY_APPROVERS\n";
