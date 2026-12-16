@@ -37,7 +37,7 @@ const REQUIRED_CODE = [
   ["content/legal/terms.md", "terms draft"],
   ["content/legal/privacy.md", "privacy draft"],
   ["content/legal/community-rules.md", "community rules draft"],
-  ["public/.well-known/security.txt", "security contact"],
+  ["src/app/api/security-txt/route.ts", "security contact"],
 ];
 
 export const REQUIRED_SCRIPTS = [
