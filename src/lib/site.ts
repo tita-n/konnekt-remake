@@ -46,3 +46,10 @@ export function securityContactEmail(
   if (configured) return configured;
   return `security@${siteHost(raw.APP_URL) ?? FALLBACK_HOST}`;
 }
+
+/** RFC 9116 expiry: one year ahead of the build time, so deploys renew it. */
+export function securityTxtExpiry(now: Date = new Date()): string {
+  const expiry = new Date(now.getTime());
+  expiry.setUTCFullYear(expiry.getUTCFullYear() + 1);
+  return expiry.toISOString();
+}

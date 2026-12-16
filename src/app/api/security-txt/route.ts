@@ -1,4 +1,4 @@
-import { securityContactEmail, siteOrigin } from "@/lib/site";
+import { securityContactEmail, securityTxtExpiry, siteOrigin } from "@/lib/site";
 
 /**
  * security.txt is generated rather than committed so its Canonical, Policy,
@@ -8,13 +8,6 @@ import { securityContactEmail, siteOrigin } from "@/lib/site";
  * /.well-known/security.txt here.
  */
 export const dynamic = "force-static";
-
-/** RFC 9116 recommends an expiry no more than a year ahead. */
-export function securityTxtExpiry(now: Date = new Date()): string {
-  const expiry = new Date(now.getTime());
-  expiry.setUTCFullYear(expiry.getUTCFullYear() + 1);
-  return expiry.toISOString();
-}
 
 export function GET() {
   const origin = siteOrigin() ?? "";

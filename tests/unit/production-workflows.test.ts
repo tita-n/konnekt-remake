@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import manifest from "@/app/manifest";
 import robots from "@/app/robots";
+import { securityTxtExpiry } from "@/lib/site";
 
 const root = process.cwd();
 const deploy = readFileSync(path.join(root, ".github/workflows/deploy-production.yml"), "utf8");
@@ -151,7 +152,7 @@ describe("production hosts, headers and discovery", () => {
     const previous = process.env.APP_URL;
     process.env.APP_URL = "https://campus.example";
     try {
-      const { GET, securityTxtExpiry } = await import("@/app/api/security-txt/route");
+      const { GET } = await import("@/app/api/security-txt/route");
       const contents = await GET().text();
       expect(contents).toMatch(/^Contact: mailto:/m);
       expect(contents).toMatch(/^Expires:/m);
