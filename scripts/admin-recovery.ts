@@ -1,12 +1,13 @@
 import { PrismaClient } from "@prisma/client";
 
 /**
- * Guarded staging-only recovery for a locked-out platform administrator.
- *
- * It never creates an account, never resets a password, never grants a role to
- * an unverified/deleting account and refuses to run outside staging. The
- * account must already exist. The operation is idempotent and writes one audit
- * entry only when it changes something.
+ * Guarded recovery for a locked-out platform administrator, for staging or
+ * production. It never creates an account, never resets a password, never
+ * grants a role to an unverified/deleting account and refuses to run when the
+ * environment marker does not match DEPLOY_ENVIRONMENT. The account must
+ * already exist. The operation is idempotent and writes one audit entry only
+ * when it changes something. Dry-run performs the same reads and reports what
+ * would change without writing anything.
  */
 
 const CONFIRMATION = "REINSTATE PLATFORM ADMIN";
@@ -16,14 +17,15 @@ function refuse(message: string): never {
 }
 
 export function assertRecoveryEnvironment(env: NodeJS.ProcessEnv): void {
-  if ((env.DEPLOY_ENVIRONMENT ?? "").toLowerCase() !== "staging") {
-    refuse("Refusing admin recovery: DEPLOY_ENVIRONMENT must be staging.");
+  const deployEnvironment = (env.DEPLOY_ENVIRONMENT ?? "").toLowerCase();
+  if (deployEnvironment !== "staging" && deployEnvironment !== "production") {
+    refuse("Refusing admin recovery: DEPLOY_ENVIRONMENT must be staging or production.");
   }
   const markers = [env.VERCEL_ENV, env.APP_ENV, env.KONNEKT_ENV, env.ENVIRONMENT]
     .filter(Boolean)
     .map((value) => String(value).toLowerCase());
-  if (markers.includes("production")) {
-    refuse("Refusing admin recovery: a production environment marker is set.");
+  if (markers.some((marker) => marker !== deployEnvironment)) {
+    refuse(`Refusing admin recovery: an environment marker does not match ${deployEnvironment}.`);
   }
   if (!env.DATABASE_URL?.trim()) refuse("Refusing admin recovery: DATABASE_URL is missing.");
   if (!env.ADMIN_RECOVERY_EMAIL?.trim()) refuse("Refusing admin recovery: email is missing.");
@@ -40,11 +42,13 @@ export interface RecoveryResult {
   universityId: string;
   /** True when the second factor existed and was removed by this run. */
   resetMfa: boolean;
+  /** True when nothing was written; the fields describe what would change. */
+  dryRun?: boolean;
 }
 
 export async function recoverPlatformAdmin(
   db: PrismaClient,
-  input: { email: string; reason: string; resetMfa?: boolean },
+  input: { email: string; reason: string; resetMfa?: boolean; dryRun?: boolean },
 ): Promise<RecoveryResult> {
   const email = input.email.trim().toLowerCase();
   const reason = input.reason.trim().slice(0, 300);
@@ -70,7 +74,7 @@ export async function recoverPlatformAdmin(
   const status = user.status === "SUSPENDED" ? "VERIFIED" : user.status;
   const changed = !existing || status !== user.status || Boolean(input.resetMfa);
 
-  await db.$transaction(async (tx) => {
+  if (!input.dryRun) await db.$transaction(async (tx) => {
     if (status !== user.status) {
       await tx.user.update({ where: { id: user.id }, data: { status, suspendedUntil: null } });
     }
@@ -133,7 +137,31 @@ export async function recoverPlatformAdmin(
     hadRole: Boolean(existing),
     universityId: user.universityId,
     resetMfa: Boolean(mfa),
+    dryRun: Boolean(input.dryRun),
   };
+}
+
+/** Human summary with no email, reason, database URL or token in it. */
+export function formatRecoverySummary(result: RecoveryResult, resetMfaRequested: boolean): string {
+  const lead = result.dryRun
+    ? "Admin recovery dry run (nothing written)"
+    : result.changed
+      ? "Admin recovery completed"
+      : "Admin recovery was already in place";
+  return (
+    `${lead}: status ${result.status}, ` +
+    `platform role ${result.hadRole ? "already present" : result.dryRun ? "would be restored" : "restored"}, ` +
+    `MFA ${
+      resetMfaRequested
+        ? result.resetMfa
+          ? result.dryRun
+            ? "would be reset"
+            : "reset"
+          : "already absent"
+        : "untouched"
+    }. ` +
+    "No password or token was touched."
+  );
 }
 
 async function main(): Promise<void> {
@@ -142,17 +170,16 @@ async function main(): Promise<void> {
   try {
     const resetMfa = (process.env.ADMIN_RECOVERY_RESET_MFA ?? "").trim() === "true" ||
       (process.env.ADMIN_RECOVERY_RESET_MFA ?? "").trim() === "1";
+    const dryRun =
+      (process.env.ADMIN_RECOVERY_DRY_RUN ?? "").trim().toLowerCase() === "true" ||
+      (process.env.ADMIN_RECOVERY_DRY_RUN ?? "").trim() === "1";
     const result = await recoverPlatformAdmin(db, {
       email: process.env.ADMIN_RECOVERY_EMAIL!,
       reason: process.env.ADMIN_RECOVERY_REASON!,
       resetMfa,
+      dryRun,
     });
-    console.log(
-      `Admin recovery ${result.changed ? "completed" : "was already in place"}: status ${result.status}, ` +
-        `platform role ${result.hadRole ? "already present" : "restored"}, ` +
-        `MFA ${resetMfa ? (result.resetMfa ? "reset" : "already absent") : "untouched"}. ` +
-        "No password or token was touched.",
-    );
+    console.log(formatRecoverySummary(result, resetMfa));
   } finally {
     await db.$disconnect();
   }
