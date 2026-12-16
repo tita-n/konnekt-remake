@@ -47,20 +47,50 @@ not step-up.
 
 ## Break-glass recovery
 
-If an admin loses both their device and recovery codes, the **existing guarded
-`admin-recovery.yml` workflow** resets them. It is the only reset path: it runs
-against staging, requires the approval issue (`DEPLOY_APPROVERS`, one-time
-code, 30-minute window, approve comment) and the typed confirmation.
+If an admin loses both their device and recovery codes, the **guarded
+`admin-recovery.yml` workflow** resets them. It is the only reset path and
+works in both `staging` and `production`: choose the environment in the
+workflow, which uses that GitHub environment's secrets (`DIRECT_URL`) and the
+same approval issue gate as deploys (`DEPLOY_APPROVERS`, one-time code,
+30-minute window, approve comment) plus the typed confirmation
+`REINSTATE PLATFORM ADMIN`.
 
-Set the `reset_mfa` input to `true`. The script deletes the TOTP row and
+Set `reset_mfa` to `true` to reset the second factor. Run once with
+`dry_run: true` first: it does the same checks and prints what would change
+without writing anything. On the real run the script deletes the TOTP row and
 recovery codes, revokes every session and writes `mfa.reset.break_glass` (and
-`platform.admin_recovered`) to the audit log. The person signs in with their
-password and enrols a fresh authenticator. The workflow never creates an
-account and never resets a password.
+`platform.admin_recovered`) to the audit log in one transaction. The person
+signs in with their password and enrols a fresh authenticator at `/mfa/enrol`.
+The workflow never creates an account, never resets a password and never
+prints the email, reason, database URL or any secret.
 
-Recovery is staging-only in this repository; a production lock-out follows the
-production change process (documented separately) rather than an unguarded
-script.
+### Rotating `AUTH_SECRET` invalidates every MFA enrolment
+
+TOTP seeds are sealed with AES-256-GCM under a key derived from `AUTH_SECRET`.
+Rotating `AUTH_SECRET` therefore makes every sealed seed unreadable at once:
+**all admins, reviewers and moderators lose their enrolment, existing recovery
+codes cannot be used, and pending enrolments must start over.** Sessions are
+also invalidated by the rotation.
+
+Re-enrolment procedure:
+
+1. Announce a maintenance window and expect every admin to re-enrol before
+   their next admin action; admin surfaces fail closed and redirect to
+   `/mfa/enrol` until a new factor is confirmed.
+2. Rotate `AUTH_SECRET` through the normal production secret process, update
+   the environment variable(s) on Vercel and redeploy. Do not reuse the old
+   value.
+3. Every admin signs in with their password (sessions were revoked) and
+   enrols a fresh authenticator at `/mfa/enrol`; ten new recovery codes are
+   shown once and must be saved.
+4. Any admin who cannot enrol (lost device and recovery codes) goes through
+   `admin-recovery.yml` with `reset_mfa: true` in that environment, after
+   approval, to clear the stale rows; they then enrol normally.
+5. Verify with `mfa.enrolled` / `mfa.verified` audit entries and confirm no
+   admin can open an admin surface while unenrolled.
+
+Never set `E2E_MFA_SECRET` in production; it exists only for end-to-end
+fixtures.
 
 ## E2E fixtures
 

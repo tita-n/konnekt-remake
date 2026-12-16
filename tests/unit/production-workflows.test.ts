@@ -117,6 +117,18 @@ describe("elevated workflow approval gate", () => {
     expect(adminRecovery.indexOf("  approval:")).toBeLessThan(adminRecovery.indexOf("  recover:"));
   });
 
+  it("runs admin recovery in production with the same gate and a dry run", () => {
+    expect(adminRecovery).toContain("environment: ${{ github.event.inputs.environment }}");
+    expect(adminRecovery).toContain("github.event.inputs.environment == 'production'");
+    expect(adminRecovery).toContain("DEPLOY_ENVIRONMENT: ${{ github.event.inputs.environment }}");
+    expect(adminRecovery).toContain("ADMIN_RECOVERY_DRY_RUN: ${{ github.event.inputs.dry_run }}");
+    expect(adminRecovery).toContain("--action=recovery");
+    expect(adminRecovery).toContain("--environment=\"${{ github.event.inputs.environment }}\"");
+    expect(adminRecovery).not.toContain("--environment=staging");
+    expect(adminRecovery).not.toMatch(/echo.*\$\{\{ secrets\./);
+    expect(adminRecovery).not.toMatch(/echo.*DATABASE_URL/);
+  });
+
   it("records actor, commit, approver and time in the deploy log", () => {
     const script = readFileSync(path.join(root, "scripts/deploy-approval.mjs"), "utf8");
     expect(script).toContain("deploy-log");

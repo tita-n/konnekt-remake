@@ -1,16 +1,20 @@
 name: Admin recovery
 
-# Manual, staging-only recovery for a locked-out platform administrator.
-# The `staging` Environment should have a required reviewer where the plan
-# allows it; the in-workflow issue gate (DEPLOY_APPROVERS, 30-minute one-time
-# code) enforces human approval on every plan and fails closed without it.
-# The job never receives production secrets, never creates an account, never
-# resets a password and never prints the database URL or any secret value.
+# Manual recovery for a locked-out platform administrator, in staging or
+# production. Each GitHub environment should have a required reviewer where
+# the plan allows it; the in-workflow issue gate (DEPLOY_APPROVERS, 30-minute
+# one-time code) enforces human approval on every plan and fails closed
+# without it. The job only ever receives the selected environment's secrets,
+# never creates an account, never resets a password and never prints the
+# database URL, email, reason or any secret value.
+#
+# Run with dry_run=true first: it performs the same checks and audit-free reads
+# and reports what would change without writing anything.
 on:
   workflow_dispatch:
     inputs:
       environment:
-        description: Deployment environment (must be staging)
+        description: Deployment environment (staging or production)
         type: string
         required: true
       email:
@@ -27,6 +31,10 @@ on:
         required: true
       reset_mfa:
         description: Also reset two-factor authentication (use after a lost device)
+        type: boolean
+        default: false
+      dry_run:
+        description: Report what would change and write nothing
         type: boolean
         default: false
 
@@ -62,7 +70,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: node scripts/deploy-approval.mjs request --environment=staging --ref="$RELEASE_REF" --commit="${{ github.sha }}"
+        run: >-
+          node scripts/deploy-approval.mjs request
+          --environment="${{ github.event.inputs.environment }}"
+          --action=recovery
+          --ref="$RELEASE_REF"
+          --commit="${{ github.sha }}"
       - name: Wait for an approve comment from an allowed account
         id: wait
         env:
@@ -70,7 +83,8 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: >-
           node scripts/deploy-approval.mjs wait
-          --environment=staging
+          --environment="${{ github.event.inputs.environment }}"
+          --action=recovery
           --ref="$RELEASE_REF"
           --commit="${{ github.sha }}"
           --issue="${{ steps.request.outputs.issue }}"
@@ -81,26 +95,30 @@ jobs:
   recover:
     name: Reinstate one existing platform admin
     needs: approval
-    if: github.event.inputs.environment == 'staging'
+    if: github.event.inputs.environment == 'staging' || github.event.inputs.environment == 'production'
     runs-on: ubuntu-latest
-    environment: staging
+    environment: ${{ github.event.inputs.environment }}
     env:
-      DEPLOY_ENVIRONMENT: staging
+      DEPLOY_ENVIRONMENT: ${{ github.event.inputs.environment }}
       DATABASE_URL: ${{ secrets.DIRECT_URL }}
       ADMIN_RECOVERY_EMAIL: ${{ github.event.inputs.email }}
       ADMIN_RECOVERY_REASON: ${{ github.event.inputs.reason }}
       ADMIN_RECOVERY_CONFIRM: ${{ github.event.inputs.confirmation }}
       ADMIN_RECOVERY_RESET_MFA: ${{ github.event.inputs.reset_mfa }}
+      ADMIN_RECOVERY_DRY_RUN: ${{ github.event.inputs.dry_run }}
     steps:
-      - name: Refuse anything except staging
+      - name: Refuse anything except staging or production
         run: |
           set -euo pipefail
-          if [ "${{ github.event.inputs.environment }}" != "staging" ]; then
-            echo "::error::Refusing admin recovery outside staging."
-            exit 1
-          fi
+          case "${{ github.event.inputs.environment }}" in
+            staging|production) ;;
+            *)
+              echo "::error::Refusing admin recovery outside staging and production."
+              exit 1
+              ;;
+          esac
           if [ -z "${DATABASE_URL:-}" ]; then
-            echo "::error::DIRECT_URL is not set in the staging environment."
+            echo "::error::DIRECT_URL is not set in the ${{ github.event.inputs.environment }} environment."
             exit 1
           fi
       - uses: actions/checkout@v4

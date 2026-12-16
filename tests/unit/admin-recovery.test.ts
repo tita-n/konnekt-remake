@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { assertRecoveryEnvironment, recoverPlatformAdmin } from "../../scripts/admin-recovery";
+import {
+  assertRecoveryEnvironment,
+  formatRecoverySummary,
+  recoverPlatformAdmin,
+} from "../../scripts/admin-recovery";
 
 const baseEnv: NodeJS.ProcessEnv = {
   NODE_ENV: "test",
@@ -70,11 +74,19 @@ function fakeDb(input: { status?: string; existingRole?: boolean; hasMfa?: boole
 }
 
 describe("guarded admin recovery", () => {
-  it("refuses production markers and a missing/wrong confirmation", () => {
-    expect(() => assertRecoveryEnvironment({ ...baseEnv, APP_ENV: "production" })).toThrow(/production/i);
+  it("refuses mismatched environment markers and a missing/wrong confirmation", () => {
+    expect(() => assertRecoveryEnvironment({ ...baseEnv, APP_ENV: "production" })).toThrow(/does not match/i);
     expect(() => assertRecoveryEnvironment({ ...baseEnv, ADMIN_RECOVERY_CONFIRM: "yes" })).toThrow(/exactly/i);
-    expect(() => assertRecoveryEnvironment({ ...baseEnv, DEPLOY_ENVIRONMENT: "production" })).toThrow(/staging/i);
+    expect(() => assertRecoveryEnvironment({ ...baseEnv, DEPLOY_ENVIRONMENT: "preview" })).toThrow(/staging or production/i);
+    expect(() => assertRecoveryEnvironment({ ...baseEnv, DEPLOY_ENVIRONMENT: "production" })).not.toThrow();
     expect(() => assertRecoveryEnvironment(baseEnv)).not.toThrow();
+  });
+
+  it("requires every environment marker to agree with production", () => {
+    const production = { ...baseEnv, DEPLOY_ENVIRONMENT: "production" };
+    expect(() => assertRecoveryEnvironment({ ...production, VERCEL_ENV: "production" })).not.toThrow();
+    expect(() => assertRecoveryEnvironment({ ...production, VERCEL_ENV: "staging" })).toThrow(/does not match/i);
+    expect(() => assertRecoveryEnvironment({ ...production, APP_ENV: "staging" })).toThrow(/does not match/i);
   });
 
   it("is idempotent when the admin is active and already has the platform role", async () => {
@@ -100,6 +112,61 @@ describe("guarded admin recovery", () => {
     });
     expect(result).toMatchObject({ changed: true, resetMfa: true });
     expect(writes).toEqual([
+      "mfa.delete",
+      "mfa.codes.delete",
+      "session.revoke",
+      "audit.create",
+      "audit.create",
+    ]);
+  });
+
+  it("supports a production dry run that reports the plan and writes nothing", async () => {
+    const env = {
+      ...baseEnv,
+      DEPLOY_ENVIRONMENT: "production",
+      VERCEL_ENV: "production",
+      DATABASE_URL: "postgresql://user:super-secret@db.example/prod",
+    };
+    expect(() => assertRecoveryEnvironment(env)).not.toThrow();
+    const { db, writes } = fakeDb({ status: "SUSPENDED", existingRole: false, hasMfa: true });
+    const result = await recoverPlatformAdmin(db as never, {
+      email: "admin@example.com",
+      reason: "lost device in production",
+      resetMfa: true,
+      dryRun: true,
+    });
+    expect(result).toMatchObject({
+      changed: true,
+      status: "VERIFIED",
+      hadRole: false,
+      resetMfa: true,
+      dryRun: true,
+    });
+    expect(writes).toEqual([]);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    const summary = formatRecoverySummary(result, true);
+    expect(summary).toContain("dry run");
+    expect(summary).toContain("would be restored");
+    expect(summary).toContain("would be reset");
+    expect(summary).not.toContain("super-secret");
+    expect(summary).not.toContain("db.example");
+    expect(summary).not.toContain("admin@example.com");
+    expect(summary).not.toContain("lost device");
+  });
+
+  it("keeps normal production recovery audited in one transaction", async () => {
+    const { db, writes } = fakeDb({ status: "SUSPENDED", existingRole: false, hasMfa: true });
+    const result = await recoverPlatformAdmin(db as never, {
+      email: "admin@example.com",
+      reason: "device lost",
+      resetMfa: true,
+      dryRun: false,
+    });
+    expect(result.dryRun).toBe(false);
+    expect(writes).toEqual([
+      "user.update",
+      "role.create",
+      "session.revoke",
       "mfa.delete",
       "mfa.codes.delete",
       "session.revoke",
