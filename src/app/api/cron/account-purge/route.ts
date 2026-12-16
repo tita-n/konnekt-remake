@@ -5,6 +5,7 @@ import type { NextRequest } from "next/server";
 import { platformDb } from "@/lib/db/platform";
 import { tenantDb } from "@/lib/db/tenant";
 import { purgeDueAccounts } from "@/lib/services/account-purge";
+import { sweepRetention } from "@/lib/services/retention";
 import { rateLimit } from "@/lib/security/rate-limit";
 
 function secretMatches(provided: string | null): boolean {
@@ -36,7 +37,10 @@ async function run(request: NextRequest) {
     const result = await purgeDueAccounts(tenantDb(university.id));
     purged += result.purged;
   }
-  return Response.json({ purged }, { headers: { "Cache-Control": "no-store" } });
+  // The daily retention sweep rides the existing purge schedule; there is no
+  // second cron to configure or forget.
+  const retention = await sweepRetention();
+  return Response.json({ purged, retention }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function GET(request: NextRequest) {

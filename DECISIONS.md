@@ -1128,6 +1128,24 @@ second cap inside the lifetime `signupCap`. When a wave fills, signup joins the
 existing student waitlist with reason `daily_signup_cap`; the total cap still
 applies first and both are enforced server-side.
 
+## Pre-pilot polish — retention rides the existing daily purge
+
+**No new schedule.** The daily account-purge endpoint already runs from the
+existing scheduler; it now also calls `sweepRetention`, so there is one cron to
+configure and one endpoint to monitor. Expired sessions, consumed email codes
+(old than an hour; expired codes older than a day), expired signup drafts with
+their private ID images, and support cases closed or resolved for 90 days are
+removed in bounded batches.
+
+**Open support cases are never swept.** "Resolved plus a review period" means
+exactly that: an `OPEN` or `IN_PROGRESS` case stays however old, because an
+unanswered student is not stale data.
+
+**Idempotent and audited.** Each step is a delete keyed on time, so retries and
+overlapping runs delete nothing twice. One `retention.swept` row with counts is
+written only when something was removed, which keeps the audit log from
+filling with no-op rows. `docs/RETENTION.md` now has no "not automated" rows
+for these categories.
 ## Pre-pilot polish — admin second factor
 
 **Admin surfaces fail closed on an unconfirmed second factor.** The check lives
