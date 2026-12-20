@@ -117,15 +117,17 @@ export function StudentEmailForm({
             Send my code
           </Button>
           <FormMessage error={state.error && !state.field ? state.error : null} />
-          <p className="text-center text-small text-fg-muted">
-            Can&apos;t get into your school email?{" "}
+          <div className="space-y-2 pt-1 text-center">
+            <p className="text-small text-fg-muted">
+              Use your university email, or choose ID card instead. No campus email? You can still join.
+            </p>
             <Link
               href={`/signup/${slug}/id`}
-              className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-button border border-border-strong bg-surface px-4 text-[0.9375rem] font-semibold text-fg hover:bg-surface-2"
             >
-              Use your ID card instead
+              Verify with ID card instead
             </Link>
-          </p>
+          </div>
         </>
       )}
     </form>

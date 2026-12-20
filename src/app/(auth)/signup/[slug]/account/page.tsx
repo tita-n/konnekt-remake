@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { findActiveUniversityBySlug } from "@/lib/services/universities";
 import { getSignupDraft } from "@/lib/services/signup";
+import { guardSignupRoute } from "@/lib/domain/signup-flow";
 import { accentCssVars } from "@/lib/domain/color";
 import { turnstileSiteKey } from "@/lib/security/turnstile";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -16,12 +17,14 @@ export default async function CreateAccountPage({ params }: { params: Promise<{ 
   if (!university) notFound();
 
   const draft = await getSignupDraft();
-  if (!draft || draft.universityId !== university.id) redirect(`/signup/${slug}`);
-  if (draft.method === "STUDENT_EMAIL" && !draft.studentEmailVerifiedAt) {
-    redirect(`/signup/${slug}/email`);
-  }
-  if (draft.method === "ID_CARD" && !draft.idImageRef) redirect(`/signup/${slug}/id`);
-  if (draft.method === "VOUCH" && !draft.vouchId) redirect(`/signup/${slug}/vouch`);
+  const guard = guardSignupRoute({
+    route: "account",
+    slug,
+    universityId: university.id,
+    draft,
+  });
+  if (guard.action === "redirect") redirect(guard.to);
+  if (!draft) redirect(`/signup/${slug}?notice=expired`);
 
   const lockedEmail = Boolean(draft.studentEmailVerifiedAt);
 

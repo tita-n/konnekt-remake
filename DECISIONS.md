@@ -1199,3 +1199,25 @@ The summary contains no email, reason, database URL or token.
 recovery clears the stale TOTP rows after approval; all admins then enrol at
 `/mfa/enrol`. The procedure is documented in `docs/MFA.md` and referenced from
 `docs/PRODUCTION.md`.
+
+## Fix Pack 3 — explicit signup flow state
+
+**A signup draft carries its method and step explicitly.** `SignupDraft` gains
+`requestId` and `step` (`METHOD`, the three proof steps, `ACCOUNT`,
+`VERIFY_EMAIL`). A single pure guard table (`src/lib/domain/signup-flow.ts`)
+decides every signup route: missing or expired drafts return to the method
+choice with a notice, and incomplete proof returns to that method's own proof
+page. The account step can never be redirected to `/email` by an ID-card or
+vouch draft.
+
+**The ID upload always binds the draft to the submitted university and
+`ID_CARD`.** Previously an existing `STUDENT_EMAIL` draft survived an ID upload,
+so the account guard bounced the student back to `/email` after HTTP 200. Switching
+method keeps account details but clears proof from the previous method; the
+upload now commits the new method before saving the image and performs a full
+navigation to the account step.
+
+**ID card is a primary choice, not a fallback.** The method screen presents ID
+card and student email as equal cards without a “Fastest” label; the email step
+states both options and offers a button to the ID path. This matters because many
+Nigerian students cannot access the campus inbox issued to them.

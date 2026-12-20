@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { findActiveUniversityBySlug } from "@/lib/services/universities";
 import { getSignupDraft } from "@/lib/services/signup";
+import { guardSignupRoute } from "@/lib/domain/signup-flow";
 import { accentCssVars } from "@/lib/domain/color";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { SignupCodeForm } from "@/components/auth/signup-code-form";
@@ -18,9 +19,14 @@ export default async function VerifyAccountPage({ params }: { params: Promise<{ 
   if (!university) notFound();
 
   const draft = await getSignupDraft();
-  if (!draft || draft.universityId !== university.id || !draft.pendingEmail) {
-    redirect(`/signup/${slug}/account`);
-  }
+  const guard = guardSignupRoute({
+    route: "verify",
+    slug,
+    universityId: university.id,
+    draft,
+  });
+  if (guard.action === "redirect") redirect(guard.to);
+  if (!draft?.pendingEmail) redirect(`/signup/${slug}/account`);
   // The provider's daily budget is spent. Say so plainly instead of asking for
   // a code that cannot be sent; the draft stays valid for 24 hours.
   const paused = await isEmailBudgetExhausted();

@@ -49,6 +49,15 @@ enum VerificationMethod {
   VOUCH
 }
 
+enum SignupStep {
+  METHOD
+  STUDENT_EMAIL
+  ID_CARD
+  VOUCH
+  ACCOUNT
+  VERIFY_EMAIL
+}
+
 enum VerificationStatus {
   PENDING
   APPROVED
@@ -565,8 +574,11 @@ model User {
 model SignupDraft {
   id                     String             @id @default(cuid())
   tokenHash              String             @unique
+  /// Opaque id carried through every proof and account step for this signup.
+  requestId              String?            @unique
   universityId           String
   method                 VerificationMethod
+  step                   SignupStep         @default(METHOD)
   matricNumber           String?
   matricNormalized       String?
   idImageRef             String?
