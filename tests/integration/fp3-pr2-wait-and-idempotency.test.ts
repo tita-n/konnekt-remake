@@ -169,6 +169,7 @@ describe("post retry idempotency", () => {
       viewer,
       type: "POST" as const,
       body: `Idempotent retry ${suffix}`,
+      audienceId: `university:${universityId}`,
       audience: { path: ["PUBLIC"], levels: [] },
       idempotencyKey: key,
       draftClientDraftId: draftId,
