@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { ImageUp, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/form-controls";
@@ -23,7 +22,6 @@ export function IdCardForm({
   matricPattern: string;
   matricExample: string;
 }) {
-  const router = useRouter();
   const [matric, setMatric] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -95,7 +93,9 @@ export function IdCardForm({
         setField(data.field ?? null);
         return;
       }
-      router.push(`/signup/${slug}/account`);
+      // Full navigation: the draft cookie and step are now committed on the
+      // server, so a cached RSC response can never bounce this back a step.
+      window.location.assign(`/signup/${slug}/account`);
     } catch {
       setError("Your connection dropped. Check your network and try again.");
     } finally {

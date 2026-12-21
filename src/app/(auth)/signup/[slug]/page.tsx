@@ -13,8 +13,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: university ? `Join ${university.name}` : "Join Konnekt" };
 }
 
-export default async function ChooseVerificationPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function ChooseVerificationPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ notice?: string }>;
+}) {
   const { slug } = await params;
+  const notice = (await searchParams).notice;
   const university = await findActiveUniversityBySlug(slug);
   if (!university) notFound();
 
@@ -39,6 +46,12 @@ export default async function ChooseVerificationPage({ params }: { params: Promi
         backHref="/signup"
         backLabel="Change university"
       >
+        {notice === "expired" ? (
+          <div role="status" className="mb-4 rounded-card border border-border bg-surface-2 px-3.5 py-3 text-small text-fg-muted">
+            <p className="font-semibold text-fg">Your signup session expired.</p>
+            <p className="mt-0.5">Pick a verification method to start again. Nothing you already created was lost.</p>
+          </div>
+        ) : null}
         {!hasAnyMethod ? (
           <div className="rounded-card border border-border bg-surface p-4">
             <p className="text-[0.9375rem] font-semibold text-fg">Verification isn&apos;t open yet</p>
@@ -48,22 +61,21 @@ export default async function ChooseVerificationPage({ params }: { params: Promi
           </div>
         ) : (
           <ul className="space-y-3">
-            {university.studentEmailDomains.length > 0 ? (
-              <MethodCard
-                href={`/signup/${university.slug}/email`}
-                icon={<Mail aria-hidden="true" className="size-5" />}
-                title="Use your student email"
-                description={`We'll send a 6-digit code to your ${university.shortName} email. Fastest option.`}
-                recommended
-              />
-            ) : null}
-
             {university.idCardEnabled ? (
               <MethodCard
                 href={`/signup/${university.slug}/id`}
                 icon={<CreditCard aria-hidden="true" className="size-5" />}
                 title="Upload your student ID"
-                description={`Use your ID card or course registration slip. A reviewer checks it, ${university.reviewTimeHint ?? "usually within a day"}.`}
+                description={`Use your ID card or course registration slip. A reviewer checks it, ${university.reviewTimeHint ?? "usually within a day"}. No campus email needed.`}
+              />
+            ) : null}
+
+            {university.studentEmailDomains.length > 0 ? (
+              <MethodCard
+                href={`/signup/${university.slug}/email`}
+                icon={<Mail aria-hidden="true" className="size-5" />}
+                title="Use your student email"
+                description={`We'll send a 6-digit code to your ${university.shortName} email. You need access to your campus inbox.`}
               />
             ) : null}
 
@@ -82,15 +94,6 @@ export default async function ChooseVerificationPage({ params }: { params: Promi
           </ul>
         )}
 
-        {university.studentEmailDomains.length > 0 && university.idCardEnabled ? (
-          <p className="mt-5 rounded-card bg-surface-2 px-3.5 py-3 text-small text-fg-muted">
-            Can&apos;t get into your school email?{" "}
-            <Link href={`/signup/${university.slug}/id`} className="inline-flex min-h-11 items-center px-1 font-semibold text-accent-ink underline-offset-2 hover:underline">
-              Use your ID card instead
-            </Link>
-          </p>
-        ) : null}
-
         <p className="mt-6 flex items-start gap-2 text-tiny leading-relaxed text-fg-subtle">
           <ShieldCheck aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           ID photos are stored privately, shown only to this university&apos;s reviewers, and deleted automatically once a
@@ -106,13 +109,11 @@ function MethodCard({
   icon,
   title,
   description,
-  recommended = false,
 }: {
   href: string;
   icon: React.ReactNode;
   title: string;
   description: string;
-  recommended?: boolean;
 }) {
   return (
     <li>
@@ -124,11 +125,6 @@ function MethodCard({
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-[0.9375rem] font-semibold text-fg">{title}</span>
-            {recommended ? (
-              <span className="rounded-chip bg-accent px-2 py-0.5 text-[0.625rem] font-bold uppercase tracking-wide text-accent-fg">
-                Fastest
-              </span>
-            ) : null}
           </span>
           <span className="mt-0.5 block text-small text-fg-muted">{description}</span>
         </span>

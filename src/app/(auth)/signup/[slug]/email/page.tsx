@@ -23,7 +23,7 @@ export default async function StudentEmailPage({ params }: { params: Promise<{ s
         title="Use your student email"
         university={university}
         estimate="About a minute, plus the code that lands in your inbox"
-        description="This is the fastest way to prove you're a student: the code goes only to your university's own email domain. No document review, no waiting."
+        description="Use your university email, or choose ID card instead. If you can open your campus inbox, we'll send a 6-digit code there; no document review and no waiting."
         backHref={`/signup/${slug}`}
         backLabel={`Change ${university.shortName}`}
       >

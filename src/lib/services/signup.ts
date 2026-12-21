@@ -11,6 +11,7 @@ import { redactedLogLine } from "@/lib/observability/log-redaction";
 import { normalizeMatric, validateMatric } from "@/lib/domain/matric";
 import { isStudentEmail } from "@/lib/domain/student-email";
 import { academicStudentPath, type AcademicPathRow } from "./student-path";
+import { stepForMethod } from "@/lib/domain/signup-flow";
 import { assertWrite, getSignupCapacity, joinCapacityWaitlist, WriteBlockedError } from "./brakes";
 
 const SIGNUP_COOKIE = "konnekt_signup";
@@ -89,11 +90,16 @@ export async function assertDraftCsrf(request: Request): Promise<boolean> {
 export async function startSignupDraft(universityId: string, method: VerificationMethod): Promise<SignupDraft> {
   const existing = await getSignupDraft();
   if (existing && existing.universityId === universityId) {
-    if (existing.method === method) return existing;
+    if (existing.method === method) {
+      if (existing.requestId) return existing;
+      return platformDb.signupDraft.update({ where: { id: existing.id }, data: { requestId: randomToken(12) } });
+    }
     const updated = await platformDb.signupDraft.update({
       where: { id: existing.id },
       data: {
         method,
+        step: stepForMethod(method),
+        requestId: existing.requestId ?? randomToken(12),
         matricNumber: null,
         matricNormalized: null,
         idImageRef: null,
@@ -111,8 +117,10 @@ export async function startSignupDraft(universityId: string, method: Verificatio
   const draft = await platformDb.signupDraft.create({
     data: {
       tokenHash: sha256(token),
+      requestId: randomToken(12),
       universityId,
       method,
+      step: stepForMethod(method),
       expiresAt: new Date(Date.now() + DRAFT_TTL_HOURS * 60 * 60 * 1000),
     },
   });
@@ -141,7 +149,12 @@ export async function stageStudentEmail(draft: SignupDraft, studentEmail: string
   }
   const updated = await platformDb.signupDraft.update({
     where: { id: draft.id },
-    data: { studentEmail: studentEmail.toLowerCase(), studentEmailVerifiedAt: null },
+    data: {
+      studentEmail: studentEmail.toLowerCase(),
+      studentEmailVerifiedAt: null,
+      requestId: draft.requestId ?? randomToken(12),
+      step: "STUDENT_EMAIL",
+    },
   });
   return { ok: true, data: updated };
 }
@@ -149,7 +162,7 @@ export async function stageStudentEmail(draft: SignupDraft, studentEmail: string
 export async function markStudentEmailVerified(draft: SignupDraft): Promise<SignupDraft> {
   return platformDb.signupDraft.update({
     where: { id: draft.id },
-    data: { studentEmailVerifiedAt: new Date() },
+    data: { studentEmailVerifiedAt: new Date(), step: "ACCOUNT" },
   });
 }
 export async function getDraftById(id: string): Promise<SignupDraft | null> {
@@ -194,6 +207,8 @@ export async function saveIdCardProof(
       matricNumber: input.matricNumber.trim(),
       matricNormalized: matric.normalized,
       idImageRef: input.idImageRef,
+      requestId: draft.requestId ?? randomToken(12),
+      step: "ACCOUNT",
     },
   });
   return { ok: true, data: updated };
@@ -236,6 +251,8 @@ export async function saveVouchProof(
       matricNormalized: matric.normalized,
       vouchId: voucher.id,
       idImageRef: null,
+      requestId: draft.requestId ?? randomToken(12),
+      step: "ACCOUNT",
     },
   });
   return { ok: true, data: updated };
@@ -266,6 +283,8 @@ export async function saveAccountDetails(
       pendingEmail: email,
       pendingPasswordHash: passwordHash,
       emailCodeSentAt: new Date(),
+      requestId: draft.requestId ?? randomToken(12),
+      step: "VERIFY_EMAIL",
     },
   });
   return { ok: true, data: updated };
@@ -304,6 +323,9 @@ export async function completeSignup(draftId: string, emailVerified: boolean): P
   }
   if (!emailVerified) {
     return { ok: false, error: "Confirm your email address first." };
+  }
+  if (draft.step !== "VERIFY_EMAIL") {
+    return { ok: false, error: "Your signup session expired. Start again." };
   }
 
   const university = await platformDb.university.findUnique({ where: { id: draft.universityId } });

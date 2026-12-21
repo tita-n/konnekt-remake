@@ -24,6 +24,7 @@ import {
 } from "@/lib/validation/schemas";
 import { writeAudit } from "@/lib/audit";
 import { platformDb } from "@/lib/db/platform";
+import { guardSignupRoute } from "@/lib/domain/signup-flow";
 import type { FormState } from "@/lib/action-state";
 
 const accountSchema = z.object({
@@ -74,9 +75,9 @@ export async function createAccountAction(_prev: FormState, formData: FormData):
   }
 
   const draft = await getSignupDraft();
-  if (!draft || draft.universityId !== university.id) {
-    return { error: "Your signup session expired. Start again from the university page." };
-  }
+  const guard = guardSignupRoute({ route: "account", slug: university.slug, universityId: university.id, draft });
+  if (guard.action === "redirect") redirect(guard.to);
+  if (!draft) redirect(`/signup/${university.slug}?notice=expired`);
 
   if (await isPasswordBreached(parsed.data.password)) {
     return {
@@ -135,8 +136,24 @@ export async function createAccountAction(_prev: FormState, formData: FormData):
   redirect(`/signup/${university.slug}/account/verify`);
 }
 
+async function verifyGuard(draft: Awaited<ReturnType<typeof getSignupDraft>>): Promise<void> {
+  if (!draft) redirect("/signup?notice=expired");
+  const university = await platformDb.university.findUnique({
+    where: { id: draft.universityId },
+    select: { slug: true },
+  });
+  const guard = guardSignupRoute({
+    route: "verify",
+    slug: university?.slug ?? "",
+    universityId: draft.universityId,
+    draft,
+  });
+  if (guard.action === "redirect") redirect(guard.to);
+}
+
 export async function resendSignupCodeAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const draft = await getSignupDraft();
+  await verifyGuard(draft);
   if (!draft || !draft.pendingEmail) return { error: "Your signup session expired. Start again." };
 
   const context = await requestContext();
@@ -166,6 +183,7 @@ export async function confirmAccountCodeAction(_prev: FormState, formData: FormD
   if (!parsedCode.success) return { error: "Enter the 6-digit code from your email." };
 
   const draft = await getSignupDraft();
+  await verifyGuard(draft);
   if (!draft || !draft.pendingEmail) return { error: "Your signup session expired. Start again." };
 
   const context = await requestContext();
