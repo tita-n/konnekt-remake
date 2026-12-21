@@ -253,7 +253,8 @@ test.describe("shared device and offline", () => {
     const marker = `E2E offline ${Date.now()}`;
     await page.getByLabel("What's happening on campus?").fill(marker);
     await page.getByRole("banner").getByRole("button", { name: "Post", exact: true }).click();
-    await expect(page.getByText(/saved to your outbox/i)).toBeVisible();
+    await expect(page.getByText(/^Queued$/)).toBeVisible();
+    await expect(page.getByText(/send when you.re back online/i)).toBeVisible();
 
     await context.setOffline(false);
     await page.goto("/pulse", { waitUntil: "domcontentloaded" });
