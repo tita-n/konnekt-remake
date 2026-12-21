@@ -32,6 +32,7 @@ export function AnnouncementCard({
           <p className="truncate text-small font-semibold text-fg">{announcement.officialAccount.name}</p>
           <p className="text-tiny text-fg-subtle">
             {ANNOUNCEMENT_CATEGORY_LABELS[announcement.category as AnnouncementCategory] ?? "Notice"} ·{" "}
+            {announcement.audienceLabel} ·{" "}
             {formatEventDate(announcement.publishedAt ?? announcement.createdAt, timezone)}
           </p>
         </div>

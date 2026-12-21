@@ -532,9 +532,9 @@ function CommentRow({
 
           {comment.replies && comment.replies.length > 0 ? (
             <div className="mt-2">
-              {showReplies || comment.replies.length <= 2 ? (
+              {comment.replies.length <= 2 || showReplies ? (
                 <ul className="space-y-2">
-                  {(showReplies ? comment.replies : comment.replies.slice(0, 2)).map((reply) => (
+                  {(comment.replies.length <= 2 || showReplies ? comment.replies : comment.replies.slice(0, 2)).map((reply) => (
                     <li key={reply.id}>
                       <CommentRow
                         comment={reply}
@@ -557,14 +557,17 @@ function CommentRow({
                   ))}
                 </ul>
               ) : null}
-              <button
-                type="button"
-                onClick={() => setShowReplies((value) => !value)}
-                className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-tiny font-semibold text-accent-ink hover:underline"
-              >
-                <ChevronDown aria-hidden="true" className={cn("size-3.5 transition", showReplies && "rotate-180")} />
-                {showReplies ? "Hide replies" : `View ${comment.replies.length} ${comment.replies.length === 1 ? "reply" : "replies"}`}
-              </button>
+              {comment.replies.length > 2 ? (
+                <button
+                  type="button"
+                  aria-expanded={showReplies}
+                  onClick={() => setShowReplies((value) => !value)}
+                  className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-tiny font-semibold text-accent-ink hover:underline"
+                >
+                  <ChevronDown aria-hidden="true" className={cn("size-3.5 transition", showReplies && "rotate-180")} />
+                  {showReplies ? "Hide replies" : `View ${comment.replies.length - 2} more ${comment.replies.length - 2 === 1 ? "reply" : "replies"}`}
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>

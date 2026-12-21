@@ -4,6 +4,7 @@ import { listCommunityOptions } from "./communities";
 import { listCampusPlacesForPicker } from "./event-admin";
 import { getOfficialPostingContext } from "./official";
 import type { SocialViewer } from "./social";
+import { publicAudienceLabel } from "@/lib/domain/audience";
 import { advancedAudienceScopes, type AdvancedScopeView } from "./audience";
 import type { EventAudienceKind } from "@/lib/domain/events";
 
@@ -63,7 +64,7 @@ export async function getEventComposerOptions(viewer: SocialViewer): Promise<Eve
 
   const pathTo = (ids: string[]) => [universityId, ...ids];
   const audiences: EventAudienceOption[] = [
-    { id: "university", label: "Everyone at my university", kind: "PUBLIC", path: ["PUBLIC"] },
+    { id: "university", label: publicAudienceLabel(viewer.universityName), kind: "PUBLIC", path: ["PUBLIC"] },
   ];
   if (collegeId) {
     audiences.push({

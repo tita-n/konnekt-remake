@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth/guards";
-import { feedFiltersFor } from "@/lib/domain/posts";
+import { feedFiltersFor, parseFeedFilter } from "@/lib/domain/posts";
 import { getContinueDraft, getFeed, getTrendingTags } from "@/lib/services/posts";
 import { loadSocialViewer } from "@/lib/services/social";
 import { listEvents } from "@/lib/services/events";
@@ -13,11 +13,17 @@ import { PulseEventModules } from "@/components/pulse/event-modules";
 export const metadata: Metadata = { title: "Pulse" };
 export const dynamic = "force-dynamic";
 
-export default async function PulsePage() {
+export default async function PulsePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>;
+}) {
   const user = await requireStudent("/pulse");
+  const params = await searchParams;
+  const initialFilter = parseFeedFilter(params.filter);
   return (
     <Suspense fallback={<PulseSkeleton />}>
-      <PulseContent user={user} />
+      <PulseContent user={user} initialFilter={initialFilter} />
     </Suspense>
   );
 }
@@ -35,13 +41,19 @@ function PulseSkeleton() {
   );
 }
 
-async function PulseContent({ user }: { user: Awaited<ReturnType<typeof requireStudent>> }) {
+async function PulseContent({
+  user,
+  initialFilter,
+}: {
+  user: Awaited<ReturnType<typeof requireStudent>>;
+  initialFilter: ReturnType<typeof parseFeedFilter>;
+}) {
   const viewer = await loadSocialViewer(user);
   if (!viewer) redirect("/onboarding");
 
   const [feed, trending, events, banners, continueDraft] = await Promise.all([
-    getFeed(viewer, "all"),
-    getTrendingTags(viewer, "all"),
+    getFeed(viewer, initialFilter),
+    getTrendingTags(viewer, initialFilter),
     listEvents(viewer, { tab: "for-you", limit: 4 }).catch(() => null),
     getAnnouncementBanners(viewer).catch(() => ({ critical: null, official: null })),
     getContinueDraft(viewer).catch(() => null),
@@ -68,6 +80,7 @@ async function PulseContent({ user }: { user: Awaited<ReturnType<typeof requireS
         scopeVersion={user.scopeVersion}
         initialFeed={feed}
         initialTrending={trending}
+        initialFilter={initialFilter}
         filters={filters}
         continueDraft={continueDraft}
       />

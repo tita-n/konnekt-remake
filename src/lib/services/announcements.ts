@@ -16,7 +16,7 @@ import {
   type AnnouncementCategory,
   type AnnouncementStatus,
 } from "@/lib/domain/announcements";
-import type { EventAudienceKind } from "@/lib/domain/events";
+import { eventAudienceLabel, type EventAudienceKind } from "@/lib/domain/events";
 import { canPublishAsOfficial, canPublishCritical } from "@/lib/domain/official";
 import { SocialError } from "@/lib/posts/errors";
 import { rateLimit } from "@/lib/security/rate-limit";
@@ -53,7 +53,7 @@ export const announcementSelect = {
 
 export type AnnouncementRow = Prisma.AnnouncementGetPayload<{ select: typeof announcementSelect }>;
 
-export function serializeAnnouncement(row: AnnouncementRow) {
+export function serializeAnnouncement(row: AnnouncementRow, universityName?: string | null) {
   return {
     id: row.id,
     title: row.title,
@@ -62,6 +62,7 @@ export function serializeAnnouncement(row: AnnouncementRow) {
     category: row.category,
     critical: row.critical,
     audienceKind: row.audienceKind,
+    audienceLabel: eventAudienceLabel(row.audienceKind, {}, { university: universityName }),
     audiencePath: row.audiencePath,
     audienceLevels: row.audienceLevels,
     status: row.status,
@@ -179,7 +180,7 @@ export async function listOfficialFeed(
   const filtered = options.unreadOnly ? visible.filter((row) => !acked.has(row.id)) : visible;
   return {
     announcements: filtered.map((row) => ({
-      ...serializeAnnouncement(row),
+      ...serializeAnnouncement(row, viewer.universityName),
       acknowledged: acked.has(row.id),
     })),
     nextCursor: rows.length > limit ? page[page.length - 1]?.publishedAt?.toISOString() ?? null : null,
@@ -201,7 +202,7 @@ export async function getAnnouncementDetail(
     where: { announcementId_userId: { announcementId: row.id, userId: viewer.userId } },
     select: { id: true },
   });
-  return { announcement: serializeAnnouncement(row), acknowledged: Boolean(ack) };
+  return { announcement: serializeAnnouncement(row, viewer.universityName), acknowledged: Boolean(ack) };
 }
 
 export async function acknowledgeAnnouncement(
@@ -259,8 +260,8 @@ export async function getAnnouncementBanners(viewer: SocialViewer): Promise<Anno
   });
   const visible = rows.filter((row) => canSeeAnnouncement(viewer.studentPath, row));
   return {
-    critical: visible.find((row) => row.critical) ? serializeAnnouncement(visible.find((row) => row.critical)!) : null,
-    official: visible.find((row) => !row.critical) ? serializeAnnouncement(visible.find((row) => !row.critical)!) : null,
+    critical: visible.find((row) => row.critical) ? serializeAnnouncement(visible.find((row) => row.critical)!, viewer.universityName) : null,
+    official: visible.find((row) => !row.critical) ? serializeAnnouncement(visible.find((row) => !row.critical)!, viewer.universityName) : null,
   };
 }
 
@@ -582,7 +583,7 @@ export async function listAdminAnnouncements(viewer: SocialViewer): Promise<{
   ]);
   return {
     announcements: rows.map((row) => ({
-      ...serializeAnnouncement(row),
+      ...serializeAnnouncement(row, viewer.universityName),
       ackCount: row._count.acks,
     })),
     accounts,

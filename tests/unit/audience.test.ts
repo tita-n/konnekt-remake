@@ -6,6 +6,7 @@ import {
   isLegacyAudience,
   levelsPhrase,
   normalizeAudienceLevels,
+  publicAudienceLabel,
   viewerLevelFromPath,
   visibleAudienceConditions,
   visibleScopePaths,
@@ -197,5 +198,15 @@ describe("scope and level plumbing", () => {
     expect(levelsPhrase([100])).toBe("100 level");
     expect(levelsPhrase([100, 200])).toBe("100 and 200 level");
     expect(levelsPhrase([200, 100, 300])).toBe("100, 200 and 300 level");
+  });
+});
+
+
+describe("public audience label", () => {
+  it("uses one Public label with the university name when known", () => {
+    expect(publicAudienceLabel("Nova University")).toBe("Public · Nova University");
+    expect(publicAudienceLabel("  Nova University  ")).toBe("Public · Nova University");
+    expect(publicAudienceLabel()).toBe("Public");
+    expect(publicAudienceLabel("")).toBe("Public");
   });
 });

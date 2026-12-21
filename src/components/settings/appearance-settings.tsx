@@ -2,7 +2,6 @@
 
 import { Moon, Smartphone, Sun } from "lucide-react";
 import { useAppearance } from "@/components/providers/appearance-provider";
-import { SegmentedControl } from "@/components/ui/navigation";
 import { Switch } from "@/components/ui/form-controls";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +33,7 @@ const THEME_CARDS = [
 ];
 
 export function AppearanceSettings() {
-  const { theme, setTheme, dataSaver, setDataSaver, glassFallback } = useAppearance();
+  const { theme, setTheme, dataSaver, setDataSaver } = useAppearance();
 
   return (
     <div className="space-y-5">
@@ -72,18 +71,6 @@ export function AppearanceSettings() {
           })}
         </div>
 
-        <div className="mt-3.5">
-          <SegmentedControl
-            label="Theme"
-            value={theme}
-            onChange={setTheme}
-            options={[
-              { value: "light", label: "Light" },
-              { value: "dark", label: "Dark" },
-              { value: "system", label: "System" },
-            ]}
-          />
-        </div>
       </section>
 
       <section className="rounded-card border border-border bg-surface p-4">
@@ -91,15 +78,8 @@ export function AppearanceSettings() {
           checked={dataSaver}
           onCheckedChange={setDataSaver}
           label="Data saver"
-          description="Compresses images more aggressively and turns off frosted-glass effects. Stored on this device."
+          description="Compresses images more aggressively and reduces background effects. Stored on this device."
         />
-        <p className="mt-3 rounded-card bg-surface-2 px-3 py-2 text-small text-fg-muted">
-          Surfaces are currently{" "}
-          <span className="font-semibold text-fg">{glassFallback ? "solid" : "glass"}</span>.
-          {glassFallback
-            ? " Glass is off because of Data saver, reduced transparency, a low-memory device or an unsupported browser."
-            : " Glass is limited to the top bar, tab bar and bottom sheets (never more than three)."}
-        </p>
       </section>
     </div>
   );

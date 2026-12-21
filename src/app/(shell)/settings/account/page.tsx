@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireStudent } from "@/lib/auth/guards";
 import { getSession, listSessions } from "@/lib/auth/session";
-import { timeAgo } from "@/lib/utils";
+import { sessionActivityLabel } from "@/lib/domain/session-display";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import { AccountSettings } from "@/components/settings/account-settings";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,7 @@ export default async function AccountSettingsPage() {
                       {isCurrent ? <span className="ml-2 text-tiny font-semibold text-accent-ink">This device</span> : null}
                     </p>
                     <p className="text-tiny text-fg-subtle">
-                      Active {timeAgo(session.lastSeenAt)} · expires {timeAgo(session.expiresAt).replace(" ago", "")}
+                      {sessionActivityLabel(session.lastSeenAt, session.expiresAt)}
                     </p>
                   </div>
                   {isCurrent ? null : (

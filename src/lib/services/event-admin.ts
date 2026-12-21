@@ -2,6 +2,7 @@ import "server-only";
 import { writeAudit } from "@/lib/audit";
 import { tenantDb } from "@/lib/db/tenant";
 import {
+  eventAudienceLabel,
   eventPermissions,
   type EventAudienceKind,
   type EventCategory,
@@ -158,6 +159,7 @@ export interface ModerationEventRow {
   organiser: string;
   organiserKind: EventOrganiserKind;
   audienceKind: EventAudienceKind;
+  audienceLabel: string;
   rsvpCount: number;
   reportCount: number;
 }
@@ -226,6 +228,7 @@ export async function listEventsForModeration(
           : row.createdBy.fullName,
     organiserKind: row.organiserKind,
     audienceKind: row.audienceKind,
+    audienceLabel: eventAudienceLabel(row.audienceKind, {}, { university: viewer.universityName }),
     rsvpCount: row._count.rsvps,
     reportCount: reportsByEvent.get(row.id) ?? 0,
   }));

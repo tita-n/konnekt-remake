@@ -7,7 +7,7 @@ import {
   audienceOptionsFor,
   type Audience,
 } from "@/lib/domain/academic";
-import { levelsPhrase } from "@/lib/domain/audience";
+import { levelsPhrase, publicAudienceLabel } from "@/lib/domain/audience";
 import {
   canSeePostInCommunity,
   filterIncludesCommunityPosts,
@@ -16,6 +16,7 @@ import {
   isDuplicateBody,
   kindForScope,
   normalizeTag,
+  normalizeTopicTag,
   parseHashtags,
   parseMentions,
   pollEndsAt,
@@ -167,6 +168,7 @@ function serializePost(
     votes: Map<string, string>;
     labels: SocialViewer["labels"];
     lineage: SocialViewer["lineage"];
+    universityName?: string | null;
     level: number;
     viewerPath: SocialViewer["studentPath"];
     relationships: RelationshipSets;
@@ -213,7 +215,7 @@ function serializePost(
     row.audienceKind === "COMMUNITY"
       ? (community?.name ?? "Community")
       : row.audienceKind === "PUBLIC" && levels.length === 0
-        ? "Public"
+        ? publicAudienceLabel(input.universityName)
         : levels.length === 0
           ? row.audienceKind === "LEVEL"
             ? `My level${input.lineage.department ? ` · ${input.lineage.department} ${input.level}L` : ""}`
@@ -384,6 +386,7 @@ async function serializeRows(
       votes,
       labels: viewer.labels,
       lineage: viewer.lineage,
+      universityName: viewer.universityName,
       level: viewer.level,
       viewerPath: viewer.studentPath,
       relationships,
@@ -1388,6 +1391,7 @@ function audienceChoices(viewer: SocialViewer): Audience[] {
   return audienceOptionsFor(
     {
       universityId: viewer.universityId,
+      universityName: viewer.universityName,
       college: collegeId ? { id: collegeId, name: viewer.lineage.college! } : null,
       faculty: facultyId ? { id: facultyId, name: viewer.lineage.faculty! } : null,
       department: { id: viewer.departmentId, name: viewer.lineage.department ?? "Department" },
@@ -1658,7 +1662,7 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
     questionTitle = (input.questionTitle ?? "").trim();
     if (questionTitle.length < 8) throw new SocialError("Give your question a clear title (at least 8 characters).");
     if (questionTitle.length > 140) throw new SocialError("Question titles can be up to 140 characters.");
-    topicTag = input.topicTag ? normalizeTag(input.topicTag) : null;
+    topicTag = input.topicTag ? normalizeTopicTag(input.topicTag) : null;
     if (input.topicTag && !topicTag) throw new SocialError("That topic tag isn't valid.");
   }
   if (input.type === "POLL") {
@@ -2549,7 +2553,7 @@ function sanitizeDraftPayload(input: DraftView["payload"]): DraftView["payload"]
   const payload: DraftView["payload"] = {
     body,
     ...(questionTitle ? { questionTitle } : {}),
-    ...(input.topicTag ? { topicTag: input.topicTag.slice(0, 50) } : {}),
+    ...(input.topicTag ? { topicTag: input.topicTag.slice(0, 40) } : {}),
     ...(input.pollOptions ? { pollOptions: input.pollOptions.slice(0, 4).map((value) => value.slice(0, 80)) } : {}),
     ...(input.pollDurationDays ? { pollDurationDays: input.pollDurationDays } : {}),
     ...(input.media

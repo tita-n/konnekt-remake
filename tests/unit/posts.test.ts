@@ -6,6 +6,8 @@ import {
   isDuplicateBody,
   isMutuallyBlocked,
   isMutedByViewer,
+  normalizeTag,
+  normalizeTopicTag,
   parseHashtags,
   parseMentions,
   pollPercentages,
@@ -311,5 +313,33 @@ describe("ordering and labels", () => {
     expect(audienceLabel("COLLEGE", { college: "Faculty" }, { college: "Engineering" })).toBe("Faculty: Engineering");
     expect(audienceLabel("LEVEL")).toBe("My level");
     expect(audienceLabel("PUBLIC")).toBe("Public");
+  });
+});
+
+
+describe("topic tag normalisation", () => {
+  it("accepts ordinary campus topic text", () => {
+    expect(normalizeTopicTag("CSC 301")).toBe("CSC 301");
+    expect(normalizeTopicTag("ENG-101")).toBe("ENG-101");
+    expect(normalizeTopicTag("Intro to Law")).toBe("Intro to Law");
+    expect(normalizeTopicTag("  #SWE 412  ")).toBe("SWE 412");
+  });
+
+  it("collapses whitespace and caps length at 40", () => {
+    expect(normalizeTopicTag("  CSC   301  ")).toBe("CSC 301");
+    expect(normalizeTopicTag("a".repeat(40))).toBe("a".repeat(40));
+    expect(normalizeTopicTag("a".repeat(41))).toBeNull();
+  });
+
+  it("keeps unicode letters but rejects emoji and markup", () => {
+    expect(normalizeTopicTag("Ẹkọ́ Ọmọ")).toBe("Ẹkọ́ Ọmọ");
+    expect(normalizeTopicTag("CSC 301 🚀")).toBeNull();
+    expect(normalizeTopicTag("<script>alert(1)</script>")).toBeNull();
+    expect(normalizeTopicTag("   ")).toBeNull();
+  });
+
+  it("keeps hashtag normalisation strict", () => {
+    expect(normalizeTag("CSC 204")).toBeNull();
+    expect(normalizeTag("#NovaWelcome")).toBe("novawelcome");
   });
 });

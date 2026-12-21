@@ -41,6 +41,7 @@ export function PulseFeed({
   scopeVersion,
   initialFeed,
   initialTrending,
+  initialFilter = "all",
   filters,
   continueDraft = null,
 }: {
@@ -49,10 +50,11 @@ export function PulseFeed({
   scopeVersion: string;
   initialFeed: FeedPage;
   initialTrending: TrendingTag[];
+  initialFilter?: FeedFilter;
   filters: FeedFilterOption[];
   continueDraft?: DraftView | null;
 }) {
-  const [filter, setFilter] = useState<FeedFilter>("all");
+  const [filter, setFilter] = useState<FeedFilter>(initialFilter);
   const [feed, setFeed] = useState<FeedPage>(initialFeed);
   const [trending, setTrending] = useState<TrendingTag[]>(initialTrending);
   const [loading, setLoading] = useState(false);
@@ -104,9 +106,9 @@ export function PulseFeed({
   );
 
   useEffect(() => {
-    void cacheFeed(viewerId, "all", initialFeed.posts);
+    void cacheFeed(viewerId, initialFilter, initialFeed.posts);
     void syncViewerScope(viewerId, universityId, scopeVersion);
-  }, [viewerId, universityId, scopeVersion, initialFeed]);
+  }, [viewerId, universityId, scopeVersion, initialFeed, initialFilter]);
 
   useEffect(() => {
     setOnline(navigator.onLine);

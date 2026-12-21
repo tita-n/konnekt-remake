@@ -7,7 +7,7 @@ import { supportEmailAddress } from "@/lib/site";
 
 export const metadata: Metadata = { title: "About Konnekt" };
 
-const version = "0.1.0 · Phase 0";
+const version = "1.0";
 
 export default async function AboutPage() {
   const user = await requireStudent("/settings/about");

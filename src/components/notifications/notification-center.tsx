@@ -104,9 +104,7 @@ function Row({
         >
           <p className="text-[0.9375rem] leading-snug text-fg">
             {item.actor ? <strong className="font-semibold">{item.actor.fullName}</strong> : null}
-            {item.actor && (item.kind === "MESSAGE" || item.kind === "MESSAGE_REQUEST") ? (
-              <span className="text-fg-muted"> @{item.actor.username}</span>
-            ) : null}
+            {item.actor ? <span className="text-fg-muted"> @{item.actor.username}</span> : null}
             {item.actor ? " " : null}
             {item.title}
           </p>

@@ -59,7 +59,7 @@ test.describe("audiences and the Pulse product", () => {
 
     const publicMarker = `E2E public ${Date.now()}`;
     await switchUser(page, STUDENT);
-    const publicPost = await createPost(page, publicMarker, "Everyone at my university");
+    const publicPost = await createPost(page, publicMarker, "Public · Nova University");
 
     await switchUser(page, OTHER_COLLEGE);
     await page.goto(`/p/${publicPost}`, { waitUntil: "networkidle" });

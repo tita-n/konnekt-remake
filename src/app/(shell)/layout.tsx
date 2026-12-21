@@ -7,6 +7,7 @@ import { viewerCreationWaitState } from "@/lib/services/creation-wait";
 import { getOfficialPostingContext } from "@/lib/services/official";
 import { unreadInboxTotal } from "@/lib/services/messaging";
 import { unreadNotificationCount } from "@/lib/notifications/center";
+import { pushStatus } from "@/lib/push/subscriptions";
 import { tenantDb } from "@/lib/db/tenant";
 import { canAnnounce } from "@/lib/auth/capabilities";
 import { needsPolicyAcceptance } from "@/lib/domain/policy";
@@ -34,6 +35,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   const unreadNotifications = viewer
     ? await unreadNotificationCount(tenantDb(user.universityId), viewer).catch(() => 0)
     : 0;
+  const push = await pushStatus(tenantDb(user.universityId), user.id).catch(() => ({ configured: false }));
   // Only the people who can actually open /official/compose see the option:
   // university/platform admins and staff assigned to an official account. A
   // bare OFFICIAL or community MODERATOR role is not enough.
@@ -49,7 +51,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         <main id="main" className="mx-auto w-full max-w-feed pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-12">
           {children}
         </main>
-        <PushOptIn />
+        <PushOptIn configured={push.configured} />
         <DesktopTrendingRail tags={trending} />
       </div>
       <InstallPrompt />

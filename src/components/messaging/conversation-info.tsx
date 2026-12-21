@@ -258,11 +258,11 @@ export function ConversationInfo({
                   </p>
                   <p
                     className="truncate text-tiny text-fg-muted"
-                    title={
+                    title={`@${member.username} · ${
                       member.role === "OWNER" ? "Owner" : member.role === "ADMIN" ? "Admin" : member.state === "INVITED" ? "Invited" : "Member"
-                    }
+                    }`}
                   >
-                    {member.role === "OWNER" ? "Owner" : member.role === "ADMIN" ? "Admin" : member.state === "INVITED" ? "Invited" : "Member"}
+                    @{member.username} · {member.role === "OWNER" ? "Owner" : member.role === "ADMIN" ? "Admin" : member.state === "INVITED" ? "Invited" : "Member"}
                   </p>
                 </div>
                 {isAdmin && member.userId !== meId && member.role !== "OWNER" ? (

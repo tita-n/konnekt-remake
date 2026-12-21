@@ -145,3 +145,183 @@ offline→online retries) and proves one post and one draft removal. Playwright
 blur-triggered draft save, asserts the draft does not return in `/drafts` or
 when reopening the composer, and asserts a single toast outcome (“Posted”)
 with no overlapping “queued post sent” toast.
+
+
+## 4. Small functional bugs A–K
+
+### A. Question topic tags reject ordinary campus text — reproduces: YES
+
+**Evidence (before fix).** Clean browser context on `/compose?type=question`:
+entering `CSC 301` as the topic and submitting the question navigated to Pulse,
+where the queued post failed server validation ("That topic tag isn't valid.");
+`normalizeTag` only allows `^[\p{L}\p{N}_]{1,50}$`, rejecting spaces, hyphens
+and punctuation even though the field placeholder says `e.g. CSC 204`.
+
+**Fix.** Topic tags get a separate `normalizeTopicTag` (letters, combining
+marks, numbers, spaces, hyphens and common punctuation, trimmed/collapsed,
+1–40 chars) with a helper hint in the composer; the service stores the cleaned
+tag and keeps rejecting unsafe characters and overlong input. The composer
+validates before queueing so an invalid tag shows an inline error immediately.
+The hashtag normaliser stays strict.
+
+**Regression tests.** Unit `tests/unit/posts.test.ts` covers `CSC 301`,
+`ENG-101`, `Intro to Law`, emoji/XSS rejection, whitespace collapsing and the
+40-character limit; Playwright `e2e/fixpack3.spec.ts` posts a question with a
+spaced topic tag and sees it on the card.
+
+### B. “Everyone at my university” inconsistent Public wording — reproduces: YES
+
+**Evidence (before fix).** Clean browser context: the composer audience sheet
+listed `Everyone at my university`; the events composer uses the same string,
+while post cards/drafts show `Public` and event audience labels say
+`Everyone at my university`.
+
+**Fix.** One helper (`publicAudienceLabel`) renders `Public · <University name>`
+(or `Public` when no name is available). Used by the post composer picker and
+drafts, serialized post cards, event options, serialized event cards/details and
+announcements; the picker keeps its explanatory sentence and `Whole university`
+description.
+
+**Regression tests.** Unit `tests/unit/audience.test.ts`/`tests/unit/posts.test.ts`
+assert the shared label with and without a university name; Playwright
+`e2e/fixpack3.spec.ts` opens the composer picker and asserts
+`Public · Nova University`, and checks the Public label on the Events hub.
+
+### C. Pulse ignores `?filter=` — reproduces: YES
+
+**Evidence (before fix).** Clean browser context opening
+`/pulse?filter=public` showed the active chip as `All` (the page always loaded
+`getFeed(viewer, "all")` and initialised filter state to `all`).
+
+**Fix.** `/pulse` reads `searchParams`, parses with `parseFeedFilter` (invalid
+values fall back to `all`), loads the feed and trending tags for that filter,
+and initialises the client filter and cache key from it.
+
+**Regression tests.** Unit `tests/unit/feed-filter.test.ts` already pins parsing;
+Playwright `e2e/fixpack3.spec.ts` checks `/pulse?filter=public` preselects the
+Public chip and an invalid filter falls back to All.
+
+### D. Session expiry says “just now” — reproduces: YES
+
+**Evidence (before fix).** Clean browser context on `/settings/account` showed
+`Active just now · expires just now` because `timeAgo(expiresAt)` rounds a
+future timestamp to `just now` and the code strips “ ago”.
+
+**Fix.** A pure `sessionActivityLabel` formats the last-seen time (`Active now`,
+`Active 5m ago`, …) and a future expiry (`expires in 29 days`, `expires in 3h`,
+`expires in under a minute`) or `expired`, with no date logic in the page.
+
+**Regression tests.** Unit `tests/unit/session-display.test.ts`; Playwright
+`e2e/fixpack3.spec.ts` asserts `/settings/account` no longer contains
+`expires just now` and shows a real expiry.
+
+### E. One-reply toggle stays under the open reply — reproduces: YES
+
+**Evidence (before fix).** Clean browser context on a post, added a comment and
+one reply; the parent showed the reply and still rendered `View 1 reply`, with
+no `Hide replies` because the toggle only made sense for more than two replies.
+
+**Fix.** Replies up to two are always expanded with no toggle; a third reply
+adds `View N replies` / `Hide replies`, and the toggle disappears once
+expanded logic no longer applies. Counts use the actual replies length.
+
+**Regression tests.** Playwright `e2e/fixpack3.spec.ts` creates a comment with
+one reply and asserts no reply toggle is present, then with three replies checks
+`View 1 more reply`/`Hide replies`.
+
+### F. Share profile copies without a toast — reproduces: YES
+
+**Evidence (before fix).** Clean browser context on `/profile/me`: clicking
+`Share profile` changed the button to `Link copied` and copied the URL, but no
+toast or live-region confirmation appeared.
+
+**Fix.** `ShareProfileButton` keeps Web Share when available, otherwise copies
+and emits a toast `Link copied` via the shared toast provider.
+
+**Regression tests.** Playwright `e2e/fixpack3.spec.ts` clicks Share profile
+with Web Share unavailable and asserts the `Link copied` toast appears.
+
+### G. `@username` missing in some people lists/chats — reproduces: PARTIAL
+
+**Evidence (before fix).** Clean browser context: follow lists, people
+suggestions, search, composer mention suggestions, DM inbox rows and request
+rows already showed `@username`. Group conversation member details in
+`conversation-info.tsx` showed only the display name and role, and notification
+center rows showed `@username` only for message notifications. The staging
+duplicate display-name account is handled by the QA fixture cleanup in §8.
+
+**Fix.** Show `@username` beside display names in group conversation member
+rows and group message sender labels; show actor `@username` on all notification
+rows with an actor. Existing list/search/mention/DM/request surfaces keep their
+usernames.
+
+**Regression tests.** Playwright `e2e/fixpack3.spec.ts` opens the seeded CSC 204
+group details and asserts a member's `@username` is visible, and checks a
+non-message notification row.
+
+### H. 404 pages have inconsistent titles/headings — reproduces: YES
+
+**Evidence (before fix).** Clean browser context: `/definitely-not-a-real-page`
+returned 404 with title `Konnekt — Your university, socially connected.` and an
+`h1` of `404`; as a student `/admin` returned 404 with title
+`University console · Konnekt` and no heading; `/platform` returned title
+`Platform console · Konnekt` and no heading.
+
+**Fix.** Add a shared `NotFoundView` and root `src/app/not-found.tsx` with
+title/heading `Page not found`; add the same not-found to admin and platform
+segments so hidden console routes use the same page. Hidden post resources keep
+their existing non-leaking `/p/[id]` not-found behaviour.
+
+**Regression tests.** Playwright `e2e/fixpack3.spec.ts` checks the unknown
+route and student `/admin`/`/platform` all have title `Page not found · Konnekt`
+and heading `Page not found`, and that `/p/<hidden>` still looks identical to a
+missing post.
+
+### I. Developer text on Inbox/Notifications/About/Appearance — reproduces: YES
+
+**Evidence (before fix).** Clean browser context: Inbox showed `Live updates
+are on polling; messages still arrive within 30 seconds.`; notification
+settings showed `Push isn't configured on this deployment yet. In-app only.`;
+About source had `0.1.0 · Phase 0`; Appearance showed `Surfaces are currently
+solid. Glass is off because of Data saver, reduced transparency, a low-memory
+device or an unsupported browser.`
+
+**Fix.** Remove the Inbox polling note; remove the push-not-configured note;
+show only the app name and human version (`Version 1.0`) on About; remove the
+glass-surfaces paragraph and technical wording from Appearance.
+
+**Regression tests.** Playwright `e2e/fixpack3.spec.ts` asserts those strings
+are absent on `/inbox`, `/settings/notifications`, `/settings/about` and
+`/settings/appearance` and the human version is present.
+
+### J. Push prompts/controls shown when push is unconfigured — reproduces: PARTIAL
+
+**Evidence (before fix).** Clean browser context: `/settings/notifications`
+showed the push-not-configured note (the Enable push and test buttons were
+already gated by `push.configured`); dispatching the post-follow event still
+opened the `Get notified when it matters` push opt-in sheet even though
+`/api/notifications/push` reports `configured: false`.
+
+**Fix.** Pass `pushStatus(...).configured` from the shell layout to `PushOptIn`
+and render nothing (and ignore opt-in events) when push is unconfigured. Hide
+the whole “Push on this device” section when unconfigured, and hide the test
+button for unsupported/denied/needs-install browsers. The server routes remain
+the authority.
+
+**Regression tests.** Playwright `e2e/fixpack3.spec.ts` loads notifications and
+triggers the follow event without a push opt-in dialog or push section; unit
+tests cover the gating in `tests/unit/push-capability.test.ts`.
+
+### K. Appearance repeats the theme control — reproduces: YES
+
+**Evidence (before fix).** Clean browser context on `/settings/appearance`
+showed three theme preview cards followed by a second Light/Dark/System
+segmented control.
+
+**Fix.** Keep the three preview cards only; remove the duplicate
+SegmentedControl.
+
+**Regression tests.** Unit render test `tests/unit/appearance-settings.test.tsx`
+asserts exactly one theme control per option and no segmented group; Playwright
+`e2e/fixpack3.spec.ts` asserts the three theme buttons are the only theme
+controls on the page.
