@@ -1221,3 +1221,37 @@ navigation to the account step.
 card and student email as equal cards without a “Fastest” label; the email step
 states both options and offers a button to the ID path. This matters because many
 Nigerian students cannot access the campus inbox issued to them.
+
+## Fix Pack 3 — day-0 creation wait and empty states
+
+**The wait is per university and computed from one pure helper.**
+`University.newAccountWaitHours` defaults to 24, is editable from 0 to 72 by
+university and platform admins with audit metadata, and
+`University.exemptStaff` defaults true. Exemptions cover platform admins,
+university admins, moderators, reviewers, officers, official-account staff and
+accounts approved through ID-card or vouch reviewer verification. The server
+guard runs before field validation and returns the exact local unlock time; the
+new-account creation pages show the same banner instead of a form, and the
+Create sheet disables the two locked options with the same copy.
+
+**Empty campuses always offer a next step.** Communities hub, onboarding and
+Events hub say “Be the first”; eligible accounts get Create community/event,
+accounts still inside the wait get the unlock explanation, and filtered empty
+searches keep “No communities match”. The Official channel already explains
+what verified accounts will post.
+
+## Fix Pack 3 — posting outcomes and idempotent retry
+
+**Outbox cleanup is ordered for idempotent recovery.** After a successful post
+the local and server drafts are cleared before the outbox row is removed, so a
+crash or lost response retries the same key and finishes cleanup rather than
+leaving a draft behind. The composer cancels its debounced savers and awaits
+any in-flight keepalive draft PUT before enqueueing, preventing a blur-triggered
+save from resurrecting the draft after the post. The server also clears the
+draft on idempotent replays.
+
+**Toasts are keyed by outbox item.** A later outcome replaces the earlier one
+in place: “Posting…” becomes “Posted” (or “Queued” becomes “Posted” after
+reconnect), and a failure shows a single actionable “Couldn’t post” toast with
+Retry. 5xx and network failures mark the outbox item failed while preserving the
+original idempotency key and payload.

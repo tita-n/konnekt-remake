@@ -411,6 +411,10 @@ model University {
   signupCap           Int              @default(500)
   /// New accounts allowed per UTC day, so invitations go out in waves.
   dailySignupCap      Int              @default(40)
+  /// Hours a new non-exempt account waits before creating communities/events.
+  newAccountWaitHours Int              @default(24)
+  /// Exempt staff roles and reviewer-verified accounts from the creation wait.
+  exemptStaff         Boolean          @default(true)
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 

@@ -19,6 +19,7 @@ import { TextArea, TextField, SelectField } from "@/components/ui/form-controls"
 import { cn } from "@/lib/utils";
 import type { CommunityCardView } from "@/lib/communities/types";
 import { CommunityCard } from "./community-card";
+import { CreationWaitNotice } from "@/components/app/creation-wait-notice";
 
 const PRIVACY_OPTIONS: Array<{ value: CommunityPrivacy; label: string; icon: typeof Globe2 }> = [
   { value: "PUBLIC", label: "Public", icon: Globe2 },
@@ -67,7 +68,7 @@ interface NameState {
   message: string | null;
 }
 
-export function NewCommunityForm() {
+export function NewCommunityForm({ wait }: { wait?: { message: string } }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
@@ -122,6 +123,10 @@ export function NewCommunityForm() {
   }
 
   async function submit() {
+    if (wait) {
+      setError(wait.message);
+      return;
+    }
     setError(null);
     if (nameState.available === false) {
       setError(nameState.message ?? "That name isn't available.");
@@ -179,6 +184,25 @@ export function NewCommunityForm() {
       canManage: false,
     },
   };
+
+  if (wait) {
+    return (
+      <div className="min-h-dvh bg-surface text-fg">
+        <header className="sticky top-0 z-40 border-b border-border bg-surface">
+          <div className="mx-auto flex h-14 max-w-2xl items-center gap-2 px-3">
+            <Link href="/communities" aria-label="Close" className="flex size-11 items-center justify-center rounded-full text-fg hover:bg-surface-2">
+              <ArrowLeft aria-hidden="true" className="size-5" />
+            </Link>
+            <h1 className="flex-1 text-center font-display text-[1.0625rem] font-bold">New community</h1>
+            <span className="size-11" aria-hidden="true" />
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-2xl px-4 pb-28 pt-4">
+          <CreationWaitNotice kind="community" message={wait.message} />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-dvh bg-surface text-fg">
@@ -403,7 +427,7 @@ export function NewCommunityForm() {
 
       <div className="action-bar action-bar-fixed">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
-          <Button fullWidth size="lg" loading={submitting} onClick={() => void submit()} leftIcon={<Users className="size-4" />}>
+          <Button fullWidth size="lg" loading={submitting} disabled={Boolean(wait)} onClick={() => void submit()} leftIcon={<Users className="size-4" />}>
             Create community
           </Button>
         </div>

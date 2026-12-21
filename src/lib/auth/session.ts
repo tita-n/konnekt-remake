@@ -64,6 +64,8 @@ export interface SessionUser {
     matricPattern: string;
     policyVersion: string;
     timezone: string;
+    newAccountWaitHours: number;
+    exemptStaff: boolean;
   };
 }
 
@@ -223,7 +225,8 @@ export async function loadSessionByToken(token: string): Promise<{ session: Sess
           'logoUrl', un."logoUrl", 'accentColor', un."accentColor", 'status', un.status,
           'labels', un.labels, 'featureFlags', un."featureFlags", 'idCardEnabled', un."idCardEnabled",
           'vouchingEnabled', un."vouchingEnabled", 'studentEmailDomains', un."studentEmailDomains",
-          'matricPattern', un."matricPattern", 'policyVersion', un."policyVersion", 'timezone', un.timezone
+          'matricPattern', un."matricPattern", 'policyVersion', un."policyVersion", 'timezone', un.timezone,
+          'newAccountWaitHours', un."newAccountWaitHours", 'exemptStaff', un."exemptStaff"
         ),
         'consentPolicyVersion', u."consentPolicyVersion",
         'mfaVerifiedAt', s."mfaVerifiedAt"

@@ -28,6 +28,8 @@ export function OnboardingWizard({
   interests,
   initial,
   labels,
+  canCreateCommunity = false,
+  communityWaitMessage = null,
 }: {
   departments: DepartmentChoice[];
   interests: string[];
@@ -41,6 +43,8 @@ export function OnboardingWizard({
     fullName: string;
   };
   labels: { college?: string; faculty?: string; department?: string };
+  canCreateCommunity?: boolean;
+  communityWaitMessage?: string | null;
 }) {
   const [step, setStep] = useState(0);
   const [profileState, profileAction, savingProfile] = useActionState(saveProfileStep, emptyFormState);
@@ -271,10 +275,20 @@ export function OnboardingWizard({
             </div>
           ) : communitySuggestions.length === 0 ? (
             <div className="rounded-card border border-border bg-surface p-4 text-center">
-              <p className="text-small font-semibold text-fg">No suggestions yet</p>
+              <p className="text-small font-semibold text-fg">Be the first</p>
               <p className="mt-1 text-small text-fg-muted">
-                Communities are just getting started. You can start your own from the Communities tab.
+                {canCreateCommunity
+                  ? "No communities exist on your campus yet. Create the first one for your course, hall or society."
+                  : (communityWaitMessage ?? "No communities exist on your campus yet. You can create one soon, or explore Pulse while you wait.")}
               </p>
+              {canCreateCommunity ? (
+                <a
+                  href="/communities/new"
+                  className="mt-3 inline-flex min-h-11 items-center rounded-button bg-accent px-4 text-small font-semibold text-accent-fg hover:bg-accent-hover"
+                >
+                  Create community
+                </a>
+              ) : null}
             </div>
           ) : (
             <div className="space-y-2.5">

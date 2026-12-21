@@ -106,12 +106,18 @@ export async function updateFeaturesAction(prev: FormState, formData: FormData):
   const universityId = String(formData.get("universityId") ?? "");
   const known = ["feed", "communities", "events", "messaging", "campusVoice", "marketplace"] as const;
   const featureFlags = Object.fromEntries(known.map((flag) => [flag, formData.get(flag) === "on"]));
+  const rawWait = Number(formData.get("newAccountWaitHours") ?? 24);
+  if (!Number.isInteger(rawWait) || rawWait < 0 || rawWait > 72) {
+    return { error: "Wait hours must be a whole number between 0 and 72." };
+  }
   const result = await updateUniversityFeatures({
     actorId: admin.id,
     universityId,
     idCardEnabled: formData.get("idCardEnabled") === "on",
     vouchingEnabled: formData.get("vouchingEnabled") === "on",
     featureFlags,
+    newAccountWaitHours: rawWait,
+    exemptStaff: formData.get("exemptStaff") === "on",
   });
   if (!result.ok) return { error: result.error };
   revalidatePath(`/platform/universities/${universityId}`);

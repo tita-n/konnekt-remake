@@ -3,6 +3,7 @@ import { apiError, noStore, readJson, socialApi } from "@/lib/api/social";
 import { withIdempotency } from "@/lib/api/idempotency";
 import { isEventCategory, type EventAudienceKind, type EventCategory } from "@/lib/domain/events";
 import { createEvent, listEvents, type EventListTab } from "@/lib/services/events";
+import { assertViewerCreationAllowed } from "@/lib/services/creation-wait";
 import { withPerfTrace } from "@/lib/perf/trace";
 
 const AUDIENCE_KINDS: EventAudienceKind[] = ["PUBLIC", "COLLEGE", "FACULTY", "DEPARTMENT", "LEVEL", "CUSTOM", "COMMUNITY"];
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
   const context = await socialApi(request, { mutation: true });
   if ("response" in context) return context.response;
   try {
+    assertViewerCreationAllowed(context.viewer, "event");
     const body = await readJson(request);
     const audienceKind = AUDIENCE_KINDS.includes(body.audienceKind as EventAudienceKind)
       ? (body.audienceKind as EventAudienceKind)

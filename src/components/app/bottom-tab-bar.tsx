@@ -14,7 +14,7 @@ const tabs = [
   { href: "/inbox", label: "Inbox", icon: Mail, fillOnActive: false },
 ] as const;
 
-export function BottomTabBar({ unreadInbox = 0, canAnnounce = false }: { unreadInbox?: number; canAnnounce?: boolean }) {
+export function BottomTabBar({ unreadInbox = 0, canAnnounce = false, createWaitLabel = null }: { unreadInbox?: number; canAnnounce?: boolean; createWaitLabel?: string | null }) {
   const pathname = usePathname();
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -53,7 +53,7 @@ export function BottomTabBar({ unreadInbox = 0, canAnnounce = false }: { unreadI
           ))}
         </ul>
       </nav>
-      <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} canAnnounce={canAnnounce} />
+      <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} canAnnounce={canAnnounce} createWaitLabel={createWaitLabel} />
     </>
   );
 }
@@ -106,7 +106,7 @@ function TabLink({
 /**
  * Desktop left navigation rail & right trending rail (Spec Section 7.R).
  */
-export function DesktopLeftRail({ unreadInbox = 0, canAnnounce = false }: { unreadInbox?: number; canAnnounce?: boolean }) {
+export function DesktopLeftRail({ unreadInbox = 0, canAnnounce = false, createWaitLabel = null }: { unreadInbox?: number; canAnnounce?: boolean; createWaitLabel?: string | null }) {
   const pathname = usePathname();
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -168,7 +168,7 @@ export function DesktopLeftRail({ unreadInbox = 0, canAnnounce = false }: { unre
           Create post
         </button>
       </div>
-      <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} canAnnounce={canAnnounce} />
+      <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} canAnnounce={canAnnounce} createWaitLabel={createWaitLabel} />
     </aside>
   );
 }

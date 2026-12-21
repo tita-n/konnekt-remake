@@ -97,6 +97,8 @@ export default async function PlatformUniversityPage({ params }: { params: Promi
                 idCardEnabled={university.idCardEnabled}
                 vouchingEnabled={university.vouchingEnabled}
                 featureFlags={university.featureFlags}
+                newAccountWaitHours={university.newAccountWaitHours}
+                exemptStaff={university.exemptStaff}
               />
             </div>
           </Card>

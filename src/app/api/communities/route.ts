@@ -3,6 +3,7 @@ import { apiError, noStore, readJson, socialApi } from "@/lib/api/social";
 import { withIdempotency } from "@/lib/api/idempotency";
 import { COMMUNITY_CATEGORIES, type CommunityCategory } from "@/lib/domain/community";
 import { createCommunity, listDiscoverCommunities } from "@/lib/services/communities";
+import { assertViewerCreationAllowed } from "@/lib/services/creation-wait";
 import { withPerfTrace } from "@/lib/perf/trace";
 
 function category(value: unknown): CommunityCategory | null {
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
   const context = await socialApi(request, { mutation: true });
   if ("response" in context) return context.response;
   try {
+    assertViewerCreationAllowed(context.viewer, "community");
     const body = await readJson(request);
     const rules = Array.isArray(body.rules)
       ? body.rules.flatMap((rule) => {

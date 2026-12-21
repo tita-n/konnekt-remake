@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { writeAudit } from "@/lib/audit";
+import { assertViewerCreationAllowed } from "./creation-wait";
 import { tenantDb, withTenantTransaction, type TenantClient } from "@/lib/db/tenant";
 import { cloudinaryImageUrl } from "@/lib/media/image-url";
 import { enqueueNotification } from "@/lib/notifications/producers";
@@ -851,9 +852,7 @@ export async function createEvent(
   input: CreateEventInput,
 ): Promise<{ id: string }> {
   await assertWrite("event", viewer.universityId);
-  if (viewer.accountAgeHours < 24) {
-    throw new SocialError("Your account must be at least 24 hours old before you can create an event.", 403, "account_too_new");
-  }
+  assertViewerCreationAllowed(viewer, "event");
   const limit = await rateLimit("eventCreate", viewer.userId);
   if (!limit.success) throw new SocialError("You can create 3 events per day. Try again tomorrow.", 429, "rate_limited");
   const titleError = eventTitleError(input.title);

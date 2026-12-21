@@ -4,6 +4,7 @@ import { requireStudent } from "@/lib/auth/guards";
 import { loadSocialViewer } from "@/lib/services/social";
 import { listEvents } from "@/lib/services/events";
 import { EventsHub } from "@/components/events/events-hub";
+import { viewerCreationWaitState } from "@/lib/services/creation-wait";
 
 export const metadata: Metadata = { title: "Events" };
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export default async function EventsPage() {
   const viewer = await loadSocialViewer(user);
   if (!viewer) redirect("/onboarding");
   const feed = await listEvents(viewer, { tab: "for-you" });
+  const wait = viewerCreationWaitState(viewer, "event");
 
   return (
     <EventsHub
@@ -21,7 +23,8 @@ export default async function EventsPage() {
       viewerId={viewer.userId}
       universityId={viewer.universityId}
       timezone={viewer.timezone}
-      canCreate={viewer.accountAgeHours >= 24}
+      canCreate={!wait.locked}
+      waitMessage={wait.message}
     />
   );
 }
