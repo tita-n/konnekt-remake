@@ -413,10 +413,17 @@ export async function clearKonnektClientData(): Promise<void> {
 }
 
 /** Retry queued posts once per item; successful ones are removed. */
-export async function flushOutbox(userId: string): Promise<{ sent: number; failed: number }> {
+export async function flushOutbox(userId: string): Promise<{
+  sent: number;
+  failed: number;
+  sentIds: string[];
+  failedItems: Array<{ id: string; error: string }>;
+}> {
   const items = await listOutbox(userId);
   let sent = 0;
   let failed = 0;
+  const sentIds: string[] = [];
+  const failedItems: Array<{ id: string; error: string }> = [];
   for (const item of items) {
     if (!navigator.onLine) break;
     try {
@@ -431,27 +438,42 @@ export async function flushOutbox(userId: string): Promise<{ sent: number; faile
         body: JSON.stringify(item.payload),
       });
       if (response.ok) {
-        await removeOutbox(item.id);
+        // Clean the draft before dropping the outbox row: if the tab dies midway,
+        // the retry replays the same idempotency key and finishes cleanup.
         const draftId = item.payload._draftClientDraftId;
         if (typeof draftId === "string") {
+          await deleteLocalDraft(item.userId, draftId).catch(() => undefined);
           await fetch(`/api/drafts/${encodeURIComponent(draftId)}`, {
             method: "DELETE",
             headers: { "x-konnekt-csrf": csrfToken() },
             keepalive: true,
           }).catch(() => undefined);
-          await deleteLocalDraft(item.userId, draftId).catch(() => undefined);
         }
+        await removeOutbox(item.id);
         sent += 1;
+        sentIds.push(item.id);
         continue;
       }
-      if (response.status >= 500) break;
       const data = (await response.json().catch(() => ({}))) as { error?: string };
-      await updateOutbox({ ...item, status: "failed", attempts: item.attempts + 1, error: data.error ?? "Couldn't send." });
+      const error = response.status >= 500
+        ? "The server didn't respond. Tap Retry — your post won't be duplicated."
+        : (data.error ?? "Couldn't send this post.");
+      await updateOutbox({
+        ...item,
+        status: "failed",
+        attempts: item.attempts + 1,
+        error,
+      });
       failed += 1;
+      failedItems.push({ id: item.id, error });
+      if (response.status >= 500) break;
     } catch {
-      await updateOutbox({ ...item, attempts: item.attempts + 1 });
+      const error = "You're offline or the connection dropped. Tap Retry when you're back online.";
+      await updateOutbox({ ...item, status: "failed", attempts: item.attempts + 1, error });
+      failed += 1;
+      failedItems.push({ id: item.id, error });
       break;
     }
   }
-  return { sent, failed };
+  return { sent, failed, sentIds, failedItems };
 }

@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 type ToastVariant = "default" | "success" | "error" | "info";
 
 interface ToastInput {
+  /** Stable key: a newer toast with the same key replaces the old one. */
+  key?: string;
   title: string;
   description?: string;
   variant?: ToastVariant;
@@ -45,7 +47,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     (input: ToastInput) => {
       counter.current += 1;
       const record = { ...input, id: counter.current };
-      setToasts((current) => [...current.slice(-2), record]);
+      setToasts((current) => {
+        if (input.key) {
+          const index = current.findIndex((item) => item.key === input.key);
+          if (index >= 0) {
+            const next = [...current];
+            next[index] = record;
+            return next;
+          }
+        }
+        return [...current.slice(-2), record];
+      });
     },
     [],
   );
@@ -63,7 +75,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((item) => {
           const Icon = icons[item.variant ?? "default"];
           return (
-            <ToastItem key={item.id} toast={item} Icon={Icon} onDismiss={() => dismiss(item.id)} />
+            <ToastItem key={item.key ?? item.id} toast={item} Icon={Icon} onDismiss={() => dismiss(item.id)} />
           );
         })}
       </div>

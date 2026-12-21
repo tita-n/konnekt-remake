@@ -429,6 +429,8 @@ const UNI_SETTINGS: UniversitySettings = {
   matricPattern: "^NU\\/\\d{2}\\/\\d{4}$",
   labels: { college: "College", faculty: "Faculty", department: "Department" },
   policyVersion: "2026-11-18",
+  newAccountWaitHours: 24,
+  exemptStaff: true,
 };
 
 const COMMUNITY_VIEWER = {

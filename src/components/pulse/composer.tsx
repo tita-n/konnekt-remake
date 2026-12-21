@@ -253,6 +253,7 @@ export function Composer({
   const clientDraftIdRef = useRef(clientDraftId);
   const lastSynced = useRef<string>(initialDraft ? "" : "");
   const syncing = useRef(false);
+  const syncInFlight = useRef<Promise<void> | null>(null);
   const latest = useRef({ body: "", mode, payload: {} as Record<string, unknown>, audience: {} as Record<string, unknown> });
   const blobs = useRef<Blob[]>([]);
   const restoredLocal = useRef(false);
@@ -403,40 +404,46 @@ export function Composer({
     if (snapshot === lastSynced.current) return;
     syncing.current = true;
     setDraftState("saving");
-    try {
-      const saved = await apiPut<{ version: number }>(
-        "/api/drafts",
-        {
-          clientDraftId: clientDraftIdRef.current,
-          contextKey,
-          type: latest.current.mode,
-          version: draftVersionRef.current || undefined,
-          clientUpdatedAt: new Date().toISOString(),
-          payload: latest.current.payload,
-          audience: latest.current.audience,
-        },
-        { keepalive },
-      );
-      setDraftVersion(saved.version);
-      draftVersionRef.current = saved.version;
-      lastSynced.current = snapshot;
-      setDraftState("saved");
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409 && err.code === "draft_conflict") {
-        const current = (err.details as { draft?: { version?: number } } | undefined)?.draft;
-        if (current?.version) {
-          setDraftVersion(current.version);
-          draftVersionRef.current = current.version;
-        }
+    const task = (async () => {
+      try {
+        const saved = await apiPut<{ version: number }>(
+          "/api/drafts",
+          {
+            clientDraftId: clientDraftIdRef.current,
+            contextKey,
+            type: latest.current.mode,
+            version: draftVersionRef.current || undefined,
+            clientUpdatedAt: new Date().toISOString(),
+            payload: latest.current.payload,
+            audience: latest.current.audience,
+          },
+          { keepalive },
+        );
+        setDraftVersion(saved.version);
+        draftVersionRef.current = saved.version;
         lastSynced.current = snapshot;
         setDraftState("saved");
-      } else if (err instanceof ApiError && err.status === 0) {
-        setDraftState("device");
-      } else {
-        setDraftState("device");
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409 && err.code === "draft_conflict") {
+          const current = (err.details as { draft?: { version?: number } } | undefined)?.draft;
+          if (current?.version) {
+            setDraftVersion(current.version);
+            draftVersionRef.current = current.version;
+          }
+          lastSynced.current = snapshot;
+          setDraftState("saved");
+        } else {
+          setDraftState("device");
+        }
+      } finally {
+        syncing.current = false;
       }
+    })();
+    syncInFlight.current = task;
+    try {
+      await task;
     } finally {
-      syncing.current = false;
+      if (syncInFlight.current === task) syncInFlight.current = null;
     }
   };
   syncDraft.current = syncDraftNow;
@@ -656,7 +663,13 @@ export function Composer({
       _draftClientDraftId: clientDraftIdRef.current,
     };
     postingRef.current = true;
+    // Clicking Post blurs the editor first, which may have started a keepalive
+    // draft PUT. Finish it before queueing so the post's cleanup cannot race a
+    // late save that would resurrect the draft.
+    localSaver.current.cancel();
+    bodyCommit.current.cancel();
     try {
+      if (syncInFlight.current) await syncInFlight.current;
       // Posting feels instant: queue the intent (idempotent) and leave at once.
       // Pulse shows it as Posting…, then reconciles with the server.
       const item: OutboxItem = {
@@ -669,7 +682,8 @@ export function Composer({
       };
       await enqueueOutbox(item);
       toast({
-        title: online ? "Posting…" : "Saved to your outbox",
+        key: item.id,
+        title: online ? "Posting…" : "Queued",
         description: online ? "It will appear at the top of Pulse." : "It will send when you're back online.",
       });
       // A client-side navigation cannot complete while offline; stay put and

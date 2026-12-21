@@ -83,6 +83,8 @@ export const universitySettingsSchema = z.object({
   studentEmailDomains: z.array(z.string().trim().min(3).max(120)).max(10).default([]),
   idCardEnabled: z.boolean().default(true),
   vouchingEnabled: z.boolean().default(false),
+  newAccountWaitHours: z.coerce.number().int().min(0, "Wait hours must be 0 to 72.").max(72, "Wait hours must be 0 to 72.").default(24),
+  exemptStaff: z.boolean().default(true),
   matricPattern: z.string().trim().min(1).max(200),
   policyVersion: z
     .string()

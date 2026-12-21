@@ -216,6 +216,8 @@ export async function universitySettingsAction(prev: FormState, formData: FormDa
     studentEmailDomains: domains,
     idCardEnabled: formData.get("idCardEnabled") === "on",
     vouchingEnabled: formData.get("vouchingEnabled") === "on",
+    newAccountWaitHours: formData.get("newAccountWaitHours") ?? 24,
+    exemptStaff: formData.get("exemptStaff") === "on",
     matricPattern: formData.get("matricPattern"),
   });
   if (!parsed.success) {

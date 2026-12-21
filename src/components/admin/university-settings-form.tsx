@@ -222,6 +222,48 @@ export function UniversitySettingsForm({ settings }: { settings: UniversitySetti
         </section>
 
         <section className="rounded-card border border-border bg-surface p-4">
+          <h2 className="text-h3 text-fg">New-account creation wait</h2>
+          <p className="mt-1 text-small text-fg-muted">
+            Keep new accounts from creating communities and events until they have settled in. 0 turns the wait off; the
+            maximum is 72 hours.
+          </p>
+          <div className="mt-3 space-y-3">
+            <div>
+              <label htmlFor="uni-wait-hours" className="mb-1 block text-small font-semibold text-fg">
+                Wait before creating (hours)
+              </label>
+              <input
+                id="uni-wait-hours"
+                name="newAccountWaitHours"
+                type="number"
+                min={0}
+                max={72}
+                step={1}
+                required
+                defaultValue={settings.newAccountWaitHours}
+                className="h-11 w-full rounded-input border border-border bg-surface px-3 text-small"
+              />
+              <p className="mt-1 text-[0.75rem] text-fg-subtle">Default 24. Set 0 to let new students create immediately.</p>
+            </div>
+            <label className="flex items-start justify-between gap-4 rounded-input border border-border px-3 py-2">
+              <span>
+                <span className="block text-small font-semibold text-fg">Exempt staff and reviewer-verified accounts</span>
+                <span className="block text-[0.75rem] text-fg-muted">
+                  Officers, moderators, reviewers, university admins, official-account staff and accounts approved through ID
+                  or vouch review skip the wait.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                name="exemptStaff"
+                defaultChecked={settings.exemptStaff}
+                className="mt-1 size-4 shrink-0 accent-[var(--accent)]"
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="rounded-card border border-border bg-surface p-4">
           <h2 className="text-h3 text-fg">Verification</h2>
           <div className="mt-3 space-y-3">
             <label className="flex items-start justify-between gap-4">

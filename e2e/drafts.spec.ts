@@ -46,12 +46,21 @@ test.describe("local-first drafts", () => {
     await openComposer(page);
     await page.getByLabel(BODY).fill(marker);
     await page.waitForTimeout(2600);
-    await page.getByRole("banner").getByRole("button", { name: "Post", exact: true }).click();
+    // Force the blur-triggered draft save right before posting: the post
+    // cleanup must win and no draft may reappear afterwards.
+    await page.getByLabel(BODY).blur();
+    await page.getByRole("button", { name: "Post", exact: true }).click();
     await page.waitForURL(/\/pulse/, { timeout: 30_000 });
     await expect(page.getByTestId("pending-post")).toHaveCount(0, { timeout: 30_000 });
-    await page.waitForTimeout(500);
+    await expect.poll(async () => (await page.getByRole("status").allTextContents()).join(" ")).toContain("Posted");
+    const toastTexts = (await page.getByRole("status").allTextContents()).join(" ");
+    expect(toastTexts).not.toContain("queued post sent");
+    expect(await page.locator('[role="status"] .pointer-events-auto').count()).toBeLessThanOrEqual(1);
+    await page.waitForTimeout(700);
     await page.goto("/drafts", { waitUntil: "networkidle" });
     await expect(page.getByText(marker)).toHaveCount(0);
+    await page.goto("/compose?type=post", { waitUntil: "networkidle" });
+    await expect(page.getByLabel(BODY)).toHaveValue("");
   });
 
   test("two tabs never clobber each other", async ({ page, context }) => {

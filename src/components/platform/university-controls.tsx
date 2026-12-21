@@ -79,11 +79,15 @@ export function FeaturesForm({
   idCardEnabled,
   vouchingEnabled,
   featureFlags,
+  newAccountWaitHours,
+  exemptStaff,
 }: {
   universityId: string;
   idCardEnabled: boolean;
   vouchingEnabled: boolean;
   featureFlags: Record<string, boolean>;
+  newAccountWaitHours: number;
+  exemptStaff: boolean;
 }) {
   const [state, action, pending] = useActionState(updateFeaturesAction, emptyFormState);
 
@@ -104,6 +108,30 @@ export function FeaturesForm({
         </span>
         <input type="checkbox" name="vouchingEnabled" defaultChecked={vouchingEnabled} className="size-4 accent-[var(--accent)]" />
       </label>
+      <div className="rounded-input border border-border px-3 py-2.5">
+        <label htmlFor="platform-wait-hours" className="block text-small font-semibold text-fg">
+          New-account creation wait (hours)
+        </label>
+        <p className="text-[0.6875rem] text-fg-subtle">0 to 72 hours before a new student can create communities or events.</p>
+        <input
+          id="platform-wait-hours"
+          name="newAccountWaitHours"
+          type="number"
+          min={0}
+          max={72}
+          step={1}
+          required
+          defaultValue={newAccountWaitHours}
+          className="mt-2 h-11 w-28 rounded-input border border-border bg-surface px-3 text-small"
+        />
+        <label className="mt-2 flex items-start justify-between gap-3 text-small">
+          <span>
+            <span className="block font-semibold text-fg">Exempt staff and reviewer-verified accounts</span>
+            <span className="block text-[0.6875rem] text-fg-subtle">Staff roles and accounts approved through ID/vouch review skip the wait.</span>
+          </span>
+          <input type="checkbox" name="exemptStaff" defaultChecked={exemptStaff} className="mt-1 size-4 shrink-0 accent-[var(--accent)]" />
+        </label>
+      </div>
       <fieldset>
         <legend className="text-small font-semibold text-fg">Phase flags</legend>
         <p className="text-[0.6875rem] text-fg-subtle">Features that do not exist yet stay off. The flag is ready for its phase.</p>

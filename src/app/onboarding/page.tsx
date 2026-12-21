@@ -7,6 +7,7 @@ import { accentCssVars } from "@/lib/domain/color";
 import { OnboardingWizard } from "@/components/student/onboarding-wizard";
 import { Wordmark } from "@/components/brand/logo";
 import { AuthBrand } from "@/components/auth/auth-brand";
+import { sessionCreationWaitState } from "@/lib/services/creation-wait";
 
 export const metadata: Metadata = { title: "Finish your profile" };
 
@@ -26,6 +27,7 @@ export default async function OnboardingPage() {
   }
 
   const departments = await listDepartmentChoices(user.universityId);
+  const communityWait = sessionCreationWaitState(user, user.university, "community");
   const style = accentCssVars(user.university.accentColor) as React.CSSProperties;
 
   return (
@@ -47,6 +49,8 @@ export default async function OnboardingPage() {
           departments={departments}
           interests={[...INTEREST_CATALOG]}
           labels={user.university.labels as { college?: string; faculty?: string; department?: string }}
+          canCreateCommunity={!communityWait.locked}
+          communityWaitMessage={communityWait.message}
           initial={{
             bio: user.bio ?? "",
             departmentId: user.departmentNodeId ?? "",

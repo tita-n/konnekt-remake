@@ -65,6 +65,8 @@ export interface PlatformUniversity {
   policyVersion: string;
   signupCap: number;
   dailySignupCap: number;
+  newAccountWaitHours: number;
+  exemptStaff: boolean;
   createdAt: Date;
   userCount: number;
   pendingCount: number;
@@ -87,6 +89,8 @@ function toPlatformUniversity(row: {
   policyVersion: string;
   signupCap: number;
   dailySignupCap: number;
+  newAccountWaitHours: number;
+  exemptStaff: boolean;
   createdAt: Date;
   _count: { users: number; verificationRequests: number };
 }): PlatformUniversity {
@@ -107,6 +111,8 @@ function toPlatformUniversity(row: {
     policyVersion: row.policyVersion,
     signupCap: row.signupCap,
     dailySignupCap: row.dailySignupCap,
+    newAccountWaitHours: row.newAccountWaitHours,
+    exemptStaff: row.exemptStaff,
     createdAt: row.createdAt,
     userCount: row._count.users,
     pendingCount: row._count.verificationRequests,
@@ -146,6 +152,8 @@ export async function listPlatformUniversities(filters: { q?: string; status?: U
       policyVersion: true,
       signupCap: true,
       dailySignupCap: true,
+      newAccountWaitHours: true,
+      exemptStaff: true,
       createdAt: true,
       _count: { select: { users: true, verificationRequests: true } },
     },
@@ -173,6 +181,8 @@ export async function getPlatformUniversity(id: string) {
       policyVersion: true,
       signupCap: true,
       dailySignupCap: true,
+      newAccountWaitHours: true,
+      exemptStaff: true,
       createdAt: true,
       _count: { select: { users: true, verificationRequests: true } },
       users: {
@@ -291,6 +301,8 @@ export async function updateUniversityFeatures(input: {
   idCardEnabled: boolean;
   vouchingEnabled: boolean;
   featureFlags: Record<string, boolean>;
+  newAccountWaitHours?: number;
+  exemptStaff?: boolean;
 }): Promise<{ ok: boolean; error?: string }> {
   const university = await platformDb.university.findUnique({
     where: { id: input.universityId },
@@ -303,6 +315,10 @@ export async function updateUniversityFeatures(input: {
       idCardEnabled: input.idCardEnabled,
       vouchingEnabled: input.vouchingEnabled,
       featureFlags: input.featureFlags,
+      ...(input.newAccountWaitHours !== undefined
+        ? { newAccountWaitHours: Math.min(72, Math.max(0, Math.round(input.newAccountWaitHours))) }
+        : {}),
+      ...(input.exemptStaff !== undefined ? { exemptStaff: input.exemptStaff } : {}),
     },
   });
   await writeAudit({
@@ -311,7 +327,13 @@ export async function updateUniversityFeatures(input: {
     action: "platform.features_updated",
     targetType: "University",
     targetId: university.id,
-    metadata: { ...input.featureFlags, idCardEnabled: input.idCardEnabled, vouchingEnabled: input.vouchingEnabled },
+    metadata: {
+      ...input.featureFlags,
+      idCardEnabled: input.idCardEnabled,
+      vouchingEnabled: input.vouchingEnabled,
+      ...(input.newAccountWaitHours !== undefined ? { newAccountWaitHours: input.newAccountWaitHours } : {}),
+      ...(input.exemptStaff !== undefined ? { exemptStaff: input.exemptStaff } : {}),
+    },
   });
   return { ok: true };
 }

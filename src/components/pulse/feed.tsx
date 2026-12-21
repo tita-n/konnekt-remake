@@ -66,6 +66,7 @@ export function PulseFeed({
   const [pull, setPull] = useState(0);
   const pullStart = useRef<number | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  const flushing = useRef(false);
   const etag = useRef<string | null>(null);
   const latest = useRef<string | null>(initialFeed.posts[0]?.createdAt ?? null);
   const { toast } = useToast();
@@ -130,6 +131,9 @@ export function PulseFeed({
   }, [viewerId]);
 
   async function syncOutbox() {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
     const items = await listOutbox(viewerId);
     setOutboxItems(items);
     setPending(items.length);
@@ -140,9 +144,22 @@ export function PulseFeed({
     setOutboxItems(remaining);
     setPending(remaining.length);
     setOutboxFailed(remaining.some((item) => item.status === "failed"));
-    if (result.sent > 0) {
-      toast({ title: `${result.sent} queued ${result.sent === 1 ? "post" : "posts"} sent`, variant: "success" });
-      void loadFirst(filter, { quietly: true });
+    for (const sentId of result.sentIds) {
+      toast({ key: sentId, title: "Posted", variant: "success" });
+    }
+    for (const failedItem of result.failedItems) {
+      toast({
+        key: failedItem.id,
+        title: "Couldn't post",
+        description: failedItem.error,
+        variant: "error",
+        actionLabel: "Retry",
+        onAction: () => void syncOutbox(),
+      });
+    }
+    if (result.sent > 0) void loadFirst(filter, { quietly: true });
+    } finally {
+      flushing.current = false;
     }
   }
 

@@ -1583,11 +1583,19 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
     if (!daily.success) throw contentLimitError("post", daily.resetSeconds);
   }
   if (input.idempotencyKey) {
-    const existing = await tenantDb(viewer.universityId).post.findFirst({
+    const existingDb = tenantDb(viewer.universityId);
+    const existing = await existingDb.post.findFirst({
       where: { idempotencyKey: input.idempotencyKey, authorId: viewer.userId },
       select: { id: true },
     });
-    if (existing) return { id: existing.id, flagged: false };
+    if (existing) {
+      if (input.draftClientDraftId) {
+        await existingDb.draft
+          .deleteMany({ where: { userId: viewer.userId, clientDraftId: input.draftClientDraftId } })
+          .catch(() => undefined);
+      }
+      return { id: existing.id, flagged: false };
+    }
   }
 
   const db = tenantDb(viewer.universityId);
@@ -1849,7 +1857,14 @@ export async function createPost(input: CreatePostInput): Promise<{ id: string; 
         where: { idempotencyKey: input.idempotencyKey, authorId: viewer.userId },
         select: { id: true },
       });
-      if (existing) return { id: existing.id, flagged: false };
+      if (existing) {
+        if (input.draftClientDraftId) {
+          await db.draft
+            .deleteMany({ where: { userId: viewer.userId, clientDraftId: input.draftClientDraftId } })
+            .catch(() => undefined);
+        }
+        return { id: existing.id, flagged: false };
+      }
     }
     throw error;
   }

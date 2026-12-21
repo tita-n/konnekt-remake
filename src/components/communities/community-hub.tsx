@@ -48,12 +48,16 @@ export function CommunityHub({
   viewerId,
   universityId,
   scopeVersion,
+  canCreate = true,
+  waitMessage = null,
 }: {
   mine: CommunityMinePayload;
   discover: CommunityDiscoverPayload;
   viewerId: string;
   universityId: string;
   scopeVersion: string;
+  canCreate?: boolean;
+  waitMessage?: string | null;
 }) {
   const [view, setView] = useState<HubView>(mine.active.length + mine.rest.length > 0 ? "mine" : "discover");
   const [query, setQuery] = useState("");
@@ -246,12 +250,18 @@ export function CommunityHub({
               <EmptyState
                 illustration="communities"
                 compact
-                title="No communities yet"
-                description="Join a circle below, or start one for your course, hall or society."
+                title={canCreate ? "Be the first" : "No communities yet"}
+                description={
+                  canCreate
+                    ? "Join a circle below, or create the first one for your course, hall or society."
+                    : (waitMessage ?? "Join a circle below. You can create your own community soon.")
+                }
                 action={
-                  <ButtonLink href="/communities/new" size="sm" variant="secondary" className="h-9">
-                    Start a community
-                  </ButtonLink>
+                  canCreate ? (
+                    <ButtonLink href="/communities/new" size="sm" variant="secondary" className="h-9">
+                      Create community
+                    </ButtonLink>
+                  ) : undefined
                 }
               />
             </div>
@@ -331,16 +341,18 @@ export function CommunityHub({
                 <EmptyState
                   illustration="search"
                   compact
-                  title={filtered ? "No communities match" : "No communities to show"}
+                  title={filtered ? "No communities match" : "Be the first"}
                   description={
                     filtered
                       ? "Try a different name or category."
-                      : "Be the first to start a community for your course, hall or society."
+                      : canCreate
+                        ? "No communities exist on your campus yet. Create the first one for your course, hall or society."
+                        : (waitMessage ?? "No communities exist on your campus yet. You can create one soon.")
                   }
                   action={
-                    filtered ? undefined : (
+                    filtered || !canCreate ? undefined : (
                       <ButtonLink href="/communities/new" size="sm" variant="secondary" className="h-9" leftIcon={<Users className="size-4" />}>
-                        Start a community
+                        Create community
                       </ButtonLink>
                     )
                   }

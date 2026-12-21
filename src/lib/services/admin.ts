@@ -853,6 +853,8 @@ export interface UniversitySettings {
   labels: LayerLabels;
   policyVersion: string;
   slug: string;
+  newAccountWaitHours: number;
+  exemptStaff: boolean;
 }
 
 export async function getUniversitySettings(universityId: string): Promise<UniversitySettings | null> {
@@ -870,6 +872,8 @@ export async function getUniversitySettings(universityId: string): Promise<Unive
     labels: parseLabels(row.labels),
     policyVersion: row.policyVersion,
     slug: row.slug,
+    newAccountWaitHours: row.newAccountWaitHours,
+    exemptStaff: row.exemptStaff,
   };
 }
 
@@ -903,6 +907,8 @@ export async function updateUniversitySettings(input: {
       matricPattern: input.settings.matricPattern,
       labels,
       policyVersion: input.settings.policyVersion,
+      newAccountWaitHours: Math.min(72, Math.max(0, Math.round(input.settings.newAccountWaitHours))),
+      exemptStaff: input.settings.exemptStaff,
     },
   });
   await writeAudit({
@@ -917,6 +923,8 @@ export async function updateUniversitySettings(input: {
       vouchingEnabled: input.settings.vouchingEnabled,
       domains: input.settings.studentEmailDomains.length,
       policyVersion: input.settings.policyVersion,
+      newAccountWaitHours: Math.min(72, Math.max(0, Math.round(input.settings.newAccountWaitHours))),
+      exemptStaff: input.settings.exemptStaff,
     },
   });
   return { ok: true };

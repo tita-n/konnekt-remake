@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth/session";
 import { accentCssVars } from "@/lib/domain/color";
 import { getTrendingTags } from "@/lib/services/posts";
 import { loadSocialViewer } from "@/lib/services/social";
+import { viewerCreationWaitState } from "@/lib/services/creation-wait";
 import { getOfficialPostingContext } from "@/lib/services/official";
 import { unreadInboxTotal } from "@/lib/services/messaging";
 import { unreadNotificationCount } from "@/lib/notifications/center";
@@ -37,12 +38,14 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   // university/platform admins and staff assigned to an official account. A
   // bare OFFICIAL or community MODERATOR role is not enough.
   const announce = canAnnounce(user, Boolean(official?.defaultAccountId));
+  const createWait = viewer ? viewerCreationWaitState(viewer, "community") : null;
+  const createWaitLabel = createWait?.locked ? createWait.message : null;
 
   return (
     <div style={accentCssVars(user.university.accentColor) as React.CSSProperties} className="min-h-dvh bg-bg">
       <TopBar user={user} university={user.university} unreadNotifications={unreadNotifications} />
       <div className="shell-frame mx-auto w-full max-w-[1160px] px-0 sm:px-4 lg:grid lg:grid-cols-[220px_minmax(0,640px)_280px] lg:justify-center lg:gap-5 lg:pt-2">
-        <DesktopLeftRail canAnnounce={announce} unreadInbox={unreadInbox} />
+        <DesktopLeftRail canAnnounce={announce} unreadInbox={unreadInbox} createWaitLabel={createWaitLabel} />
         <main id="main" className="mx-auto w-full max-w-feed pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-12">
           {children}
         </main>
@@ -51,7 +54,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
       </div>
       <InstallPrompt />
       <RumReporter />
-      <BottomTabBar canAnnounce={announce} unreadInbox={unreadInbox} />
+      <BottomTabBar canAnnounce={announce} unreadInbox={unreadInbox} createWaitLabel={createWaitLabel} />
     </div>
   );
 }

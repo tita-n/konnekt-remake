@@ -6,6 +6,7 @@ import { buildStudentPathFromNode } from "@/lib/domain/academic";
 import type { StudentPath } from "@/lib/domain/academic";
 import { parseLabels, type LayerLabels } from "@/lib/services/universities";
 import { lineageFor } from "@/lib/services/student-path";
+import type { CreationWaitPolicy, CreationWaitSubject } from "@/lib/domain/creation-wait";
 
 /**
  * Everything the social layer needs to make a visibility decision, resolved
@@ -30,6 +31,11 @@ export interface SocialViewer {
   isUniversityModerator: boolean;
   isOfficer?: boolean;
   isOfficialStaff?: boolean;
+  isReviewer?: boolean;
+  /** Approved through ID-card or vouch reviewer verification. */
+  reviewerVerified?: boolean;
+  /** Per-university creation wait policy and the viewer subject to it. */
+  creationWait?: { policy: CreationWaitPolicy; subject: CreationWaitSubject };
   /** Resolved officer scope paths, one per OFFICER assignment. */
   officerScopePaths?: string[][];
   /** Platform admins are exempt; university staff and official staff get 3x. */
@@ -57,7 +63,7 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
   const db = tenantDb(user.universityId);
   const cached = academicTreeCache.get(user.universityId);
   const fresh = cached && Date.now() - cached.at < ACADEMIC_TREE_TTL_MS;
-  const [department, nodes] = await Promise.all([
+  const [department, nodes, reviewerApproval] = await Promise.all([
     user.department
       ? Promise.resolve(user.department)
       : db.academicNode.findFirst({
@@ -69,6 +75,10 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
       : db.academicNode.findMany({
           select: { id: true, name: true, type: true, parentId: true, path: true },
         }),
+    db.verificationRequest.findFirst({
+      where: { userId: user.id, status: "APPROVED", method: { in: ["ID_CARD", "VOUCH"] } },
+      select: { id: true },
+    }),
   ]);
   if (!fresh && nodes.length > 0) {
     academicTreeCache.set(user.universityId, { nodes, at: Date.now() });
@@ -119,6 +129,10 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
     ),
     isOfficer: officerScopePaths.length > 0,
     isOfficialStaff: user.roles.some((role) => role.role === "OFFICIAL"),
+    isReviewer: user.roles.some(
+      (role) => role.universityId === user.universityId && role.role === "REVIEWER",
+    ),
+    reviewerVerified: Boolean(reviewerApproval),
     officerScopePaths,
     contentLimitExempt: user.roles.some(
       (role) => role.role === "PLATFORM_ADMIN" && role.universityId === null,
@@ -132,6 +146,24 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
       : 1,
     timezone: user.university.timezone ?? "Africa/Lagos",
     showEventAttendance: user.showEventAttendance,
+    creationWait: {
+      policy: {
+        newAccountWaitHours: user.university.newAccountWaitHours ?? 24,
+        exemptStaff: user.university.exemptStaff ?? true,
+      },
+      subject: {
+        createdAt: user.createdAt,
+        isExemptStaff:
+          user.roles.some(
+            (role) =>
+              role.universityId === user.universityId &&
+              ["UNIVERSITY_ADMIN", "MODERATOR", "OFFICER", "REVIEWER"].includes(role.role),
+          ) ||
+          user.roles.some((role) => role.role === "OFFICIAL") ||
+          user.roles.some((role) => role.role === "PLATFORM_ADMIN" && role.universityId === null),
+        reviewerVerified: Boolean(reviewerApproval),
+      },
+    },
   };
 }
 

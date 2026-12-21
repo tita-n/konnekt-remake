@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { platformDb } from "@/lib/db/platform";
+import { assertViewerCreationAllowed } from "./creation-wait";
 import { tenantDb, type TenantClient } from "@/lib/db/tenant";
 import {
   COMMUNITY_PAGE_SIZE,
@@ -679,9 +680,7 @@ async function uniqueSlug(
 
 export async function createCommunity(input: CreateCommunityInput): Promise<{ id: string; slug: string }> {
   const { viewer } = input;
-  if (viewer.accountAgeHours < 24) {
-    throw new SocialError("You can create a community once your account is a day old.", 403);
-  }
+  assertViewerCreationAllowed(viewer, "community");
   const limit = await rateLimit("communityCreate", viewer.userId);
   if (!limit.success) throw new SocialError("You've created the maximum number of communities for today.", 429);
   const name = input.name.trim();

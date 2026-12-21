@@ -154,6 +154,7 @@ export function EventsHub({
   canCreate,
   viewerId,
   universityId,
+  waitMessage = null,
 }: {
   initial: EventListResult;
   scopeVersion: string;
@@ -161,6 +162,7 @@ export function EventsHub({
   canCreate: boolean;
   viewerId: string;
   universityId: string;
+  waitMessage?: string | null;
 }) {
   const [tab, setTab] = useState<Tab>("for-you");
   const [category, setCategory] = useState<EventCategory | null>(null);
@@ -346,11 +348,11 @@ export function EventsHub({
               <div className="rounded-card border border-border bg-surface">
                 <EmptyState
                   illustration="events"
-                  title="No events yet"
+                  title="Be the first"
                   description={
                     canCreate
-                      ? "Nothing has been posted for your campus yet. Create the first event, or check back as students and communities add to the calendar."
-                      : "Nothing has been posted for your campus yet. New events will appear here as students and communities add them."
+                      ? "No events exist on your campus yet. Create the first event, or check back as students and communities add to the calendar."
+                      : (waitMessage ?? "No events exist on your campus yet. New events will appear here as students and communities add them.")
                   }
                   action={canCreate ? <ButtonLink href="/events/new">Create event</ButtonLink> : undefined}
                 />

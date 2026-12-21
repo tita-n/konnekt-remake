@@ -21,6 +21,7 @@ import {
 } from "@/lib/domain/events";
 import type { EventComposerOptions } from "@/lib/services/event-options";
 import type { SerializedEvent } from "@/lib/services/events";
+import { CreationWaitNotice } from "@/components/app/creation-wait-notice";
 
 type Organizer = { kind: "USER" | "COMMUNITY" | "OFFICIAL"; id: string | null };
 
@@ -36,11 +37,13 @@ export function EventForm({
   timezone,
   options,
   event,
+  wait,
 }: {
   mode: "create" | "edit";
   timezone: string;
   options: EventComposerOptions;
   event?: SerializedEvent;
+  wait?: { message: string };
 }) {
   const router = useRouter();
   const defaults = useMemo(() => defaultTimes(timezone), [timezone]);
@@ -105,6 +108,10 @@ export function EventForm({
 
   const submit = async (formEvent: React.FormEvent) => {
     formEvent.preventDefault();
+    if (wait) {
+      setError(wait.message);
+      return;
+    }
     setError(null);
     const start = fromDatetimeLocalValue(startsAt, timezone);
     const end = fromDatetimeLocalValue(endsAt, timezone);
@@ -162,6 +169,22 @@ export function EventForm({
       setBusy(false);
     }
   };
+
+  if (mode === "create" && wait) {
+    return (
+      <div className="pb-28">
+        <header className="flex items-center justify-between px-4 pt-4">
+          <h1 className="text-h1 text-fg">Create event</h1>
+          <Link href="/events" className="inline-flex min-h-11 min-w-11 items-center px-1 text-small font-semibold text-fg-muted underline underline-offset-4">
+            Cancel
+          </Link>
+        </header>
+        <div className="px-4 pt-5">
+          <CreationWaitNotice kind="event" message={wait.message} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={submit} className="pb-28" noValidate>
@@ -473,7 +496,7 @@ export function EventForm({
 
       <div className="border-t border-border bg-surface/95 p-3 backdrop-blur lg:fixed lg:inset-x-0 lg:bottom-6 lg:left-auto lg:right-6 lg:z-30 lg:rounded-card lg:border">
         <div className="mx-auto flex max-w-3xl items-center gap-2">
-          <Button type="submit" loading={busy} className="flex-1">
+          <Button type="submit" loading={busy} disabled={Boolean(wait)} className="flex-1">
             {mode === "create" ? "Create event" : "Save changes"}
           </Button>
           <ButtonLink href={event ? `/events/${event.id}` : "/events"} variant="secondary">

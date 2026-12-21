@@ -47,11 +47,14 @@ export function CreateSheet({
   open,
   onClose,
   canAnnounce = false,
+  createWaitLabel = null,
 }: {
   open: boolean;
   onClose: () => void;
   /** Official-account staff and university/platform admins may announce. */
   canAnnounce?: boolean;
+  /** Exact unlock copy when a new account cannot create communities or events yet. */
+  createWaitLabel?: string | null;
 }) {
   const router = useRouter();
   const entries = canAnnounce
@@ -69,18 +72,28 @@ export function CreateSheet({
 
   return (
     <BottomSheet open={open} onClose={onClose} title="Create" description="Your campus, your audience.">
+      {createWaitLabel ? (
+        <p
+          role="status"
+          className="mb-3 rounded-button border border-border bg-surface-2 px-3.5 py-3 text-small font-medium text-fg"
+        >
+          {createWaitLabel} You can still post, ask a question or create a poll now.
+        </p>
+      ) : null}
       <ul className="space-y-2 pb-2">
         {entries.map((option) => {
           const Icon = option.icon;
           const comingSoon = "comingSoon" in option && option.comingSoon;
+          const waitLocked =
+            Boolean(createWaitLabel) && ("href" in option) && (option.href === "/communities/new" || option.href === "/events/new");
           return (
             <li key={option.title}>
               <button
                 type="button"
-                disabled={comingSoon}
-                aria-disabled={comingSoon || undefined}
+                disabled={comingSoon || waitLocked}
+                aria-disabled={comingSoon || waitLocked || undefined}
                 onClick={() => {
-                  if (comingSoon || !("href" in option)) return;
+                  if (comingSoon || waitLocked || !("href" in option)) return;
                   onClose();
                   router.push(option.href);
                 }}
@@ -97,8 +110,15 @@ export function CreateSheet({
                         Coming soon
                       </span>
                     ) : null}
+                    {waitLocked ? (
+                      <span className="rounded-chip border border-border bg-surface-2 px-2 py-0.5 text-[0.625rem] font-bold uppercase tracking-wide text-fg-muted">
+                        Unlocks soon
+                      </span>
+                    ) : null}
                   </span>
-                  <span className="mt-0.5 block text-small text-fg-muted">{option.description}</span>
+                  <span className="mt-0.5 block text-small text-fg-muted">
+                    {waitLocked ? createWaitLabel : option.description}
+                  </span>
                 </span>
               </button>
             </li>

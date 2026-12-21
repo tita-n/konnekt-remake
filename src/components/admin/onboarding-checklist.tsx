@@ -39,9 +39,9 @@ export function OnboardingChecklist({
     },
     {
       done: posts > 0,
-      label: "Seed one community post",
+      label: "Seed content before launch",
       href: "/admin/communities",
-      hint: "An empty campus looks broken. One real post changes that.",
+      hint: "An empty campus looks broken. Create a community, add one event and post a welcome thread.",
     },
     {
       done: true,
