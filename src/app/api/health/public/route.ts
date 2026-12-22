@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 // eslint-disable-next-line no-restricted-imports
 import { platformDb } from "@/lib/db/platform";
 import { publicHealthPayload } from "@/lib/observability/public-health";
+import { probeWithin } from "@/lib/observability/health-probe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,13 +13,10 @@ export const dynamic = "force-dynamic";
  * and the build id. The detailed operator health check lives at /api/health.
  */
 export async function GET(): Promise<NextResponse> {
-  let databaseReachable = false;
-  try {
+  const databaseReachable = await probeWithin(async () => {
     await platformDb.$queryRaw`SELECT 1`;
-    databaseReachable = true;
-  } catch {
-    databaseReachable = false;
-  }
+    return true;
+  }, false);
 
   return NextResponse.json(publicHealthPayload(databaseReachable), {
     status: databaseReachable ? 200 : 503,

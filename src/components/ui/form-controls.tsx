@@ -59,7 +59,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           aria-describedby={describedBy(id, hint, error)}
           className={cn(
             inputBase,
-            "h-11",
+            "min-h-11 py-2",
             leading && "pl-10",
             trailing && "pr-11",
             error ? "border-danger" : "border-border",
@@ -175,7 +175,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
         aria-describedby={describedBy(id, hint, error)}
         className={cn(
           inputBase,
-          "h-11 appearance-none bg-[length:16px] bg-[right_0.9rem_center] bg-no-repeat pr-10",
+          "min-h-11 appearance-none bg-[length:16px] bg-[right_0.9rem_center] bg-no-repeat py-2 pr-10",
           error ? "border-danger" : "border-border",
           className,
         )}

@@ -32,9 +32,9 @@ export const buttonVariants: Record<ButtonVariant, string> = {
  * than per-page `min-h-11` patches.
  */
 export const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-11 min-h-11 rounded-button px-3 text-small",
-  md: "h-11 min-h-11 rounded-button px-4 text-[0.9375rem]",
-  lg: "h-12 min-h-12 rounded-button px-5 text-[0.9375rem]",
+  sm: "min-h-11 rounded-button px-3 py-2 text-small",
+  md: "min-h-11 rounded-button px-4 py-2 text-[0.9375rem]",
+  lg: "min-h-12 rounded-button px-5 py-2.5 text-[0.9375rem]",
 };
 
 export interface ButtonStyleOptions {

@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 // eslint-disable-next-line no-restricted-imports
 import { platformDb } from "@/lib/db/platform";
 import expectedMigration from "@/lib/db/migration-manifest.json";
+import { probeWithin } from "@/lib/observability/health-probe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,36 +19,32 @@ const EXPECTED_MIGRATION = expectedMigration.latest;
  * the code.
  */
 export async function GET(): Promise<NextResponse> {
-  let database = false;
+  const database = await probeWithin(async () => {
+    await platformDb.$queryRaw`SELECT 1`;
+    return true;
+  }, false);
+
   let schemaReady = false;
   let migrationReady = false;
   let appliedMigration: string | null = null;
-  try {
-    await platformDb.$queryRaw`SELECT 1`;
-    database = true;
-  } catch {
-    database = false;
-  }
 
   if (database) {
     // A reachable database is not necessarily the migrated one. Checking the
     // Phase 3 tables here turns a wrong DATABASE_URL into a failed readiness
     // probe instead of a first-request 500.
-    try {
+    schemaReady = await probeWithin(async () => {
       const tables = await platformDb.$queryRaw<Array<{ post: string | null; event: string | null; announcement: string | null }>>`
         SELECT to_regclass('public."Post"')::text AS post,
                to_regclass('public."Event"')::text AS event,
                to_regclass('public."Announcement"')::text AS announcement
       `;
-      schemaReady = Boolean(tables[0]?.post && tables[0]?.event && tables[0]?.announcement);
-    } catch {
-      schemaReady = false;
-    }
+      return Boolean(tables[0]?.post && tables[0]?.event && tables[0]?.announcement);
+    }, false);
 
     // Compare the migration this build expects with the newest successfully
     // applied migration. A deployment whose migrate step did not run, or ran
     // against another database, is "behind" even when the tables exist.
-    try {
+    appliedMigration = await probeWithin<string | null>(async () => {
       const migrations = await platformDb.$queryRaw<Array<{ migration_name: string | null }>>`
         SELECT migration_name
         FROM "_prisma_migrations"
@@ -55,11 +52,9 @@ export async function GET(): Promise<NextResponse> {
         ORDER BY finished_at DESC, migration_name DESC
         LIMIT 1
       `;
-      appliedMigration = migrations[0]?.migration_name ?? null;
-      migrationReady = appliedMigration === EXPECTED_MIGRATION;
-    } catch {
-      migrationReady = false;
-    }
+      return migrations[0]?.migration_name ?? null;
+    }, null);
+    migrationReady = appliedMigration === EXPECTED_MIGRATION;
   }
 
   const adapters = adapterStatus().map(({ service, provider, mode, configured, requiredInProduction }) => ({
