@@ -241,6 +241,12 @@ export function levelsPhrase(levels: AudienceLevels): string {
   return `${sorted.slice(0, -1).join(", ")} and ${sorted[sorted.length - 1]} level`;
 }
 
+/** One Public audience label everywhere, with the university when known. */
+export function publicAudienceLabel(universityName?: string | null): string {
+  const name = universityName?.trim();
+  return name ? `Public · ${name}` : "Public";
+}
+
 /**
  * Plain-language audience label used by post, event and announcement cards,
  * drafts and the share sheet. Never invents a scope: when names are absent it
@@ -259,8 +265,9 @@ export function audienceScopeLabel(input: {
   if (input.kind === "COMMUNITY") return input.communityName ? `Community: ${input.communityName}` : "Community";
   const levels = levelsPhrase(input.levels);
   if (isPublicScope(input.path)) {
-    const uni = names.university ? `, ${names.university}` : "";
-    return input.levels.length === 0 ? "Public" : `${levels} students${uni}`;
+    return input.levels.length === 0
+      ? publicAudienceLabel(names.university)
+      : `${levels} students${names.university ? `, ${names.university}` : ""}`;
   }
   // The deepest named layer wins; the path itself carries no type labels.
   const scope =

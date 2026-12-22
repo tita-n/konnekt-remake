@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import type { DraftView } from "@/lib/posts/types";
+import { normalizeTopicTag } from "@/lib/domain/posts";
 import { ApiError, apiGet, apiPost, apiPut } from "@/lib/posts/client";
 import { retryAfterFromError } from "@/lib/read-limit";
 import { uploadPostImage, type UploadedPostImage } from "@/lib/client/post-image";
@@ -113,6 +114,7 @@ const BodyEditor = memo(function BodyEditor({
 
 interface ComposerViewer {
   id: string;
+  universityName?: string;
   fullName: string;
   username: string;
   photoUrl: string | null;
@@ -144,7 +146,7 @@ interface AdvancedAudience {
   label: string;
 }
 
-function summarizeAudience(scope: AdvancedScope | undefined, levels: number[]): string {
+function summarizeAudience(scope: AdvancedScope | undefined, levels: number[], universityName?: string): string {
   if (!scope) return "Selected students";
   const sorted = [...levels].sort((a, b) => a - b);
   const levelText =
@@ -154,7 +156,8 @@ function summarizeAudience(scope: AdvancedScope | undefined, levels: number[]): 
         ? `${sorted[0]} level`
         : `${sorted.slice(0, -1).join(", ")} and ${sorted[sorted.length - 1]} level`;
   if (scope.layer === "university") {
-    return sorted.length === 0 ? "Everyone at your university" : `${levelText} students, university-wide`;
+    const publicLabel = universityName ? `Public · ${universityName}` : "Public";
+    return sorted.length === 0 ? publicLabel : `${levelText} students, university-wide`;
   }
   return sorted.length === 0 ? `All students of ${scope.label}` : `${levelText} students of ${scope.label}`;
 }
@@ -630,6 +633,9 @@ export function Composer({
     }
     if (mode === "QUESTION") {
       if (questionTitle.trim().length < 8) return "Give your question a clear title (at least 8 characters).";
+      if (topicTag.trim() && !normalizeTopicTag(topicTag)) {
+        return "Use letters, numbers, spaces, hyphens or common punctuation (up to 40 characters).";
+      }
       if (!text.trim()) return "Add a little detail so people can help.";
     }
     if (mode === "POST" && !text.trim() && media.length === 0) return "Write something or attach an image.";
@@ -654,7 +660,7 @@ export function Composer({
         : {}),
       communityId: advancedAudience ? undefined : audience?.communityId,
       questionTitle: mode === "QUESTION" ? questionTitle : undefined,
-      topicTag: mode === "QUESTION" ? topicTag || undefined : undefined,
+      topicTag: mode === "QUESTION" ? (topicTag.trim() ? normalizeTopicTag(topicTag) ?? undefined : undefined) : undefined,
       pollOptions: mode === "POLL" ? pollOptions : undefined,
       pollDurationDays: mode === "POLL" ? pollDays : undefined,
       media,
@@ -781,7 +787,7 @@ export function Composer({
                     value={topicTag}
                     onFocus={() => setEditingTopic(true)}
                     onBlur={() => { if (topicTag.trim()) setEditingTopic(false); }}
-                    onChange={(event) => setTopicTag(event.target.value.replace(/^#/, "").slice(0, 50))}
+                    onChange={(event) => setTopicTag(event.target.value.replace(/^#/, "").slice(0, 40))}
                     placeholder={topicTag && !editingTopic ? "Change topic…" : "e.g. CSC 204"}
                     className={cn(
                       "min-h-11 rounded-[12px] border border-border bg-surface px-3.5 text-small text-fg placeholder:text-fg-subtle focus:border-accent",
@@ -789,6 +795,9 @@ export function Composer({
                     )}
                   />
                 </div>
+                <p className="mt-1 text-tiny text-fg-subtle">
+                  Letters, numbers, spaces, hyphens or common punctuation · up to 40 characters.
+                </p>
               </div>
 
               <div>
@@ -1197,7 +1206,7 @@ export function Composer({
               setAdvancedAudience({
                 path: selectedScope.path,
                 levels: advancedLevels,
-                label: summarizeAudience(selectedScope, advancedLevels),
+                label: summarizeAudience(selectedScope, advancedLevels, viewer.universityName),
               });
               setAdvancedOpen(false);
             }}
@@ -1272,7 +1281,7 @@ export function Composer({
 
           <div className="rounded-[12px] border border-border bg-surface-2 px-3 py-2.5">
             <p className="text-small font-semibold text-fg">
-              {summarizeAudience(selectedScope, advancedLevels)}
+              {summarizeAudience(selectedScope, advancedLevels, viewer.universityName)}
             </p>
             <p className="mt-0.5 text-tiny text-fg-muted">
               {reach === null ? "Estimating reach…" : `About ${reach.toLocaleString()} verified students will see this`}

@@ -16,6 +16,7 @@ import type { CreationWaitPolicy, CreationWaitSubject } from "@/lib/domain/creat
 export interface SocialViewer {
   userId: string;
   universityId: string;
+  universityName?: string;
   studentPath: StudentPath;
   departmentId: string;
   level: number;
@@ -102,6 +103,7 @@ export async function loadSocialViewer(user: SessionUser): Promise<SocialViewer 
   return {
     userId: user.id,
     universityId: user.universityId,
+    universityName: user.university.name,
     studentPath: buildStudentPathFromNode(user.universityId, department, user.level),
     departmentId: department.id,
     level: user.level,

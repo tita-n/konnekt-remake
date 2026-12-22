@@ -66,7 +66,8 @@ export function AnnouncementDetail({
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-tiny text-fg-subtle">
           <span>
             {formatEventDate(announcement.publishedAt ?? announcement.createdAt, timezone)} ·{" "}
-            {formatEventTime(announcement.publishedAt ?? announcement.createdAt, timezone)}
+            {formatEventTime(announcement.publishedAt ?? announcement.createdAt, timezone)} ·{" "}
+            {announcement.audienceLabel}
           </span>
           {announcement.editedAt ? (
             <span className="inline-flex items-center gap-1 font-semibold text-fg-muted">

@@ -32,6 +32,7 @@ export default async function ComposePage({
     <Composer
       viewer={{
         id: viewer.userId,
+        universityName: viewer.universityName,
         fullName: viewer.fullName,
         username: viewer.username,
         photoUrl: viewer.photoUrl,

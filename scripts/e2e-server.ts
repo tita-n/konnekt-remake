@@ -16,6 +16,10 @@ const child = spawn(process.execPath, [nextBin, "dev", "-p", port], {
     ...process.env,
     NODE_ENV: "development",
     E2E: "1",
+    // The suite intentionally logs the same seeded student in dozens of times.
+    // Give the in-process test limiter enough headroom while production keeps
+    // its real per-IP and per-identifier windows.
+    RATE_LIMIT_MULTIPLIER: "10",
     // Next dev restarts itself at 80% of the V8 heap limit. The full suite is
     // long enough to cross the default limit, so give the test server headroom
     // and keep one process for deterministic navigation timing.

@@ -8,7 +8,7 @@ import { Badge } from "./status-badge";
 import { FormMessage } from "@/components/auth/auth-shell";
 import { apiGet, apiPost } from "@/lib/posts/client";
 import { formatEventDate, formatEventTime } from "@/lib/domain/event-display";
-import { EVENT_CATEGORY_LABELS, eventAudienceLabel, type EventAudienceKind, type EventCategory, type EventStatus } from "@/lib/domain/events";
+import { EVENT_CATEGORY_LABELS, type EventAudienceKind, type EventCategory, type EventStatus } from "@/lib/domain/events";
 
 type ModerationEvent = {
   id: string;
@@ -21,6 +21,7 @@ type ModerationEvent = {
   organiser: string;
   organiserKind: string;
   audienceKind: EventAudienceKind;
+  audienceLabel: string;
   rsvpCount: number;
   reportCount: number;
 };
@@ -146,7 +147,7 @@ export function EventModerationConsole({
               <h2 className="mt-2 text-h3 font-bold text-fg">{event.title}</h2>
               <p className="mt-1 text-tiny text-fg-muted">
                 {event.organiser} · {formatEventDate(event.startsAt, timezone)} · {formatEventTime(event.startsAt, timezone)} ·{" "}
-                {eventAudienceLabel(event.audienceKind)} · {event.goingCount} going
+                {event.audienceLabel} · {event.goingCount} going
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link

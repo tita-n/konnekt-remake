@@ -27,7 +27,6 @@ import { cn } from "@/lib/utils";
 import { RichText } from "@/components/pulse/rich-text";
 import { formatEventDate, formatEventTime } from "@/lib/domain/event-display";
 import {
-  eventAudienceLabel,
   EVENT_CATEGORY_LABELS,
 } from "@/lib/domain/events";
 import { REPORT_REASONS, REPORT_REASON_LABELS } from "@/lib/domain/moderation";
@@ -397,7 +396,7 @@ export function EventDetail({
             </span>
             <div>
               <dt className="sr-only">Audience</dt>
-              <dd className="text-fg">{eventAudienceLabel(event.audienceKind)}</dd>
+              <dd className="text-fg">{event.audienceLabel}</dd>
             </div>
           </div>
           {event.capacity !== null ? (

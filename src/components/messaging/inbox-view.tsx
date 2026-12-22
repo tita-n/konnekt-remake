@@ -156,7 +156,7 @@ function InboxPreview({ row, userId }: { row: ConversationSummary; userId: strin
 }
 
 export function InboxView() {
-  const { userId, chats, requests, unread, mode, syncRetryAfter } = useMessaging();
+  const { userId, chats, requests, unread, syncRetryAfter } = useMessaging();
   const [box, setBox] = useState<"chats" | "requests">("chats");
   const list = box === "chats" ? chats : requests;
   const preview = box === "chats" ? chats[0] ?? null : null;
@@ -187,9 +187,6 @@ export function InboxView() {
             ]}
           />
         </div>
-        {mode === "polling" ? (
-          <p className="mt-2 text-tiny text-fg-subtle">Live updates are on polling; messages still arrive within 30 seconds.</p>
-        ) : null}
         {syncRetryAfter !== null ? (
           <p role="status" aria-live="polite" className="mt-2 text-tiny text-fg-muted">
             Inbox updates are pausing after a burst. Try again in {syncRetryAfter} second

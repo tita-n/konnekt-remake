@@ -14,27 +14,29 @@ const DISMISSED_KEY = "konnekt:push-optin-dismissed";
  * RSVP or the first message) and then explains what push is before the browser
  * prompt appears.
  */
-export function PushOptIn() {
+export function PushOptIn({ configured = false }: { configured?: boolean }) {
   const [open, setOpen] = useState(false);
   const [availability, setAvailability] = useState<PushAvailability | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
   const consider = useCallback(() => {
+    if (!configured) return;
     if (window.localStorage.getItem(DISMISSED_KEY) === "1") return;
     const state = pushAvailability();
     if (state.state === "unsupported" || state.state === "denied" || state.state === "ready") return;
     setAvailability(state);
     setOpen(true);
-  }, []);
+  }, [configured]);
 
   useEffect(() => {
+    if (!configured) return;
     const events = ["konnekt:followed", "konnekt:rsvp", "konnekt:message-sent"];
     for (const name of events) window.addEventListener(name, consider);
     return () => {
       for (const name of events) window.removeEventListener(name, consider);
     };
-  }, [consider]);
+  }, [consider, configured]);
 
   const dismiss = () => {
     window.localStorage.setItem(DISMISSED_KEY, "1");
@@ -57,6 +59,8 @@ export function PushOptIn() {
       }
     });
   };
+
+  if (!configured) return null;
 
   return (
     <BottomSheet

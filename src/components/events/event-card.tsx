@@ -3,7 +3,7 @@ import { CalendarDays, Check, Clock3, MapPin, ShieldCheck, Ticket } from "lucide
 import { Avatar } from "@/components/ui/display";
 import { cn } from "@/lib/utils";
 import { eventDateParts, formatEventTime } from "@/lib/domain/event-display";
-import { eventAudienceLabel, EVENT_CATEGORY_LABELS, type EventCategory } from "@/lib/domain/events";
+import { EVENT_CATEGORY_LABELS, type EventCategory } from "@/lib/domain/events";
 import type { SerializedEvent } from "@/lib/services/events";
 import type { EventRsvpStatus } from "@/lib/domain/events";
 
@@ -160,7 +160,7 @@ export function EventCard({
       </div>
       {!compact ? (
         <p className="sr-only">
-          Audience: {eventAudienceLabel(event.audienceKind)}. {event.live ? "Happening now." : ""}
+          Audience: {event.audienceLabel}. {event.live ? "Happening now." : ""}
         </p>
       ) : null}
     </article>

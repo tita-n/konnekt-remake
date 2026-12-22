@@ -3,9 +3,11 @@
 import { Check, Share2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/providers/toast-provider";
 
 export function ShareProfileButton({ username }: { username: string }) {
   const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
 
   async function share() {
     const url = `${window.location.origin}/profile/${username}`;
@@ -20,6 +22,7 @@ export function ShareProfileButton({ username }: { username: string }) {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
+      toast({ title: "Link copied", description: "Share this profile link with a classmate." });
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       window.prompt("Copy this profile link", url);

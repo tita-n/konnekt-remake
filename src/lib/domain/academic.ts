@@ -1,3 +1,4 @@
+import { publicAudienceLabel } from "./audience";
 /**
  * Audience model — the data primitive Phase 1's posts and communities build on.
  *
@@ -25,6 +26,7 @@ export interface AcademicRef {
 
 export interface StudentPathInput {
   universityId: string;
+  universityName?: string | null;
   college?: AcademicRef | null;
   faculty?: AcademicRef | null;
   department: AcademicRef;
@@ -98,7 +100,7 @@ export function audienceOptionsFor(input: StudentPathInput, labels: UniversityLa
   const university: Audience = {
     id: `university:${input.universityId}`,
     scope: "university",
-    label: "Everyone at my university",
+    label: publicAudienceLabel(input.universityName),
     path: [path[0]!],
   };
 

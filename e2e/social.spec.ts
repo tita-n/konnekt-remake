@@ -59,7 +59,7 @@ test.describe("audiences and the Pulse product", () => {
 
     const publicMarker = `E2E public ${Date.now()}`;
     await switchUser(page, STUDENT);
-    const publicPost = await createPost(page, publicMarker, "Everyone at my university");
+    const publicPost = await createPost(page, publicMarker, "Public · Nova University");
 
     await switchUser(page, OTHER_COLLEGE);
     await page.goto(`/p/${publicPost}`, { waitUntil: "networkidle" });
@@ -146,7 +146,7 @@ test.describe("audiences and the Pulse product", () => {
 
     await switchUser(page, STUDENT);
     await page.goto("/profile/aisha_bello", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: /could not be found/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible();
 
     // Blocks are durable; remove it so later specs and reruns start clean.
     await switchUser(page, LEVELMATE);

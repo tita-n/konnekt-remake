@@ -1,5 +1,5 @@
 import { canSee, type StudentPath } from "./academic";
-import { canSeeAudience, isPublicScope } from "./audience";
+import { canSeeAudience, isPublicScope, publicAudienceLabel } from "./audience";
 
 /**
  * Prisma filter for academic/public events this viewer may see. Community
@@ -229,11 +229,16 @@ function announcementPathIsInUniversity(
 export function eventAudienceLabel(
   kind: EventAudienceKind,
   labels: { college?: string; faculty?: string; department?: string } = {},
-  names: { college?: string | null; faculty?: string | null; department?: string | null } = {},
+  names: {
+    university?: string | null;
+    college?: string | null;
+    faculty?: string | null;
+    department?: string | null;
+  } = {},
 ): string {
   switch (kind) {
     case "PUBLIC":
-      return "Everyone at my university";
+      return publicAudienceLabel(names.university);
     case "COLLEGE":
       return names.college ? `${labels.college ?? "College"}: ${names.college}` : (labels.college ?? "My college");
     case "FACULTY":

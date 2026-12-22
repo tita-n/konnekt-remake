@@ -13,6 +13,7 @@ import {
   DAILY_EVENT_LIMIT,
   EVENT_PAGE_SIZE,
   eventAllowsOutsideSharing,
+  eventAudienceLabel,
   eventCategoryColor,
   eventPermissions,
   eventTitleError,
@@ -140,7 +141,7 @@ export function parseMaterialChanges(value: Prisma.JsonValue): MaterialChange[] 
   });
 }
 
-export function serializeEvent(row: EventRow) {
+export function serializeEvent(row: EventRow, universityName?: string | null) {
   return {
     id: row.id,
     title: row.title,
@@ -166,6 +167,7 @@ export function serializeEvent(row: EventRow) {
     waitlistCount: row.waitlistCount,
     checkedInCount: row.checkedInCount,
     audienceKind: row.audienceKind,
+    audienceLabel: eventAudienceLabel(row.audienceKind, {}, { university: universityName }),
     audiencePath: row.audiencePath,
     audienceLevels: row.audienceLevels,
     organiserKind: row.organiserKind,
@@ -414,7 +416,7 @@ export async function listEvents(viewer: SocialViewer, options: EventListOptions
 
   const happeningNow = happeningRows
     .filter((row) => viewerCanSeeRow(viewer, row, { relationships, communityAccess }))
-    .map(serializeEvent);
+    .map((row) => serializeEvent(row, viewer.universityName));
 
   const viewerState: Record<string, EventViewerState> = {};
   for (const row of finalRows) {
@@ -435,7 +437,7 @@ export async function listEvents(viewer: SocialViewer, options: EventListOptions
   }
 
   return {
-    events: finalRows.map((row) => ({ ...serializeEvent(row), attendeePreview: previewByEvent.get(row.id) ?? [] })),
+    events: finalRows.map((row) => ({ ...serializeEvent(row, viewer.universityName), attendeePreview: previewByEvent.get(row.id) ?? [] })),
     viewer: viewerState,
     nextCursor: rows.length > limit ? page[page.length - 1]?.startsAt.toISOString() ?? null : null,
     happeningNow,
@@ -630,7 +632,7 @@ export async function getEventDetail(
   }
 
   return {
-    event: serializeEvent(row),
+    event: serializeEvent(row, viewer.universityName),
     viewer: {
       status: (rsvp?.status as EventRsvpStatus | undefined) ?? null,
       hasTicket: Boolean(ticket),
@@ -730,7 +732,7 @@ export async function getMyEvents(
 
   return {
     events: filtered.map((event) => ({
-      ...serializeEvent(event as EventRow),
+      ...serializeEvent(event as EventRow, viewer.universityName),
       rsvpStatus: event.rsvpStatus,
       hasTicket: ticketIds.has(event.id),
     })),

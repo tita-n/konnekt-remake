@@ -180,6 +180,23 @@ export function normalizeTag(input: string): string | null {
   return /^[\p{L}\p{N}_]{1,50}$/u.test(tag) ? tag : null;
 }
 
+/**
+ * Topic tags are human labels ("CSC 301", "ENG-101", "Intro to Law"), not
+ * hashtags: keep letters (including marks), numbers, spaces and common
+ * punctuation, collapse runs of whitespace, and cap the length. Unsafe markup
+ * characters and symbols are rejected rather than stripped.
+ */
+export function normalizeTopicTag(input: string): string | null {
+  const tag = input
+    .normalize("NFKC")
+    .trim()
+    .replace(/^#+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!tag || tag.length > 40) return null;
+  return /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} &+.,'’()\/-]*$/u.test(tag) ? tag : null;
+}
+
 export function normalizeBody(body: string): string {
   return body
     .normalize("NFKC")

@@ -8,6 +8,7 @@ import { emptyFormState } from "@/lib/action-state";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/auth-shell";
 import { enablePush, pushAvailability, type PushAvailability } from "@/lib/push/client";
+import { pushControlsVisible, pushSectionVisible } from "@/lib/domain/push-capability";
 import {
   sendTestNotificationAction,
   updateNotificationSettingsAction,
@@ -50,10 +51,7 @@ export function NotificationSettings({
   }, []);
 
   const enable = () => {
-    if (!push.publicKey) {
-      setPushError("Push isn't configured on this deployment yet.");
-      return;
-    }
+    if (!push.publicKey) return;
     startPush(async () => {
       const result = await enablePush(push.publicKey!);
       if (result.ok) {
@@ -67,70 +65,68 @@ export function NotificationSettings({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-card border border-border bg-surface p-4">
-        <h2 className="text-h3 text-fg">Push on this device</h2>
-        <p className="mt-1 text-small text-fg-muted">
-          Push is optional. In-app notifications always arrive while you are signed in, even when push is off.
-        </p>
-        <div className="mt-3 flex items-start gap-3 rounded-button border border-border bg-surface-2/60 p-3">
-          <Smartphone aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-accent-ink" />
-          <div className="min-w-0 flex-1">
-            {!push.configured ? (
-              <p className="text-small text-fg-muted">Push isn&apos;t configured on this deployment yet. In-app only.</p>
-            ) : availability?.state === "ios-needs-install" ? (
-              <div>
-                <p className="text-small font-semibold text-fg">Add Konnekt to your Home Screen</p>
-                <p className="mt-1 text-small text-fg-muted">{availability.reason}</p>
-              </div>
-            ) : availability?.state === "denied" ? (
-              <p className="text-small text-fg-muted">{availability.reason}</p>
-            ) : availability?.state === "unsupported" ? (
-              <p className="text-small text-fg-muted">{availability.reason}</p>
-            ) : (
-              <>
-                <p className="text-small font-semibold text-fg">
-                  {devices > 0 ? `Push is on for ${devices} ${devices === 1 ? "device" : "devices"}` : "Push is off"}
+      {pushSectionVisible(push.configured) ? (
+        <section className="rounded-card border border-border bg-surface p-4">
+          <h2 className="text-h3 text-fg">Push on this device</h2>
+          <p className="mt-1 text-small text-fg-muted">
+            Push is optional. In-app notifications always arrive while you are signed in, even when push is off.
+          </p>
+          <div className="mt-3 flex items-start gap-3 rounded-button border border-border bg-surface-2/60 p-3">
+            <Smartphone aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-accent-ink" />
+            <div className="min-w-0 flex-1">
+              {availability?.state === "ios-needs-install" ? (
+                <div>
+                  <p className="text-small font-semibold text-fg">Add Konnekt to your Home Screen</p>
+                  <p className="mt-1 text-small text-fg-muted">{availability.reason}</p>
+                </div>
+              ) : availability?.state === "denied" || availability?.state === "unsupported" ? (
+                <p className="text-small text-fg-muted">{availability.reason}</p>
+              ) : (
+                <>
+                  <p className="text-small font-semibold text-fg">
+                    {devices > 0 ? `Push is on for ${devices} ${devices === 1 ? "device" : "devices"}` : "Push is off"}
+                  </p>
+                  <p className="mt-1 text-small text-fg-muted">
+                    We ask only when you choose to turn it on. You can turn it off here or in your browser settings.
+                  </p>
+                </>
+              )}
+              {pushControlsVisible(push.configured, availability?.state) ? (
+                <Button className="mt-3" size="sm" loading={pushBusy} onClick={enable} leftIcon={<Bell aria-hidden="true" className="size-4" />}>
+                  {devices > 0 ? "Add this device" : "Enable push"}
+                </Button>
+              ) : null}
+              {pushError ? (
+                <p role="alert" className="mt-2 text-small text-danger">
+                  {pushError}
                 </p>
-                <p className="mt-1 text-small text-fg-muted">
-                  We ask only when you choose to turn it on. You can turn it off here or in your browser settings.
-                </p>
-              </>
-            )}
-            {push.configured && availability?.state !== "ios-needs-install" && availability?.state !== "denied" && availability?.state !== "unsupported" ? (
-              <Button className="mt-3" size="sm" loading={pushBusy} onClick={enable} leftIcon={<Bell aria-hidden="true" className="size-4" />}>
-                {devices > 0 ? "Add this device" : "Enable push"}
+              ) : null}
+            </div>
+          </div>
+          {pushControlsVisible(push.configured, availability?.state) ? (
+            <div className="mt-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  startPush(async () => {
+                    const result = await sendTestNotificationAction();
+                    setTestMessage(result.error ?? result.message ?? null);
+                  });
+                }}
+              >
+                Send me a test notification
               </Button>
-            ) : null}
-            {pushError ? (
-              <p role="alert" className="mt-2 text-small text-danger">
-                {pushError}
-              </p>
-            ) : null}
-          </div>
-        </div>
-        {push.configured ? (
-          <div className="mt-3">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                startPush(async () => {
-                  const result = await sendTestNotificationAction();
-                  setTestMessage(result.error ?? result.message ?? null);
-                });
-              }}
-            >
-              Send me a test notification
-            </Button>
-            <p className="mt-1 text-tiny text-fg-subtle">Up to five test pushes a day.</p>
-            {testMessage ? (
-              <p role="status" className="mt-1 text-small text-fg-muted">
-                {testMessage}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
+              <p className="mt-1 text-tiny text-fg-subtle">Up to five test pushes a day.</p>
+              {testMessage ? (
+                <p role="status" className="mt-1 text-small text-fg-muted">
+                  {testMessage}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <form action={action} className="space-y-5">
         <section className="rounded-card border border-border bg-surface p-4">
