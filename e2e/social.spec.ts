@@ -146,7 +146,7 @@ test.describe("audiences and the Pulse product", () => {
 
     await switchUser(page, STUDENT);
     await page.goto("/profile/aisha_bello", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: /could not be found/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible();
 
     // Blocks are durable; remove it so later specs and reruns start clean.
     await switchUser(page, LEVELMATE);

@@ -159,7 +159,7 @@ test.describe("Events and the official channel", () => {
     await switchUser(page, OTHER_COLLEGE);
     const outsider = await page.goto("/events/e2e-event-community", { waitUntil: "networkidle" });
     expect(outsider?.status()).toBe(404);
-    await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible();
   });
 
   test("a departmental announcement is hidden from another department", async ({ page }) => {

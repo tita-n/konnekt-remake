@@ -103,11 +103,13 @@ test.describe("Fix Pack 3 small functional bugs", () => {
     await expect(page.getByRole("status").getByText("Link copied")).toBeVisible();
 
     await page.goto("/profile/ngozi_eze", { waitUntil: "networkidle" });
-    const follow = page.getByRole("button", { name: "Follow", exact: true });
-    if (await follow.isVisible().catch(() => false)) {
-      await follow.click();
-      await expect(page.getByRole("button", { name: "Following", exact: true })).toBeVisible();
+    const followingNow = page.getByRole("button", { name: "Following", exact: true });
+    if (await followingNow.isVisible().catch(() => false)) {
+      await followingNow.click();
+      await expect(page.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
     }
+    await page.getByRole("button", { name: "Follow", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Following", exact: true })).toBeVisible();
     await switchUser(page, OTHER_DEPT);
     await page.goto("/notifications", { waitUntil: "networkidle" });
     await expect(page.getByText(/@chinedu_okafor/).first()).toBeVisible({ timeout: 30_000 });
