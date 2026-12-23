@@ -1304,3 +1304,14 @@ and preserves append-only audit history by retaining and reporting any fixture
 user that has become an audit actor (or a fixture university that still has
 other users). The approval script now accepts arbitrary actions so QA actions
 are labelled instead of being logged as deploy/recovery.
+
+## Fix Pack 3 — E2E deflake
+
+**Transient dev-server restarts are absorbed by a local proxy.** Next dev
+restarts its child when V8 heap usage passes 80% of the limit; the long suite
+reaches that threshold and otherwise produced connection-refused/reset retry
+flakes and occasional red runs. `scripts/e2e-server.ts` keeps Next on an
+internal port and serves the public Playwright port through a retrying proxy:
+reads and safe methods retry during the restart window, writes retry only on
+`ECONNREFUSED` (never reached Next) so a processed write cannot duplicate.
+Playwright retries remain enabled as a last resort, not the fix.

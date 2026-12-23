@@ -419,3 +419,66 @@ only and no platform admin; integration `tests/integration/staging-qa.test.ts`
 asserts staging refusal, exact seeded/reused counts, no duplicate roles/content,
 sealed TOTP, live/full-waitlist events, cleanup counts, second cleanup zero and
 append-only counts-only audit metadata without secrets.
+
+## 9. E2E flakes — reproduces: YES
+
+**Evidence (before fix).** CI artifacts from the five green E2E runs before
+this fix (`50923478346`, `50928138774`, `51151928576`, `51155997479`,
+`51205894912`) each reported **1 flaky test** (retry passed), and earlier runs
+failed outright (`50923935428`: 6 unexpected, `50912631909`: 1 unexpected,
+`50914504661`: 1 unexpected; `51156034920`: 1 unexpected). The failure logs show Next dev logging “Server is approaching the
+used memory threshold, restarting...” mid-suite, followed by
+`ERR_CONNECTION_REFUSED`, `ERR_CONNECTION_RESET` or `ERR_EMPTY_RESPONSE` on
+`page.goto`/`page.reload` in otherwise unrelated tests (Pulse filter, direct
+message reload, event navigation, notifications).
+
+**Fix.** `scripts/e2e-server.ts` now runs Next dev on the internal port and
+puts a small proxy on the Playwright port. During a dev-server restart the
+proxy waits and retries instead of surfacing the transient connection error;
+safe reads retry, and writes retry only when the connection was refused (never
+reached Next), so processed writes are not duplicated. Next keeps its raised
+heap headroom. Also hardened the PR #100 `/events` navigation to retry only
+transient reset/refused errors and wait for DOM instead of network idle.
+
+**Regression evidence (after fix).** CI E2E run `51213715057` on PR #102
+reported **88 expected, 0 unexpected, 0 flaky** through the proxy (compared
+with 1 flaky in each of the five prior green runs). The suite remains enabled
+with retries still available as a last resort; no tests were skipped or
+weakened.
+
+## 10. Verification and final status
+
+**Clean gates.** Typecheck, lint, unit and integration, migrations, authority,
+invariants, dead links, branding, no-mock-db, test floor, production security
+invariants, dependency audit, Lighthouse, performance budgets, secret scan,
+UI-only guard and Playwright E2E all passed on the PR branch runs used for
+each merge. Final local checks after the last edit: `npx tsc --noEmit`,
+`npx eslint` on changed files, `npm run check:links`, unit floor 1105 and
+integration floor 197, with the E2E floor at 88.
+
+**UI-agent handoffs.** No UI-agent-owned `ui/` branch was modified. The only
+visual behaviour changes are the Fix Pack 3 functional fixes already recorded
+above; no new routes were added, so `design/audit-routes.json` did not need a
+new route entry.
+
+**Unresolved external blocker.** Staging Deploy remains blocked outside this
+codebase because the Vercel Production environment is missing the required
+variable names `NOTIFICATION_DISPATCH_SECRET`, `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`,
+`SENTRY_INGEST_HOST` and `SECURITY_CONTACT_EMAIL`; the Deploy validation step
+fails before touching Vercel. Add those names/values in Vercel Production and
+the matching GitHub `staging` secrets, then rerun Deploy. `check:env -- staging`
+and the staging DB consistency check passed.
+
+**Exact operator steps for §8.** Run **Staging bootstrap** once, add
+`STAGING_QA_PASSWORD` (12+ chars) and `STAGING_QA_TOTP_SECRET` (base32, 20+
+bytes) to the GitHub `staging` environment, add `DEPLOY_APPROVERS` at repo
+level if not already set, then dispatch **Staging QA fixtures** with
+`environment=staging`, `confirm=fixtures` and approve the issue code. Run
+**Staging QA cleanup** with `environment=staging`, `confirm=cleanup` and
+approve its code after QA. Full details and the fixture inventory are in
+`docs/STAGING.md` §14.
+
+**Stop.** Fix Pack 3 is complete through §9; Campus Voice was not started.
+Staging deployment confirmation remains pending the external environment
+values above.
