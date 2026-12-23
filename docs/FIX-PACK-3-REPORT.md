@@ -386,3 +386,36 @@ colour.
 height, minimum height + padding present), `tests/unit/site-seo.test.ts`
 (site helpers), and Playwright `e2e/fixpack3-ops.spec.ts` (event share metadata
 and image route use the deployment host, not `konnekt.app`).
+
+## 8. Staging QA fixture workflows — reproduces: YES
+
+**Evidence (before fix).** Clean profile and workflow inventory: staging had
+bootstrap, announcement, deploy and verification workflows but no guarded
+fixture creator or cleanup workflow. `scripts/staging-qa-fixtures.ts`,
+`scripts/staging-qa-cleanup.ts` and their `workflow_dispatch` definitions did
+not exist, so QA could not create labelled students A-D, the second Lakeside
+university, staff roles including a TOTP university admin, communities,
+ICT Office announcements, live/full-waitlist events and posts repeatably, nor
+remove them with counts-only audited cleanup.
+
+**Fix.** Add `scripts/staging-qa-lib.ts` with staging guards, idempotent
+deterministic fixture upserts, argon2 password hashing from
+`STAGING_QA_PASSWORD`, sealed MFA for `STAGING_QA_TOTP_SECRET`, idempotent
+cleanup of fixture-created and `QA-` titled data, and counts-only audit rows
+(`staging.qa_fixtures`, `staging.qa_cleanup`). No platform admin is created.
+Fixture emails use synthetic `@qa.konnekt.test` addresses and no fixture run
+sends mail; any mail triggered while using the accounts follows the staging
+`EMAIL_REDIRECT_TO` safety net. Add manual workflows
+`.github/workflows/staging-qa-fixtures.yml` and
+`.github/workflows/staging-qa-cleanup.yml`, both hard-guarded to exact
+`staging`, confirmation inputs, `environment: staging`, and the existing
+one-time-code approval issue gate (`DEPLOY_APPROVERS`) extended to label
+`qa-fixtures`/`qa-cleanup` actions. Document secrets and exact operator steps
+in `docs/STAGING.md` §14.
+
+**Regression tests.** Unit `tests/unit/staging-qa-workflows.test.ts` asserts
+manual-only, staging guards, confirmation, approval gate, documented secrets
+only and no platform admin; integration `tests/integration/staging-qa.test.ts`
+asserts staging refusal, exact seeded/reused counts, no duplicate roles/content,
+sealed TOTP, live/full-waitlist events, cleanup counts, second cleanup zero and
+append-only counts-only audit metadata without secrets.

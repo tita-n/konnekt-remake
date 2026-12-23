@@ -1288,3 +1288,19 @@ turns into the documented 503 before an external monitor times out.
 **Controls grow with text scaling.** Buttons, inputs, selects and bottom-tab
 items use minimum heights and padding instead of fixed heights, so labels are
 not clipped at 200% text zoom.
+
+## Fix Pack 3 — staging QA fixtures
+
+**QA fixtures live only behind guarded manual staging workflows.** The
+fixture and cleanup scripts refuse anything except `DEPLOY_ENVIRONMENT=staging`
+and production markers, use deterministic `QA-`/`qa-`/`@qa.konnekt.test`
+markers, and reuse the existing one-time-code approval issue gate
+(`DEPLOY_APPROVERS`) plus `environment: staging`. Fixture creation is
+idempotent, never creates a platform admin, never prints credentials/TOTP
+secrets or emails, and sends no email; fixture accounts use synthetic addresses,
+while staged app mail remains redirected by `EMAIL_REDIRECT_TO`. Cleanup removes
+fixture-created and `QA-` titled rows, is idempotent, prints/audits counts only,
+and preserves append-only audit history by retaining and reporting any fixture
+user that has become an audit actor (or a fixture university that still has
+other users). The approval script now accepts arbitrary actions so QA actions
+are labelled instead of being logged as deploy/recovery.
