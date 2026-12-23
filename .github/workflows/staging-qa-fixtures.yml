@@ -1,0 +1,132 @@
+name: Staging QA fixtures
+
+# Manual, staging-only, approval-gated and idempotent. Creates the documented
+# staging QA data without any platform admin. Never prints a password, TOTP
+# secret or other value. Refuses every environment except exact staging.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Deployment environment (must be staging)
+        type: string
+        default: staging
+        required: true
+      confirm:
+        description: Type "fixtures" to confirm
+        type: string
+        required: true
+
+concurrency:
+  group: staging-qa-fixtures
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Guard staging QA fixture request
+    if: github.event.inputs.environment == 'staging'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require exact staging and explicit confirmation
+        env:
+          REQUESTED_ENVIRONMENT: ${{ github.event.inputs.environment }}
+          CONFIRM: ${{ github.event.inputs.confirm }}
+        run: |
+          set -euo pipefail
+          if [ "$REQUESTED_ENVIRONMENT" != "staging" ]; then
+            echo "::error::Refusing staging QA fixtures for '$REQUESTED_ENVIRONMENT'."
+            exit 1
+          fi
+          if [ "$CONFIRM" != "fixtures" ]; then
+            echo "::error::Refusing: type 'fixtures' in the confirmation field."
+            exit 1
+          fi
+
+  approval:
+    name: Request and await human approval
+    needs: guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+    env:
+      APPROVAL_WINDOW_MINUTES: "30"
+      DEPLOY_APPROVERS: ${{ vars.DEPLOY_APPROVERS }}
+      RELEASE_REF: staging-qa-fixtures
+      RELEASE_SHA: ${{ github.sha }}
+    outputs:
+      approver: ${{ steps.wait.outputs.approver }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Open the approval issue with a one-time code
+        id: request
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >-
+          node scripts/deploy-approval.mjs request
+          --environment=staging
+          --action=qa-fixtures
+          --ref="$RELEASE_REF"
+          --commit="$RELEASE_SHA"
+      - name: Wait for an approve comment from an allowed account
+        id: wait
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >-
+          node scripts/deploy-approval.mjs wait
+          --environment=staging
+          --action=qa-fixtures
+          --ref="$RELEASE_REF"
+          --commit="$RELEASE_SHA"
+          --issue="${{ steps.request.outputs.issue }}"
+          --code="${{ steps.request.outputs.code }}"
+          --deadline="${{ steps.request.outputs.deadline }}"
+          --requested-at="${{ steps.request.outputs.requested_at }}"
+
+  fixtures:
+    name: Create staging QA fixtures
+    needs: [guard, approval]
+    if: github.event.inputs.environment == 'staging'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: staging
+    env:
+      DEPLOY_ENVIRONMENT: staging
+      APP_URL: ${{ secrets.APP_URL }}
+      DATABASE_URL: ${{ secrets.DIRECT_URL }}
+      AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+      EMAIL_REDIRECT_TO: ${{ secrets.EMAIL_REDIRECT_TO }}
+      STAGING_QA_PASSWORD: ${{ secrets.STAGING_QA_PASSWORD }}
+      STAGING_QA_TOTP_SECRET: ${{ secrets.STAGING_QA_TOTP_SECRET }}
+    steps:
+      - name: Refuse anything except staging
+        env:
+          REQUESTED_ENVIRONMENT: ${{ github.event.inputs.environment }}
+        run: |
+          set -euo pipefail
+          if [ "$REQUESTED_ENVIRONMENT" != "staging" ]; then
+            echo "::error::Refusing staging QA fixtures for '$REQUESTED_ENVIRONMENT'."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Apply Prisma migrations with the unpooled URL
+        env:
+          DATABASE_URL: ${{ secrets.DIRECT_URL }}
+        run: npx prisma migrate deploy
+      - name: Create idempotent staging QA fixtures
+        env:
+          NODE_ENV: production
+        run: npx tsx scripts/staging-qa-fixtures.ts

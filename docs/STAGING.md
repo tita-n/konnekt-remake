@@ -117,6 +117,17 @@ Smoke-only (optional):
 - `SMOKE_PRIVATE_MARKER` — a body/author string that must never appear in public HTML.
 - `VERCEL_AUTOMATION_BYPASS_SECRET` — only if deployment protection is enabled.
 
+Staging QA fixtures (only for the guarded QA fixture workflows):
+
+- `STAGING_QA_PASSWORD` — at least 12 characters; shared password for the synthetic QA accounts.
+- `STAGING_QA_TOTP_SECRET` — a base32 TOTP secret of at least 20 bytes; enrolled for the QA university admin.
+
+Put both values only in the GitHub `staging` environment, never in Vercel, and
+never paste them into chat or logs. The fixture workflow prints counts only.
+The QA fixture accounts use synthetic `@qa.konnekt.test` addresses; creating
+them sends no email, and any mail triggered while using the accounts is still
+redirected by `EMAIL_REDIRECT_TO`.
+
 The workflow first installs dev dependencies (the validator needs `tsx`), then runs `check:env`, checks every required Vercel variable **name**, applies migrations with `DIRECT_URL`, and deploys with `vercel deploy --prod` so Vercel builds remotely with its Sensitive Production variables injected. It never pulls values onto the runner. Then it runs the smoke test against the public `APP_URL`, not the protected deployment URL. `check:env` reports all missing or malformed variables in one pass and never prints a value. A failed step fails the deployment run.
 
 ## 6. Email deliverability (SPF and DKIM)
@@ -227,6 +238,68 @@ Run **Staging verification** manually with the staging URL. It has three jobs:
 
 It never prints a secret, signed URL, email address or token. Turnstile cannot
 be completed by a bot; do one real-browser sign-up manually.
+
+## 14. Staging QA fixtures
+
+Two manual workflows create and remove the repeatable pre-pilot QA data. Both
+are `workflow_dispatch` only, hard-guarded to `environment: staging`, refuse any
+other environment or production marker, and use the same one-time-code human
+approval gate as the elevated workflows (open the approval issue and comment
+its code from an account in `DEPLOY_APPROVERS`; approve the GitHub environment
+review too if one is configured). Neither workflow creates a platform admin.
+
+### Setup
+
+1. Run **Staging bootstrap** first so Nova University exists.
+2. Add `STAGING_QA_PASSWORD` (12+ characters) and `STAGING_QA_TOTP_SECRET`
+   (base32, 20+ bytes) to the GitHub `staging` environment. Generate the TOTP
+   secret with `openssl rand -base64 32` converted to base32 with an
+   authenticator-compatible encoder, or copy the standard base32 secret shown
+   by your authenticator app's manual setup. Do not reuse production secrets.
+3. Confirm `DIRECT_URL`, `AUTH_SECRET`, `APP_URL` and `EMAIL_REDIRECT_TO` exist
+   in the `staging` environment and that `DEPLOY_APPROVERS` is set at repository
+   level.
+
+### Create fixtures
+
+Run **Staging QA fixtures** with `environment=staging` and `confirm=fixtures`.
+The workflow prepares migrations and idempotently creates:
+
+- Students A-D: `QA- Student A` ... `QA- Student D`
+  (`qa-student-a@qa.konnekt.test`, ..., `qa-student-d@qa.konnekt.test`).
+- `QA- Reviewer`, `QA- Moderator` and `QA- College 1 Officer` at Nova; the
+  officer is scoped to Nova's first root college.
+- `QA- University Admin` at Nova with the sealed TOTP secret from
+  `STAGING_QA_TOTP_SECRET` and the `UNIVERSITY_ADMIN` role.
+- A second tenant, `QA- Lakeside University` (`qa-lakeside-university`), with
+  its own College 1 / Faculty of Science / Computer Science tree.
+- Four communities (`QA- Community 1` ... `QA- Community 4`) with the QA
+  students as members.
+- The `ICT Office` official account (`qa-ict-office`) with two published
+  `QA-` announcements, one critical.
+- Six `QA-` events, including one live now and one full event with a waitlist,
+  plus community, official-account, sports and seminar events.
+- Six `QA-` posts, including two community posts.
+
+All QA users share `STAGING_QA_PASSWORD`; the password is hashed with argon2 and
+never printed or stored in plaintext. Rerunning updates the same rows, keeps the
+same memberships and RSVPs, and does not duplicate roles, content or audit rows
+(it appends one `staging.qa_fixtures` audit entry per run).
+
+### Clean up fixtures
+
+Run **Staging QA cleanup** with `environment=staging` and `confirm=cleanup` after
+the QA pass. It idempotently deletes fixture-created rows and `QA-` titled data:
+posts, announcements, the ICT Office fixture account, events, communities, QA
+users, QA-created academic nodes and the Lakeside fixture university. It prints
+and audits counts only (`staging.qa_cleanup`); no email, password, token or URL
+is printed. Audit logs are append-only, so a QA user that has become the actor
+of an audit row is retained and reported as a count, along with a fixture
+university that still has other users; this preserves the audit invariant. Run
+it again to confirm zero deleted rows.
+
+Both workflows never touch real staging tenants or data without the fixture
+markers, and never print or commit secrets.
 
 ## What you must do by hand (minimum)
 

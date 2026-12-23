@@ -95,6 +95,16 @@ function requireContext() {
   if (!token || !repository) fail("GITHUB_TOKEN and GITHUB_REPOSITORY are required.");
 }
 
+function actionLabel(action) {
+  if (action === "recovery") return "recovery";
+  if (action === "deploy") return "deploy";
+  return action.replace(/[-_]+/g, " ").replace(/[^a-z0-9 ]/gi, "").trim() || "action";
+}
+
+function capitalise(value) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
 function allowlist() {
   const { approvers, invalid } = parseApprovers(process.env.DEPLOY_APPROVERS ?? "");
   if (invalid.length > 0) {
@@ -113,7 +123,7 @@ async function request() {
   const approvers = allowlist();
   const environment = args.environment || "production";
   const action = args.action || (environment === "production" ? "deploy" : "recovery");
-  const label = action === "recovery" ? "recovery" : "deploy";
+  const label = actionLabel(action);
   const ref = args.ref || "unknown";
   const commit = args.commit || "unknown";
   const windowMinutes = Number(process.env.APPROVAL_WINDOW_MINUTES || DEFAULT_APPROVAL_WINDOW_MINUTES);
@@ -172,7 +182,7 @@ async function wait() {
   const deadline = Number(args.deadline);
   const environment = args.environment || "production";
   const action = args.action || (environment === "production" ? "deploy" : "recovery");
-  const label = action === "recovery" ? "recovery" : "deploy";
+  const label = actionLabel(action);
   const ref = args.ref || "unknown";
   const commit = args.commit || "unknown";
   if (!issue || !code || !Number.isFinite(deadline)) {
@@ -202,7 +212,7 @@ async function wait() {
         body: JSON.stringify({
           body: [
             LOG_MARKER,
-            `### ${label === "recovery" ? "Recovery" : "Deploy"} log entry`,
+            `### ${capitalise(label)} log entry`,
             "",
             "```json",
             JSON.stringify(entry),

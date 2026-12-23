@@ -1,0 +1,123 @@
+name: Staging QA cleanup
+
+# Manual, staging-only, approval-gated and idempotent. Removes fixture-created
+# rows and QA- titled staging data. Prints counts only and never prints values.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Deployment environment (must be staging)
+        type: string
+        default: staging
+        required: true
+      confirm:
+        description: Type "cleanup" to confirm
+        type: string
+        required: true
+
+concurrency:
+  group: staging-qa-cleanup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Guard staging QA cleanup request
+    if: github.event.inputs.environment == 'staging'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require exact staging and explicit confirmation
+        env:
+          REQUESTED_ENVIRONMENT: ${{ github.event.inputs.environment }}
+          CONFIRM: ${{ github.event.inputs.confirm }}
+        run: |
+          set -euo pipefail
+          if [ "$REQUESTED_ENVIRONMENT" != "staging" ]; then
+            echo "::error::Refusing staging QA cleanup for '$REQUESTED_ENVIRONMENT'."
+            exit 1
+          fi
+          if [ "$CONFIRM" != "cleanup" ]; then
+            echo "::error::Refusing: type 'cleanup' in the confirmation field."
+            exit 1
+          fi
+
+  approval:
+    name: Request and await human approval
+    needs: guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+    env:
+      APPROVAL_WINDOW_MINUTES: "30"
+      DEPLOY_APPROVERS: ${{ vars.DEPLOY_APPROVERS }}
+      RELEASE_REF: staging-qa-cleanup
+      RELEASE_SHA: ${{ github.sha }}
+    outputs:
+      approver: ${{ steps.wait.outputs.approver }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Open the approval issue with a one-time code
+        id: request
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >-
+          node scripts/deploy-approval.mjs request
+          --environment=staging
+          --action=qa-cleanup
+          --ref="$RELEASE_REF"
+          --commit="$RELEASE_SHA"
+      - name: Wait for an approve comment from an allowed account
+        id: wait
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >-
+          node scripts/deploy-approval.mjs wait
+          --environment=staging
+          --action=qa-cleanup
+          --ref="$RELEASE_REF"
+          --commit="$RELEASE_SHA"
+          --issue="${{ steps.request.outputs.issue }}"
+          --code="${{ steps.request.outputs.code }}"
+          --deadline="${{ steps.request.outputs.deadline }}"
+          --requested-at="${{ steps.request.outputs.requested_at }}"
+
+  cleanup:
+    name: Remove staging QA fixtures
+    needs: [guard, approval]
+    if: github.event.inputs.environment == 'staging'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: staging
+    env:
+      DEPLOY_ENVIRONMENT: staging
+      APP_URL: ${{ secrets.APP_URL }}
+      DATABASE_URL: ${{ secrets.DIRECT_URL }}
+    steps:
+      - name: Refuse anything except staging
+        env:
+          REQUESTED_ENVIRONMENT: ${{ github.event.inputs.environment }}
+        run: |
+          set -euo pipefail
+          if [ "$REQUESTED_ENVIRONMENT" != "staging" ]; then
+            echo "::error::Refusing staging QA cleanup for '$REQUESTED_ENVIRONMENT'."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Remove idempotent staging QA fixtures
+        env:
+          NODE_ENV: production
+        run: npx tsx scripts/staging-qa-cleanup.ts
