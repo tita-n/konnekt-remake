@@ -325,3 +325,64 @@ SegmentedControl.
 asserts exactly one theme control per option and no segmented group; Playwright
 `e2e/fixpack3.spec.ts` asserts the three theme buttons are the only theme
 controls on the page.
+
+
+## 5. SEO and public social metadata — reproduces: YES
+
+**Evidence (before fix).** Clean browser context against the app: `/sitemap.xml`
+returned 404; `/robots.txt` had no `Sitemap:` line; the landing page HTML had
+no canonical link and no `og:image` despite declaring
+`twitter:card=summary_large_image`; and the event share-card image source
+hard-coded the `konnekt.app` domain text instead of the configured deployment
+host.
+
+**Fix.** Add `src/app/sitemap.ts` listing only the public landing and legal
+paths from `APP_URL`, linked from `robots.txt` when an origin is configured.
+Add a root `opengraph-image.tsx` (Konnekt brand, 1200×630) and give the landing
+page a canonical URL and `og:url`. Public event pages keep their own
+`opengraph-image.tsx`, which now prints the host from `APP_URL` (`siteHost`) and
+uses the Konnekt green instead of a hard-coded domain and indigo.
+
+**Regression tests.** Unit `tests/unit/site-seo.test.ts` (absolute sitemap URLs,
+no app routes, robots sitemap + disallow, invalid APP_URL fallback) and
+Playwright `e2e/fixpack3-ops.spec.ts` (sitemap, robots, landing canonical/OG,
+landing and event image routes return PNG, event HTML has no `konnekt.app`).
+
+## 6. Health checks can outlive their timeout — reproduces: YES
+
+**Evidence (before fix).** The detailed and public health handlers awaited
+every Prisma query directly. A database connection that accepted the query but
+never answered left `/api/health` and `/api/health/public` hanging beyond the
+10-second external-monitor timeout, instead of returning the documented 503.
+
+**Fix.** Add `probeWithin` with a 2.5-second bound and use it for the liveness,
+schema and migration probes in `/api/health` and the liveness probe in
+`/api/health/public`. Timeouts fall back to the same unavailable payload as a
+failed query (`503`, `Cache-Control: no-store`); the public payload stays
+`{ status, buildId }` only.
+
+**Regression tests.** Unit `tests/unit/health-probe.test.ts` (success, failure
+and hanging-promise timeout with fake timers), existing
+`tests/unit/health-migration.test.ts`, and Playwright
+`e2e/fixpack3-ops.spec.ts` (public payload keys, no-store, detailed readiness
+still 200 on a healthy database).
+
+## 7. Text zoom and domain readiness — reproduces: YES
+
+**Evidence (before fix).** Buttons and text inputs/selects used fixed
+`h-11`/`h-12` boxes with no vertical padding; at 200% text scaling the label
+line box exceeded the fixed height and clipped or overflowed. Bottom-tab
+labels also used a fixed 14px line height inside a fixed bar. Separately, the
+event share-card footer hard-coded `konnekt.app` (see §5), so a staging or
+custom domain shared the wrong host name.
+
+**Fix.** Convert the button size recipes, input, selects and bottom-tab items
+to `min-h-*` with padding so controls grow with their text; let the bottom bar
+grow with `min-h` and wrap labels with normal line height. The event share card
+derives its host from `APP_URL` via `siteHost` and uses the Konnekt brand
+colour.
+
+**Regression tests.** Unit `tests/unit/text-zoom.test.ts` (no fixed button
+height, minimum height + padding present), `tests/unit/site-seo.test.ts`
+(site helpers), and Playwright `e2e/fixpack3-ops.spec.ts` (event share metadata
+and image route use the deployment host, not `konnekt.app`).

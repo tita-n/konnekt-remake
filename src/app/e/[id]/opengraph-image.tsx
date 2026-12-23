@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getPublicEventPreview } from "@/lib/services/events";
 import { formatEventDate, formatEventTime } from "@/lib/domain/event-display";
+import { siteHost } from "@/lib/site";
 
 export const runtime = "nodejs";
 export const size = { width: 1200, height: 630 };
@@ -27,7 +28,7 @@ export default async function EventOpengraphImage({ params }: { params: Promise<
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 30, fontWeight: 700 }}>
-          <span style={{ display: "flex", width: 44, height: 44, borderRadius: 12, background: "#4f46e5" }} />
+          <span style={{ display: "flex", width: 44, height: 44, borderRadius: 12, background: "#147A57" }} />
           Konnekt
         </div>
         {preview ? (
@@ -51,7 +52,7 @@ export default async function EventOpengraphImage({ params }: { params: Promise<
         )}
         <div style={{ display: "flex", fontSize: 22, color: "#8f96a6", justifyContent: "space-between" }}>
           <span>Only students of this university can RSVP.</span>
-          <span>konnekt.app</span>
+          <span>{siteHost(process.env.APP_URL) ?? "localhost"}</span>
         </div>
       </div>
     ),

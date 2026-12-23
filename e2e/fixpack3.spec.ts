@@ -38,7 +38,19 @@ test.describe("Fix Pack 3 small functional bugs", () => {
     const href = await card.locator('a[href^="/p/"]').first().getAttribute("href");
     const postId = href?.split("/p/")[1]?.split("#")[0];
 
-    await page.goto("/events", { waitUntil: "networkidle" });
+    let eventsError: unknown;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        await page.goto("/events", { waitUntil: "domcontentloaded" });
+        eventsError = undefined;
+        break;
+      } catch (error) {
+        eventsError = error;
+        if (!/ERR_CONNECTION_RESET|ERR_CONNECTION_REFUSED|ERR_EMPTY_RESPONSE/.test(String(error))) throw error;
+        await page.waitForTimeout(750 * (attempt + 1));
+      }
+    }
+    if (eventsError) throw eventsError;
     await expect(page.getByText("Public · Nova University").first()).toBeVisible();
 
     if (postId) await page.request.delete(`/api/posts/${postId}`).catch(() => undefined);

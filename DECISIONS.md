@@ -1255,3 +1255,36 @@ in place: “Posting…” becomes “Posted” (or “Queued” becomes “Post
 reconnect), and a failure shows a single actionable “Couldn’t post” toast with
 Retry. 5xx and network failures mark the outbox item failed while preserving the
 original idempotency key and payload.
+
+
+## Fix Pack 3 — small functional bugs A–K
+
+**Topic tags and hashtags have separate rules.** Campus question topics accept
+spaces and common punctuation (`CSC 301`, `ENG-101`) while hashtag parsing stays
+strict. Audience labels use one helper so cards, pickers, drafts, events and
+announcements all read `Public · <University>`.
+
+**Not-found pages share one presentation.** Root, admin and platform unknown
+routes use the same `Page not found` title and heading, while hidden post
+resources retain their non-leaking dedicated not-found page. Existing tests
+that expected the old `404` heading were updated.
+
+**The E2E server raises only the test rate-limit multiplier.** The suite logs
+the same seeded accounts in repeatedly; `RATE_LIMIT_MULTIPLIER=10` applies only
+to the local Playwright server process, while production keeps its real
+per-IP and per-username login windows.
+
+## Fix Pack 3 — SEO, health and zoom readiness
+
+**Public metadata derives from `APP_URL`.** The sitemap lists only crawlable
+landing/legal pages on the configured origin; robots.txt points to it; the
+landing page has a canonical URL and root social image; event share cards print
+the configured host instead of a hard-coded domain.
+
+**Health probes are time-bounded.** Database liveness/schema/migration probes
+resolve to their unavailable fallback after 2.5 seconds, so a hung connection
+turns into the documented 503 before an external monitor times out.
+
+**Controls grow with text scaling.** Buttons, inputs, selects and bottom-tab
+items use minimum heights and padding instead of fixed heights, so labels are
+not clipped at 200% text zoom.

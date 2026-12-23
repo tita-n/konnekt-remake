@@ -6,7 +6,11 @@ import { ButtonLink } from "@/components/ui/button";
 import { ClayIllustration } from "@/components/ui/clay-illustrations";
 import { AuthBrand } from "@/components/auth/auth-brand";
 
-export const metadata = { title: "Your university, socially connected" };
+export const metadata = {
+  title: "Your university, socially connected",
+  alternates: { canonical: "/" },
+  openGraph: { url: "/" },
+};
 
 function landingFor(status: string, onboarded: boolean) {
   if (status === "SUSPENDED") return "/suspended";

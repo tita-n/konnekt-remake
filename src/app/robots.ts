@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { siteOrigin } from "@/lib/site";
 
 /**
  * The marketing landing page is crawlable. Every authenticated app route is
@@ -7,7 +8,9 @@ import type { MetadataRoute } from "next";
  * remembers to add it here.
  */
 export default function robots(): MetadataRoute.Robots {
+  const origin = siteOrigin();
   return {
+    ...(origin ? { sitemap: `${origin}/sitemap.xml` } : {}),
     rules: [
       {
         userAgent: "*",

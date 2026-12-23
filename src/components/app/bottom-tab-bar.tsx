@@ -28,7 +28,7 @@ export function BottomTabBar({ unreadInbox = 0, canAnnounce = false, createWaitL
       >
         {/* `--tab-bar-height` is the same token every fixed element clears, so the
             bar and those offsets cannot drift apart again. */}
-        <ul className="mx-auto flex h-[var(--tab-bar-height)] max-w-feed items-stretch justify-between px-2">
+        <ul className="mx-auto flex min-h-[var(--tab-bar-height)] max-w-feed items-stretch justify-between px-2 py-1">
           {tabs.slice(0, 2).map((tab) => (
             <TabLink key={tab.href} tab={tab} active={isActive(tab.href)} />
           ))}
@@ -75,7 +75,7 @@ function TabLink({
         data-rum-tap="tab"
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex h-full min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-button px-1 text-[0.6875rem] leading-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus",
+          "relative flex min-h-11 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-button px-1 py-1 text-center text-[0.6875rem] leading-tight font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus",
           active ? "text-accent-ink" : "text-fg-muted hover:text-fg",
         )}
       >
